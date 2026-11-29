@@ -14,8 +14,11 @@ screenshots sell it on Steam.
 ## What
 - **First step (Paul's feedback):** the current screen is too horizontal.
   Seat the minister portraits side by side, as in a meeting around a table,
-  with each minister's speech bubble directly above their head. Ship this
-  on its own before the rest of the scene.
+  with each minister's speech bubble directly above their head. Show each
+  decision in a pixel-art cabinet meeting room: a table with every minister
+  seated at it, saying their piece in turn. Ship this on its own before the
+  rest of the scene. The live, interrupting version is the 0053 cabinet
+  room prototype; this static room is the base it would build on.
 - A pixel-art office background behind the central panel: desk, window,
   flag, phone, in-tray.
 - The dilemma appears as an opened folder; options as stamped slips;
