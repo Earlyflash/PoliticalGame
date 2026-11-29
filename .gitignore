@@ -13,6 +13,10 @@
 .env.*
 *.pem
 *.key
+*.p12
+*.pfx
+*.keystore
+.envrc
 
 # Editor and OS clutter
 .idea/
@@ -20,3 +24,9 @@
 *.swp
 .DS_Store
 Thumbs.db
+
+# Local game output: saves, crash dumps, ad-hoc screenshots in the repo root
+autosave.json
+*.dmp
+/*.png
+*.profraw

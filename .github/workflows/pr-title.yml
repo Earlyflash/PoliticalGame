@@ -7,6 +7,10 @@ on:
     branches: [main]
     types: [opened, edited, synchronize, reopened]
 
+# Read-only token: these jobs never write to the repo.
+permissions:
+  contents: read
+
 jobs:
   conventional-commit:
     name: PR title is a Conventional Commit
