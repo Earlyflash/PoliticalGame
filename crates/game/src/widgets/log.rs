@@ -5,7 +5,7 @@ use crate::style::{ECHO, MUTED};
 use eframe::egui::{self, RichText};
 use sim::Game;
 
-pub(crate) fn log_panel(ui: &mut egui::Ui, game: &Game) {
+pub(crate) fn log_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) {
     ui.add_space(10.0);
     section(ui, "CHRONICLE");
     egui::ScrollArea::vertical().show(ui, |ui| {
@@ -24,7 +24,7 @@ pub(crate) fn log_panel(ui: &mut egui::Ui, game: &Game) {
                     .color(ECHO),
                 );
             }
-            changes_row(ui, &game.content, &e.changes);
+            changes_row(ui, &game.content, &e.changes, hidden);
             ui.add_space(6.0);
         }
     });

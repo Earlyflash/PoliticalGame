@@ -89,6 +89,24 @@ pub fn validate(c: &Content) -> Vec<Issue> {
                 "start is already past a fail line".into(),
             );
         }
+        if !m.bands.is_empty() {
+            let mut seen = BTreeSet::new();
+            if !(2..=6).contains(&m.bands.len()) {
+                err(
+                    format!("meter '{}'", m.id),
+                    "bands needs 2 to 6 words".into(),
+                );
+            }
+            if m.bands
+                .iter()
+                .any(|b| b.trim().is_empty() || !seen.insert(b))
+            {
+                err(
+                    format!("meter '{}'", m.id),
+                    "bands must be non-empty and distinct".into(),
+                );
+            }
+        }
         if (m.fail_below.is_some() || m.fail_above.is_some()) && m.fail_text.trim().is_empty() {
             err(
                 format!("meter '{}'", m.id),

@@ -258,3 +258,36 @@ fn shipped_content_validates() {
     assert!(errors.is_empty(), "{errors:#?}");
     assert!(c.dilemmas.len() >= 30);
 }
+
+#[test]
+fn hidden_stat_bands_follow_fail_line_and_words() {
+    use sim::content::{FACTION_BANDS, STAT_BANDS, band_index};
+    // At or below the floor is always the worst band; max is the best.
+    assert_eq!(band_index(0, 0, 100, 4), 0);
+    assert_eq!(band_index(-5, 0, 100, 4), 0);
+    assert_eq!(band_index(24, 0, 100, 4), 0);
+    assert_eq!(band_index(25, 0, 100, 4), 1);
+    assert_eq!(band_index(100, 0, 100, 4), 3);
+    assert_eq!(band_index(10, 20, 100, 4), 0);
+    let c = content();
+    let treasury = c.meter("treasury").unwrap();
+    assert_eq!(treasury.band(40, &STAT_BANDS), "strained");
+    let people = c.meter("people").unwrap();
+    assert_eq!(people.band(60, &FACTION_BANDS), "content");
+
+    let custom = WORLD.replace(
+        "id = \"press\"\n",
+        "id = \"press\"\nbands = [\"savage\", \"fair\"]\n",
+    );
+    let c = Content::from_strs(&custom, &[DILEMMAS]).unwrap();
+    assert_eq!(c.meter("press").unwrap().band(49, &STAT_BANDS), "savage");
+    assert_eq!(c.meter("press").unwrap().band(50, &STAT_BANDS), "fair");
+
+    let bad = WORLD.replace("id = \"press\"\n", "id = \"press\"\nbands = [\"only\"]\n");
+    let c = Content::from_strs(&bad, &[DILEMMAS]).unwrap();
+    let all: Vec<String> = validate(&c).into_iter().map(|i| i.message).collect();
+    assert!(
+        all.iter().any(|m| m.contains("bands needs 2 to 6")),
+        "{all:?}"
+    );
+}

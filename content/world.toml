@@ -36,6 +36,7 @@ min_decisions = 4
 
 [[stats]]
 id = "treasury"
+bands = ["running dry", "strained", "stretched", "comfortable"]   # hidden-stats words, worst first
 name = "Treasury"
 description = "Money the state can actually spend."
 start = 40
@@ -45,12 +46,14 @@ fail_text = "Calder misses a bond payment. Markets panic, the cabinet resigns, a
 
 [[stats]]
 id = "economy"
+bands = ["in recession", "sluggish", "growing", "booming"]   # hidden-stats words, worst first
 name = "Economy"
 description = "Jobs, growth and prices: how life feels at the kitchen table."
 start = 50
 
 [[stats]]
 id = "stability"
+bands = ["boiling over", "tense", "calm", "settled"]   # hidden-stats words, worst first
 name = "Stability"
 description = "Public order and faith that the state works."
 start = 55
@@ -59,12 +62,14 @@ fail_text = "Barricades go up in the capital. Parliament invokes emergency power
 
 [[stats]]
 id = "standing"
+bands = ["isolated", "overlooked", "respected", "influential"]   # hidden-stats words, worst first
 name = "Standing"
 description = "Calder's reputation and leverage abroad."
 start = 50
 
 [[stats]]
 id = "press"
+bands = ["savage", "hostile", "even-handed", "friendly"]   # hidden-stats words, worst first
 name = "Press"
 description = "How the newspapers and broadcasters treat you. Resignations, scandals and cover-ups land here."
 start = 50
@@ -110,6 +115,7 @@ drift_every = 5
 
 [[factions]]
 id = "military"
+bands = ["mutinous", "grumbling", "disciplined", "loyal"]   # hidden-stats words, worst first
 name = "Military"
 description = "The officer corps. Few votes, long memories."
 start = 55

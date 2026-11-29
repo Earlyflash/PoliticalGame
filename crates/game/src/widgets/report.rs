@@ -1,6 +1,6 @@
 //! The report card shown after each choice.
 
-use super::{advisor_name, big_button, card, changes_row, section, when};
+use super::{advisor_name, big_button, card, changes_row, delta_text, section, when};
 use crate::portraits::Portraits;
 use crate::style::{BAD, ECHO, GOOD, MUTED};
 use eframe::egui::{self, RichText};
@@ -12,6 +12,7 @@ pub(crate) fn report_card(
     game: &Game,
     portraits: &mut Portraits,
     r: &TurnReport,
+    hidden: bool,
 ) -> bool {
     let content = &game.content;
     let mut cont = false;
@@ -21,7 +22,7 @@ pub(crate) fn report_card(
             ui.add_space(14.0);
             section(ui, "CONSEQUENCES");
             for c in &r.consequences {
-                consequence_line(ui, content, &c.meter, c.delta, &c.why);
+                consequence_line(ui, content, &c.meter, c.delta, &c.why, hidden);
             }
         }
         if !r.callbacks.is_empty() {
@@ -33,7 +34,7 @@ pub(crate) fn report_card(
                         .italics()
                         .color(ECHO),
                 );
-                changes_row(ui, content, &cb.changes);
+                changes_row(ui, content, &cb.changes, hidden);
             }
         }
         if !r.cabinet.is_empty() {
@@ -44,11 +45,26 @@ pub(crate) fn report_card(
                 let (verb, color) = if c.resigned {
                     ("has resigned".to_string(), BAD)
                 } else if c.delta >= 0 {
-                    (format!("felt heard ({:+} confidence)", c.delta), GOOD)
+                    (
+                        format!("felt heard ({} confidence)", delta_text(c.delta, hidden)),
+                        GOOD,
+                    )
                 } else if c.delta == -content.world.cabinet.sidelined {
-                    (format!("was passed over ({:+} confidence)", c.delta), MUTED)
+                    (
+                        format!(
+                            "was passed over ({} confidence)",
+                            delta_text(c.delta, hidden)
+                        ),
+                        MUTED,
+                    )
                 } else {
-                    (format!("feels overruled ({:+} confidence)", c.delta), BAD)
+                    (
+                        format!(
+                            "feels overruled ({} confidence)",
+                            delta_text(c.delta, hidden)
+                        ),
+                        BAD,
+                    )
                 };
                 ui.horizontal(|ui| {
                     portraits.show(ui, &c.advisor, name, 32.0, c.resigned);
@@ -74,7 +90,7 @@ pub(crate) fn report_card(
                         .color(ECHO),
                     );
                 }
-                changes_row(ui, content, &e.changes);
+                changes_row(ui, content, &e.changes, hidden);
             }
         }
         if let Some(el) = &r.election {
@@ -103,7 +119,14 @@ pub(crate) fn report_card(
     cont
 }
 
-fn consequence_line(ui: &mut egui::Ui, content: &Content, meter: &str, delta: i32, why: &str) {
+fn consequence_line(
+    ui: &mut egui::Ui,
+    content: &Content,
+    meter: &str,
+    delta: i32,
+    why: &str,
+    hidden: bool,
+) {
     let name = content
         .meter(meter)
         .map(|m| m.name.as_str())
@@ -111,7 +134,7 @@ fn consequence_line(ui: &mut egui::Ui, content: &Content, meter: &str, delta: i3
     let color = if delta >= 0 { GOOD } else { BAD };
     ui.horizontal_wrapped(|ui| {
         ui.label(
-            RichText::new(format!("{name} {delta:+}"))
+            RichText::new(format!("{name} {}", delta_text(delta, hidden)))
                 .color(color)
                 .strong(),
         );

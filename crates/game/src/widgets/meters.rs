@@ -1,11 +1,12 @@
 //! Left panel: nation stats, faction approval, cabinet confidence.
 
-use super::{meter_bar, section, short_role};
+use super::{Band, meter_bar, section, short_role};
 use crate::style::{BAD, MUTED};
 use eframe::egui::{self, RichText};
 use sim::Game;
+use sim::content::{CABINET_BANDS, FACTION_BANDS, STAT_BANDS, band_index};
 
-pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game) {
+pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) {
     let content = &game.content;
     egui::ScrollArea::vertical().show(ui, |ui| {
         ui.add_space(10.0);
@@ -18,6 +19,7 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game) {
                 m.max,
                 m.fail_below,
                 &m.description,
+                hidden.then(|| Band::of(m, game.value(&m.id), &STAT_BANDS)),
             );
         }
         ui.add_space(12.0);
@@ -32,6 +34,7 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game) {
                 f.max,
                 f.fail_below,
                 &f.description,
+                hidden.then(|| Band::of(f, game.value(&f.id), &FACTION_BANDS)),
             );
         }
         ui.add_space(12.0);
@@ -46,6 +49,19 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game) {
                     100,
                     Some(cab.resign_below),
                     &a.role,
+                    hidden.then(|| {
+                        let index = band_index(
+                            game.confidence(&a.id),
+                            cab.resign_below,
+                            100,
+                            CABINET_BANDS.len(),
+                        );
+                        Band {
+                            word: CABINET_BANDS[index],
+                            index,
+                            count: CABINET_BANDS.len(),
+                        }
+                    }),
                 );
             } else {
                 ui.label(

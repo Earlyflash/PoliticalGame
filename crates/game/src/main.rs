@@ -17,6 +17,7 @@ use sim::{Content, Game, TurnReport};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use style::{BAD, setup_style};
+use widgets::View;
 
 /// Command-line options. Mostly for automation: `--screenshot` lets agents
 /// and CI capture the UI without a human.
@@ -29,6 +30,8 @@ struct Args {
     /// continuing to the next dilemma.
     stop_on_report: bool,
     estimates: bool,
+    /// Start with "Hidden stats" on: words instead of numbers.
+    hidden_stats: bool,
     /// Resume the saved game straight away, skipping the title screen.
     resume: bool,
     screenshot: Option<std::path::PathBuf>,
@@ -44,11 +47,12 @@ impl Args {
                 "--autoplay" => a.autoplay = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
                 "--report" => a.stop_on_report = true,
                 "--estimates" => a.estimates = true,
+                "--hidden-stats" => a.hidden_stats = true,
                 "--continue" => a.resume = true,
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--continue] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--continue] [--screenshot out.png]"
                     );
                     std::process::exit(0);
                 }
@@ -90,7 +94,7 @@ struct LeaderApp {
     screen: Screen,
     save_slot: SaveSlot,
     seed: u64,
-    show_estimates: bool,
+    view: View,
     args: Args,
     frames: u32,
     shot_done: Arc<AtomicBool>,
@@ -103,7 +107,10 @@ impl LeaderApp {
         setup_style(&cc.egui_ctx);
         let mut app = Self::load(args.clone());
         app.args = args;
-        app.show_estimates = app.args.estimates;
+        app.view = View {
+            estimates: app.args.estimates,
+            hidden_stats: app.args.hidden_stats,
+        };
         if let Some(seed) = app.args.seed {
             app.seed = seed;
         }
@@ -159,7 +166,7 @@ impl LeaderApp {
                 screen: Screen::Title,
                 save_slot: SaveSlot::Empty,
                 seed: seed_from_time(),
-                show_estimates: false,
+                view: View::default(),
                 args,
                 frames: 0,
                 shot_done: Arc::default(),
@@ -172,7 +179,7 @@ impl LeaderApp {
                 screen: Screen::Error(e),
                 save_slot: SaveSlot::Empty,
                 seed: 0,
-                show_estimates: false,
+                view: View::default(),
                 args,
                 frames: 0,
                 shot_done: Arc::default(),
