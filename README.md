@@ -1,41 +1,92 @@
-# The Weight of Office *(working title)*
+# The Weight of Office
 
-A political-leader simulation: run a small fictional democracy, face a
-dilemma every quarter, keep your coalition together, survive two terms.
-Native desktop game for Windows and Linux, targeting Steam.
+**A political-leader game where you only see the world through your ministers.**
 
-![status](https://img.shields.io/badge/status-prototype-orange)
+You lead the Republic of Calder, a small fictional democracy. Every quarter a
+crisis lands on your desk, your cabinet argues about it, and every answer
+costs someone something. There is no raw dashboard: each number reaches you
+through a minister with an agenda, who may spin it, bury it or leak it.
+Learning whom to trust is the game.
 
-## Quick start
+![status: prototype](https://img.shields.io/badge/status-prototype-orange)
+![platforms: Windows | Linux](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)
+[![CI](https://github.com/Earlyflash/TheWeightOfOfficeGame/actions/workflows/ci.yml/badge.svg)](https://github.com/Earlyflash/TheWeightOfOfficeGame/actions/workflows/ci.yml)
+
+![A dilemma in progress: the Justice minister briefs you and the cabinet argues for and against each option](docs/images/screenshot.png)
+
+## Features
+
+- **Briefings, not meters.** Finance, Interior, Labour and the rest report on
+  their own brief, each slanted toward what they want you to do. Polls give an
+  independent but noisy second opinion.
+- **Dilemmas with no right answer.** 46 hand-written dilemmas, each with 2 to
+  5 options. Real people get hurt whichever way you go.
+- **A government, not a genie.** Ministers argue for and against every
+  option. Overrule them too often and they resign; lose three and the
+  government falls.
+- **Consequences echo.** Decisions set flags that shape later crises, and
+  unintended side effects can arrive quarters later, with the game telling
+  you which choice caused them.
+- **Coalition arithmetic.** Keep workers, business, rural Calder, progressives and the
+  other factions on side for two terms without bankrupting the state or
+  losing the streets.
+- **Pixel-art cabinet room.** Ministers sit around the table and speak in
+  speech bubbles.
+- **Fictional country, real issues.** Recognisable problems, invented people
+  and places, and every option defensible by someone.
+
+## Play it
+
+The game is an early prototype for Windows 10/11 and Linux (x86_64).
+
+1. Download the latest build from
+   [**Releases**](https://github.com/Earlyflash/TheWeightOfOfficeGame/releases).
+2. Unzip it and keep the `content` folder next to the program.
+3. Run `leader.exe` (Windows) or `./leader` (Linux).
+
+Builds are not code-signed yet, so Windows SmartScreen will warn you: choose
+**More info**, then **Run anyway**. The [tester guide](docs/TESTERS.md) has
+the details.
+
+## Feedback
+
+Playtest notes are the most useful thing you can send. Use the issue forms:
+
+- [Share feedback](https://github.com/Earlyflash/TheWeightOfOfficeGame/issues/new?template=feedback.yml)
+  on how a game felt, a dilemma that worked or didn't, or an idea.
+- [Report a bug](https://github.com/Earlyflash/TheWeightOfOfficeGame/issues/new?template=bug_report.yml)
+  if something crashed or looked wrong.
+
+## Build from source
+
+You need a recent stable Rust toolchain ([rustup](https://rustup.rs/), edition
+2024). On Debian or Ubuntu, also install
+`libxkbcommon-dev libwayland-dev libx11-dev`.
 
 ```sh
-cargo run -p game                         # play the GUI prototype
+cargo run -p game                         # play the desktop game
 cargo run -p polsim -- play --reveal      # play in the terminal
-./scripts/check.sh                        # all quality gates
+./scripts/check.sh                        # every quality gate
+./scripts/package.sh                      # build dist/<os>/ for testers
 ```
 
-Requires a recent stable Rust (`rustup`, edition 2024).
-Linux build deps (Debian/Ubuntu): `libxkbcommon-dev libwayland-dev libx11-dev`.
+| Path | What |
+|---|---|
+| `crates/sim` | Deterministic rules engine (headless) |
+| `crates/polsim` | Content validator, balance simulator, terminal player |
+| `crates/game` | Desktop front-end (egui), binary `leader` |
+| `content/` | Dilemmas and world data in TOML ([schema](docs/CONTENT.md)) |
+| `docs/` | [Design](docs/DESIGN.md), [core pillar](docs/DESIGN_PILLAR.md), [prototypes](docs/PROTOTYPES.md) |
 
-## Repo tour
+## Contributing
 
-- `crates/sim` — deterministic rules engine (headless)
-- `crates/polsim` — validator, balance simulator, terminal player
-- `crates/game` — desktop front-end (`leader` binary)
-- `content/` — all dilemmas and world data (TOML) — see `docs/CONTENT.md`
-- `docs/` — [design](docs/DESIGN.md), [prototypes](docs/PROTOTYPES.md),
-  [automation pipeline](docs/AUTOMATION.md)
-- `ideas/` — backlog the automation loop works from
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for branch, commit and pull-request
+rules, and [CLAUDE.md](CLAUDE.md) for the rules on writing dilemmas. What has
+changed is in [CHANGELOG.md](CHANGELOG.md); how builds are cut is in
+[RELEASING.md](RELEASING.md).
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for branch, commit and PR rules, and
-[CHANGELOG.md](CHANGELOG.md) for what has changed.
+## Licence
 
-## Packaging
-
-```sh
-./scripts/package.sh   # → dist/<os>/ with the binary + content/
-```
-
-CI builds Linux and Windows artifacts on every push (`.github/workflows/ci.yml`).
-Pushing a `v*` tag publishes a GitHub Release with tester archives; see
-[RELEASING.md](RELEASING.md). Testers start with [docs/TESTERS.md](docs/TESTERS.md).
+Copyright © 2026 Paul. All rights reserved. The source is public so you can
+read it, build it and send feedback, but the code, writing and art may not be
+reused or redistributed without permission.
