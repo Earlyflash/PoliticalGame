@@ -17,11 +17,12 @@ jobs:
     name: PR title is a Conventional Commit
     runs-on: ubuntu-latest
     steps:
-      - name: Check the title starts with a type such as feat, fix or chore
+      - name: Check the title starts with a type such as feat, fix or admin
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: |
-          re='^(feat|fix|docs|refactor|test|chore)(\([a-z0-9-]+\))?!?: .+'
+          # chore is the old name for admin; still accepted so older PRs pass.
+          re='^(feat|fix|docs|refactor|test|admin|chore)(\([a-z0-9-]+\))?!?: .+'
           if [[ "$TITLE" =~ $re ]]; then
             echo "ok: $TITLE"
           else

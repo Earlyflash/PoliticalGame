@@ -35,7 +35,7 @@ jobs:
   # don't conflict. Warn (not fail) when a PR edits them anyway.
   hot-files:
     name: Shared files untouched (changelog, balance.toml, decision tree)
-    if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'chore/release-')
+    if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'admin/release-') && !startsWith(github.head_ref, 'chore/release-')
     runs-on: ubuntu-latest
     steps:
       - name: Check out code

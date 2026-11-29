@@ -7,7 +7,9 @@ same rules.
 ## Branches
 
 - Name every branch after its feature: `feat/<feature>` for new work,
-  `bugfix/<feature>` for fixes (e.g. `feat/flood-arc`, `bugfix/approval-clamp`).
+  `bugfix/<feature>` for fixes, `admin/<feature>` for tooling and
+  housekeeping (e.g. `feat/flood-arc`, `bugfix/approval-clamp`,
+  `admin/release-v0.2.0`).
 - Never use auto-generated names such as `claude/...` or `auto/...`.
 - Branch from the latest `main`, and rebase on `main` before asking for review.
 - Never force-push `main`. Force-pushing your own feature branch after a rebase
@@ -24,11 +26,12 @@ Use [Conventional Commits](https://www.conventionalcommits.org/):
 | `docs:` | Documentation only |
 | `refactor:` | Code changes that don't change behaviour |
 | `test:` | Adding or fixing tests |
-| `chore:` | Tooling, CI, dependencies, repo housekeeping |
+| `admin:` | Tooling, CI, dependencies, releases, repo housekeeping |
 
 An optional scope is fine (`feat(content): add flood arc`), and `!` marks a
 breaking change (`feat!: new save format`). The PR title must follow the same
 format, because it becomes the squash-merge commit message. CI checks it.
+`admin:` used to be called `chore:`; CI still accepts `chore:` for older PRs.
 
 ## Pull requests
 

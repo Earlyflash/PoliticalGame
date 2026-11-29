@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tag a release and push the tag, which starts the Release workflow.
 # Run it on your own machine (cloud sessions can't push tags), after the
-# chore/release-vX.Y.Z PR from scripts/prepare-release.sh has merged.
+# admin/release-vX.Y.Z PR from scripts/prepare-release.sh has merged.
 #   scripts/tag-release.sh            # latest vX.Y.Z tag + 0.0.1
 #   scripts/tag-release.sh 0.2.0      # or v0.2.0
 # It checks main is clean and up to date, the tag is new, and Cargo.toml and
