@@ -87,6 +87,7 @@ changed is in [CHANGELOG.md](CHANGELOG.md); how builds are cut is in
 
 ## Licence
 
-Copyright © 2026 Paul. All rights reserved. The source is public so you can
-read it, build it and send feedback, but the code, writing and art may not be
-reused or redistributed without permission.
+Copyright © 2026 Paul (Earlyflash). All rights reserved; see
+[LICENSE](LICENSE). The source is public so you can read it, build it and send
+feedback, but the code, writing and art may not be reused or redistributed
+without permission.
