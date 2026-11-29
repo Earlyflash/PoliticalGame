@@ -5,3 +5,16 @@
 *.log
 .claude/settings.local.json
 /.worktrees
+
+# Secrets and local environment: never commit these
+.env
+.env.*
+*.pem
+*.key
+
+# Editor and OS clutter
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

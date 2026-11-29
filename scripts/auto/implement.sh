@@ -44,7 +44,7 @@ fi
 
 ./target/release/polsim balance --runs 2000 --json > /tmp/after-$SLUG.json
 git add -A
-git commit -q -m "auto: ${SLUG}
+git commit -q -m "feat: implement idea ${SLUG}
 
 Implemented by the automation loop from ${IDEA}.
 
@@ -55,7 +55,7 @@ if [[ "$NO_PR" == "--no-pr" ]]; then
 fi
 git push -q -u origin "$BRANCH"
 summary() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(" | ".join(f"{k}: win {v["win_rate"]:.0%}, dominant {len(v["dominant_options"])}" for k,v in d.items()))' "$1" 2>/dev/null || echo n/a; }
-gh pr create --base main --head "$BRANCH" --title "auto: ${SLUG}" --body "$(cat <<BODY
+gh pr create --base main --head "$BRANCH" --title "feat: implement idea ${SLUG}" --body "$(cat <<BODY
 Automated implementation of \`${IDEA}\`.
 
 **Balance before:** $(summary /tmp/before-$SLUG.json)
