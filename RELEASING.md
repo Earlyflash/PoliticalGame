@@ -51,7 +51,7 @@ they don't conflict with each other):
 - bumps the version in `Cargo.toml` / `Cargo.lock`.
 
 Watch it under **Actions → Release**. When it finishes, the release page is
-`https://github.com/Earlyflash/PoliticalGame/releases/tag/v0.2.0`; send
+`https://github.com/Earlyflash/TheWeightOfOfficeGame/releases/tag/v0.2.0`; send
 testers that link.
 
 ### First release (v0.1.0)
