@@ -12,6 +12,10 @@ around it and the window behind you, would give it identity and make
 screenshots sell it on Steam.
 
 ## What
+- **First step (Paul's feedback):** the current screen is too horizontal.
+  Seat the minister portraits side by side, as in a meeting around a table,
+  with each minister's speech bubble directly above their head. Ship this
+  on its own before the rest of the scene.
 - A pixel-art office background behind the central panel: desk, window,
   flag, phone, in-tray.
 - The dilemma appears as an opened folder; options as stamped slips;
