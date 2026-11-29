@@ -16,7 +16,7 @@ label = "Meet the union's demands"
 lean = -2
 outcome = "The cranes go back in their crates. Petra Halloran is carried shoulder-high out of the union hall; the port operators go straight to their lawyers."
 effects = { treasury = -7, workers = 10, business = -8, economy = -2 }
-set_flags = ["caved_selm"]
+set_flags = ["caved_selm", "selm_deal"]
 [dilemma.options.why]
 treasury = "The state guarantees the dockers' wages while the cranes sit idle."
 workers = "Every union in Calder watched the dockers win."
@@ -40,11 +40,12 @@ effects = { economy = -4, workers = -3 }
 label = "Broker a phased compromise"
 lean = 0
 outcome = "Cranes come in slowly; nobody is sacked for five years. Both sides sign. Both sides grumble."
-effects = { treasury = -3, workers = 3, business = -2 }
+effects = { treasury = -4, workers = 3, business = -2 }
+set_flags = ["selm_deal"]
 followup = "port_strike_return"
 followup_in = 4
 [dilemma.options.why]
-treasury = "Retraining funds sweeten the deal."
+treasury = "The state funds five years of retraining and wage top-ups."
 workers = "A partial win, sold as a full one."
 business = "Operators wanted their cranes this year, not in five."
 [[dilemma.options.advice]]
@@ -55,6 +56,16 @@ text = "Split the difference, get the pictures of a handshake, move on."
 advisor = "interior"
 stance = "against"
 text = "A fudge just schedules the next strike. They'll learn that walking out works."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.5
+text = "The younger dockers reject the deal their leaders signed. Wildcat walkouts close Selm's container berths for a fortnight at a time."
+effects = { economy = -3, stability = -3, workers = -2 }
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.4
+text = "Unwilling to wait five years for their cranes, two of Selm's biggest operators move their freight contracts to Durmark's new terminal."
+effects = { economy = -3, business = -3 }
 
 [[dilemma.options]]
 label = "Send the army to run the port"
