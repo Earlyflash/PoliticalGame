@@ -24,16 +24,17 @@ docs, `balance.toml` targets) and review merged results.
 
 1. **Ideate** (`scripts/auto/ideate.sh`) — Claude Code headless reads the
    design docs, the content inventory, validator warnings and the JSON
-   balance report, and files N GitHub issues labelled `idea` (format and
+   balance report, and files N GitHub issues of type Idea (format and
    labels in `ideas/README.md`). Ideas are
    small and concrete: "new dilemma chain about X", "rebalance dilemma Y
    whose option 2 is dominant", "new mechanic Z (engine)".
 2. **Pick** (`scripts/auto/next-idea.sh`) — the next idea is the open
-   `idea` issue, not `parked` or `in-progress`, whose `Depends on:` issues are all closed and
-   that no open PR closes or links, with the highest priority label
-   (`P0`..`P3`), then the lowest issue number.
+   Idea issue that is unclaimed, Overnight-Safe = Yes, whose `Depends on:`
+   issues are all closed, that no open PR closes or links and whose Area no
+   open PR is working in, with the highest Priority, then the lowest issue
+   number. Fields are read from the API (`issue_field_values`).
 3. **Implement** (`scripts/auto/implement.sh <issue>`) — in a fresh git
-   worktree/branch, labels the issue `in-progress` with a comment naming
+   worktree/branch, claims the issue (Stage or the `in-progress` label) with a comment naming
    the branch, then Claude Code implements that issue, runs
    `scripts/check.sh` until green, commits and opens a PR whose body says
    `Closes #<issue>`, with an `## Outcome` section and the before/after
@@ -92,8 +93,8 @@ Claude Code scheduled task). Start with one run a day and read the PRs.
 The project's own scheduled tasks are Claude Code cloud runs: an overnight
 build (01:05 and 03:05 London, no new build after 03:30, stop by 04:30) that
 picks the next idea issue by the rule above and opens one PR, and a 06:05
-tidy-up that rebases open PRs, takes `in-progress` off issues whose PR was
-closed unmerged, and posts a merge order. Neither ever merges.
+tidy-up that rebases open PRs, puts stuck or abandoned ideas back to Todo,
+and posts a merge order. Neither ever merges.
 
 ## Next steps
 

@@ -33,16 +33,16 @@ format, because it becomes the squash-merge commit message. CI checks it.
 ## Pull requests
 
 - One idea or fix per PR. Keep it small and focused.
-- Ideas are GitHub issues labelled `idea`, with one priority label
-  (`P0`..`P3`), one area label and an optional `Depends on: #N` line
-  (format in `ideas/README.md`). Adding or re-ranking an idea needs no PR.
-- Before starting an idea, label its issue `in-progress` and comment with
-  your branch. Never start an issue that is `in-progress` or linked to an
-  open PR.
+- Ideas are GitHub issues of type **Idea** with the fields Priority, Effort,
+  Area and Overnight-Safe, and an optional `Depends on: #N` line (format in
+  `ideas/README.md`). Adding or re-ranking an idea needs no PR.
+- Before starting an idea, set its Stage to In progress (or label it
+  `in-progress`) and comment with your branch. Never start an issue that is
+  already claimed or linked to an open PR.
 - A `feat:` or `fix:` PR must link its issue: `Closes #N` in the body (or
   `Part of #N` for one step of a bigger idea). CI checks it. Idea PRs also
   have an `## Outcome` section. Merging closes the issue; if a PR is closed
-  unmerged, take `in-progress` off its issue.
+  unmerged, set its issue back to Todo (or remove `in-progress`).
 - Fill in the PR template: what changed, before/after
   `polsim balance --json` numbers, and a screenshot for UI changes.
 - `./scripts/check.sh` must pass, locally and in CI.

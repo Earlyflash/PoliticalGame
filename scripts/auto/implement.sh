@@ -18,7 +18,8 @@ OUTCOME="/tmp/outcome-$ISSUE.md"
 git fetch -q origin main 2>/dev/null || true
 BASE="$(git rev-parse --verify -q origin/main || git rev-parse main)"
 git worktree add -q -b "$BRANCH" "$WT" "$BASE"
-# Claim the issue so parallel runs skip it (see ideas/README.md).
+# Claim the issue so parallel runs skip it (see ideas/README.md). Set the
+# Stage field to In progress by hand if the repo has one; gh can only label.
 gh issue edit "$ISSUE" --add-label in-progress >/dev/null || true
 gh issue comment "$ISSUE" --body "Working on this in \`$BRANCH\` (scripts/auto/implement.sh)." >/dev/null || true
 cd "$WT"

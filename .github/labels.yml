@@ -1,13 +1,4 @@
-# Labels for the issue tracker, kept in sync by .github/workflows/labels.yml.
-# Ideas carry `idea`, exactly one priority and one area label.
-- { name: idea, color: "1d76db", description: "Backlog idea; builds pick the highest-priority unblocked one" }
-- { name: P0, color: "b60205", description: "Priority 0: do next" }
-- { name: P1, color: "d93f0b", description: "Priority 1: soon" }
-- { name: P2, color: "fbca04", description: "Priority 2: later" }
-- { name: P3, color: "c2e0c6", description: "Priority 3: someday" }
-- { name: sim, color: "5319e7", description: "Area: simulation or mechanics (crates/sim)" }
-- { name: ui, color: "0e8a16", description: "Area: desktop front-end (crates/game)" }
-- { name: content, color: "006b75", description: "Area: dilemmas and world data (content/)" }
-- { name: balance, color: "bfd4f2", description: "Area: balance tuning" }
-- { name: in-progress, color: "0052cc", description: "Someone (or a build) is working on it; see the comment for the branch" }
-- { name: parked, color: "cccccc", description: "Not for automated builds; a human decides when" }
+# Labels kept in sync by .github/workflows/labels.yml (it never deletes any).
+# Ideas use the Idea issue type and issue fields (Priority, Effort, Area,
+# Overnight-Safe) instead of labels; see ideas/README.md.
+- { name: in-progress, color: "0052cc", description: "Claimed by a person or a build (fallback when the Stage field is missing); see the comment for the branch" }
