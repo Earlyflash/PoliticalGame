@@ -1,0 +1,50 @@
+//! `--screenshot` support: capture a frame to PNG, then close the window.
+
+use crate::LeaderApp;
+use eframe::egui;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+
+impl LeaderApp {
+    pub(crate) fn handle_screenshot(&mut self, ctx: &egui::Context) {
+        let Some(path) = self.args.screenshot.clone() else {
+            return;
+        };
+        self.frames += 1;
+        if self.shot_done.load(Ordering::SeqCst) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
+        // Let layout settle for a few frames first.
+        if self.frames >= 5 && !self.shot_requested {
+            self.shot_requested = true;
+            let done = Arc::clone(&self.shot_done);
+            let repaint = ctx.clone();
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(
+                egui::ScreenshotCallback::new(move |img| {
+                    match save_png(&path, &img) {
+                        Ok(()) => println!("screenshot saved to {}", path.display()),
+                        Err(e) => eprintln!("screenshot failed: {e}"),
+                    }
+                    done.store(true, Ordering::SeqCst);
+                    repaint.request_repaint();
+                }),
+            ));
+        }
+        ctx.request_repaint();
+    }
+}
+
+fn save_png(
+    path: &std::path::Path,
+    img: &egui::ColorImage,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let file = std::io::BufWriter::new(std::fs::File::create(path)?);
+    let mut enc = png::Encoder::new(file, img.size[0] as u32, img.size[1] as u32);
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    let mut w = enc.write_header()?;
+    let bytes: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
+    w.write_image_data(&bytes)?;
+    Ok(())
+}
