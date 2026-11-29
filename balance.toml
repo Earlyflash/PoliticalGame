@@ -27,4 +27,4 @@ max_single_cause = 0.55
 [policy.populist]
 # Chasing votes while ignoring the books should be risky.
 # RATCHET: target 0.65.
-max_win_rate = 0.80
+max_win_rate = 0.65

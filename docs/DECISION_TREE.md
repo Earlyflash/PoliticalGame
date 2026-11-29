@@ -10,6 +10,10 @@ dilemmas — good candidates for new callbacks.
 
 ```mermaid
 flowchart LR
+  hostage_aid_worker["The Aid Worker"]
+  donor_daughter["The Donor's Daughter"]
+  informant_murder["The Informant"]
+  last_dose["One Dose"]
   budget_review["The Annual Budget"]
   central_bank["The Governor's Warning"]
   imf_loan["Terms and Conditions"]
@@ -54,14 +58,17 @@ flowchart LR
   drought["The Dry Summer"]
   arms_deal -.->|arms_to_regime| refugee_boats
   bombing_plot -.->|surveillance_abuse| whistleblower
+  bombing_plot -.->|surveillance| informant_murder
   bombing_plot -.->|surveillance| protest_capital
   border_incident -.->|durmark_appeased| durmark_provocation
   border_incident -.->|durmark_channel| durmark_gas
   border_incident -.->|durmark_channel| varn_flood
   border_incident -.->|mobilised| durmark_ultimatum
   budget_review -.->|cut_services| bridge_collapse
+  budget_review -.->|cut_services| donor_daughter
   budget_review -.->|cut_services| varn_flood
   central_bank -.->|leaned_on_bank| budget_review
+  donor_daughter -.->|raske_unit| last_dose
   dorn_water -.->|dorn_coverup| velorum_bailout
   dorn_water -.->|dorn_exposed| dorn_inquiry
   durmark_ultimatum -.->|allied_guarantee| trade_bloc
@@ -71,12 +78,15 @@ flowchart LR
   factory_offer -.->|velorum_built| velorum_bailout
   factory_offer -.->|velorum_full| dorn_water
   fever -.->|fever_lockdown| nurses_pay
+  fever -.->|fever_wave| last_dose
   fever -.->|fever_wave| triage
   fever -.->|fever_wave| vaccine_mandate
   flood_insurance -.->|flood_priced| varn_dam
   flood_insurance -.->|managed_retreat| varn_dam
   flood_insurance -.->|state_flood_cover| varn_dam
+  hostage_aid_worker -.->|ransom_paid| informant_murder
   imf_loan -.->|imf_program| pension_age
+  informant_murder -.->|informant_kept| hostage_aid_worker
   inquiry_report -.->|inquiry_leaked| press_freedom
   inquiry_report -.->|wilk_sacked| wilk_memoir
   minister_scandal -->|Order an independent inquiry| inquiry_report
