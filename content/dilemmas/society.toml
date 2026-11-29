@@ -1,6 +1,6 @@
 # ARC: Power and conscience. A minister's villa, a critical broadcaster,
 # a square full of protesters, a bridge that falls. Flags: wilk_sacked,
-# backed_wilk, muzzled_press, cut_services.
+# backed_wilk, inquiry_leaked, muzzled_press, cut_services.
 
 [[dilemma]]
 id = "minister_scandal"
@@ -121,10 +121,12 @@ text = "My name is in there. Out of context it'll look like a lot more than it w
 label = "Publish a redacted version"
 lean = 1
 outcome = "Black bars cover two pages. Journalists start guessing what's under them."
-effects = { press = -3, progressives = -3 }
+effects = { press = -4, progressives = -3, stability = -2 }
+confidence = { justice = -35 }
 [dilemma.options.why]
 press = "Redactions are an invitation to dig."
 progressives = "What are you hiding?"
+stability = "The opposition tables a motion to see what is under the bars."
 [[dilemma.options.advice]]
 advisor = "chief_of_staff"
 stance = "for"
@@ -132,12 +134,13 @@ text = "Redact the internal emails; they're irrelevant and they'll be twisted."
 [[dilemma.options.advice]]
 advisor = "justice"
 stance = "against"
-text = "A redacted corruption report is a second scandal."
+text = "My ministry commissioned that inquiry. If you black it out, I'm the one who has to defend the black bars in court. I won't do it twice."
 [[dilemma.options.delayed]]
 in_turns = 3
-chance = 0.65
-text = "The unredacted report leaks. The blacked-out pages were the ones mentioning your office."
-effects = { press = -10, progressives = -6, stability = -3 }
+chance = 0.85
+text = "The unredacted report leaks. The blacked-out pages were the ones mentioning your office — and Amara Vos refuses to say she knew nothing about the redactions."
+effects = { press = -12, progressives = -6, stability = -4 }
+set_flags = ["inquiry_leaked"]
 
 [[dilemma.options]]
 label = "Make Fenn resign to protect the presidency"
@@ -187,13 +190,19 @@ text = "It's a governor's race in a province we need. And it kills the book."
 advisor = "justice"
 stance = "against"
 text = "This is a bribe with a microphone. If it's ever reported as such, it's an offence."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.6
+text = "Wilk's publisher leaks the original chapter, with a note: 'revised at the President's request'. The deal is now the story."
+effects = { press = -9, progressives = -5, stability = -3 }
 
 [[dilemma.options]]
 label = "Let him publish and be damned"
 lean = 0
 outcome = "The book sells out in a week. Your tirade about the bin collection in cabinet becomes a meme."
-effects = { press = -8, rural = -4, stability = -2 }
+effects = { press = -7, rural = -4, stability = -2, progressives = 3 }
 [dilemma.options.why]
+progressives = "A president who won't buy a man's silence."
 press = "A month of excerpts and talk shows."
 rural = "Wilk's version becomes the provinces' version."
 stability = "Cabinet secrets on every breakfast show."
@@ -239,6 +248,9 @@ Kanal Nord has run a month of hostile coverage — some of it fair, some of it i
 [[dilemma.callbacks]]
 requires = { flags = ["prosecuted_leaker"] }
 text = "Kanal Nord's lead story this week: an hour-long special on Lena Ostrova, the whistleblower you charged with treason."
+[[dilemma.callbacks]]
+requires = { flags = ["inquiry_leaked"] }
+text = "Half of Kanal Nord's hostile coverage is about the black bars on the Wilk inquiry. That part, at least, they didn't invent."
 
 [[dilemma.options]]
 label = "Leave the broadcaster alone"
@@ -280,6 +292,10 @@ text = "This is how it starts everywhere. Everywhere."
 advisor = "foreign"
 stance = "against"
 text = "Our ambassadors will spend a year explaining this."
+[[dilemma.options.callbacks]]
+requires = { flags = ["inquiry_leaked"] }
+text = "Because your office redacted the Wilk inquiry, nobody believes the licence review is about 'compliance'."
+effects = { press = -4, progressives = -3 }
 
 [[dilemma.options]]
 label = "Sue for defamation over the false stories"

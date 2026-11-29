@@ -66,6 +66,7 @@ flowchart LR
   fever -.->|fever_wave| triage
   fever -.->|fever_wave| vaccine_mandate
   imf_loan -.->|imf_program| pension_age
+  inquiry_report -.->|inquiry_leaked| press_freedom
   inquiry_report -.->|wilk_sacked| wilk_memoir
   minister_scandal -->|Order an independent inquiry| inquiry_report
   minister_scandal -.->|backed_wilk| drought
