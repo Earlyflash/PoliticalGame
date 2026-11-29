@@ -122,7 +122,7 @@ label = "Publish a redacted version"
 lean = 1
 outcome = "Black bars cover two pages. Journalists start guessing what's under them."
 effects = { press = -4, progressives = -3, stability = -2 }
-confidence = { justice = -35 }
+confidence = { justice = -45 }
 [dilemma.options.why]
 press = "Redactions are an invitation to dig."
 progressives = "What are you hiding?"
@@ -134,11 +134,11 @@ text = "Redact the internal emails; they're irrelevant and they'll be twisted."
 [[dilemma.options.advice]]
 advisor = "justice"
 stance = "against"
-text = "My ministry commissioned that inquiry. If you black it out, I'm the one who has to defend the black bars in court. I won't do it twice."
+text = "My ministry commissioned that inquiry. If you black it out, find yourself another Minister of Justice to defend the black bars in court."
 [[dilemma.options.delayed]]
 in_turns = 3
 chance = 0.85
-text = "The unredacted report leaks. The blacked-out pages were the ones mentioning your office — and Amara Vos refuses to say she knew nothing about the redactions."
+text = "The unredacted report leaks. The blacked-out pages were the ones mentioning your office — and the leak includes Amara Vos's memo warning you not to redact them."
 effects = { press = -12, progressives = -6, stability = -4 }
 set_flags = ["inquiry_leaked"]
 

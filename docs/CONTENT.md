@@ -69,6 +69,21 @@ confidence = 60       # starting confidence (default 60)
 resign_text = "Shown when they resign."
 ```
 
+## `portraits/<advisor id>.png`
+
+Each minister's face, found by naming convention (no TOML field). The GUI
+shows it beside their speech bubbles and in the cabinet report.
+
+- 32×32 pixel art, transparent background, any 8-bit PNG colour type.
+  Drawn at whole-number scales with nearest-neighbour filtering, so pixels
+  stay sharp.
+- A missing file falls back to a coloured tile with the minister's initials.
+- `cargo test -p game` checks that every advisor has a 32×32 portrait and
+  that no PNG is orphaned.
+- The current set are placeholders from `scripts/gen-placeholder-portraits.py`.
+  Record the source and licence of any replacement art in
+  `portraits/CREDITS.md`.
+
 ## `dilemmas/*.toml`
 
 Any number of files, any sub-folders. One file per story arc. Long text and

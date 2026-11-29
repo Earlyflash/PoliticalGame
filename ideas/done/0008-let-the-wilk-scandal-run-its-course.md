@@ -43,10 +43,14 @@ minister_scandal), the regenerated `docs/DECISION_TREE.md`, possibly the
 Content-only, in `content/dilemmas/society.toml`.
 
 - **inquiry_report, "Publish a redacted version"** now costs Justice
-  Minister Amara Vos 35 confidence (she commissioned the inquiry and refuses
-  to defend the black bars), plus an immediate `stability -2`. The leak is
-  likelier (0.65 → 0.85), a little harsher, and sets a new flag,
-  `inquiry_leaked`. Every option now risks a minister: Wilk, Vos or Fenn.
+  Minister Amara Vos 45 confidence: she commissioned the inquiry and tells
+  you to find another minister to defend the black bars. Unless she trusts
+  you a lot, she resigns. Redacting also costs `stability -2` straight away.
+  The leak is likelier (0.65 → 0.85), a little harsher, and sets a new flag,
+  `inquiry_leaked`. Every option now costs a minister: Wilk, Vos or Fenn.
+  A smaller Vos hit (-15 to -35) was tried first: the greedy bot still
+  redacted, Vos was left fragile and resigned later, and greedy's
+  second-election losses went past `max_single_cause`.
 - **inquiry_leaked** is read by `press_freedom`: a briefing callback, and an
   option callback that makes the licence review cost an extra
   `press -4, progressives -3` ("nobody believes it's about compliance").
@@ -57,13 +61,14 @@ Content-only, in `content/dilemmas/society.toml`.
   can't change a minister's confidence, so the leak can't push Wilk out
   without a schema change. Not done here.
 
-`polsim balance --json --runs 3000` (seed 1):
+`polsim balance --json --runs 3000` (seed 1), main at 0a44fa2 vs this change:
 
 | | greedy before | greedy after | populist before | populist after |
 |---|---|---|---|---|
-| win rate | 0.457 | 0.395 | 0.425 | 0.407 |
-| dominant options | 6 | 1 | 5 | 3 |
-| inquiry_report picks (full/redact/Fenn) | 0/100/0% | 12/81/7% | 0/100/0% | 22/49/29% |
-| wilk_memoir fired | 0 | 197 | 0 | 397 |
+| win rate | 0.420 | 0.406 | 0.426 | 0.480 |
+| lost second election | 52.1% | 53.6% | 50.9% | 43.0% |
+| dominant options | 4 | 1 | 3 | 1 |
+| inquiry_report picks (full / redact / Fenn) | 0 / 100 / 0% | 48 / 30 / 22% | 0 / 100 / 0% | 38 / 9 / 53% |
+| wilk_memoir fired | 0 | 713 | 0 | 631 |
 
-`max_dominant_options` ratcheted 6 → 4.
+`max_dominant_options` ratcheted 4 → 2 (the long-term target).

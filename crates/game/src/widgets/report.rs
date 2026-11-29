@@ -1,12 +1,18 @@
 //! The report card shown after each choice.
 
 use super::{advisor_name, big_button, card, changes_row, section, when};
+use crate::portraits::Portraits;
 use crate::style::{BAD, ECHO, GOOD, MUTED};
 use eframe::egui::{self, RichText};
 use sim::{Content, Game, TurnReport};
 
 /// Returns true when the player clicks Continue.
-pub(crate) fn report_card(ui: &mut egui::Ui, game: &Game, r: &TurnReport) -> bool {
+pub(crate) fn report_card(
+    ui: &mut egui::Ui,
+    game: &Game,
+    portraits: &mut Portraits,
+    r: &TurnReport,
+) -> bool {
     let content = &game.content;
     let mut cont = false;
     card(ui, |ui| {
@@ -44,7 +50,10 @@ pub(crate) fn report_card(ui: &mut egui::Ui, game: &Game, r: &TurnReport) -> boo
                 } else {
                     (format!("feels overruled ({:+} confidence)", c.delta), BAD)
                 };
-                ui.label(RichText::new(format!("{name} ({role}) {verb}")).color(color));
+                ui.horizontal(|ui| {
+                    portraits.show(ui, &c.advisor, name, 32.0, c.resigned);
+                    ui.label(RichText::new(format!("{name} ({role}) {verb}")).color(color));
+                });
             }
         }
         if !r.events.is_empty() {
