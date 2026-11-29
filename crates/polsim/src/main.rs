@@ -4,9 +4,10 @@
 //!   polsim balance --check     Monte-Carlo bots vs balance.toml targets
 //!   polsim play --seed 7       play in the terminal
 //!   polsim list                content inventory
+//!   polsim history             balance trend from reports/history/
 
 use clap::{Parser, Subcommand};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sim::balance::{self, BalanceReport, Policy};
 use sim::validate::{Severity, validate};
 use sim::{Content, Game};
@@ -51,6 +52,30 @@ enum Cmd {
         check: bool,
         #[arg(long, default_value = "balance.toml")]
         targets: PathBuf,
+        /// Append one JSON line per policy to this file (JSON Lines).
+        #[arg(long)]
+        history: Option<PathBuf>,
+        /// Git commit recorded in the history line (passed in by scripts).
+        #[arg(long, default_value = "unknown")]
+        commit: String,
+        /// Free-text label recorded in the history line, e.g. the idea slug.
+        #[arg(long, default_value = "")]
+        label: String,
+        /// Date recorded in the history line (default: today, UTC).
+        #[arg(long)]
+        date: Option<String>,
+    },
+    /// Print the balance history as a table, oldest first.
+    History {
+        /// History files or directories of *.jsonl files.
+        #[arg(default_value = "reports/history")]
+        paths: Vec<PathBuf>,
+        /// Show only the last N entries.
+        #[arg(long, default_value_t = 15)]
+        last: usize,
+        /// Only show this policy.
+        #[arg(long)]
+        policy: Option<String>,
     },
     /// Play in the terminal.
     Play {
@@ -92,7 +117,35 @@ fn main() -> ExitCode {
             json,
             check,
             targets,
-        } => cmd_balance(content, runs, seed, &policies, json, check, &targets),
+            history,
+            commit,
+            label,
+            date,
+        } => {
+            let history = history.map(|path| HistoryArgs {
+                path,
+                commit,
+                label,
+                date: date.unwrap_or_else(today_utc),
+            });
+            cmd_balance(
+                content,
+                BalanceArgs {
+                    runs,
+                    seed,
+                    policies: &policies,
+                    json,
+                    check,
+                    targets: &targets,
+                    history: history.as_ref(),
+                },
+            )
+        }
+        Cmd::History {
+            paths,
+            last,
+            policy,
+        } => cmd_history(&paths, last, policy.as_deref()),
         Cmd::Play { seed, reveal } => cmd_play(content, seed, reveal),
         Cmd::Graph => cmd_graph(&content),
         Cmd::List => {
@@ -157,15 +210,26 @@ struct PolicyTargets {
     max_single_cause: Option<f64>,
 }
 
-fn cmd_balance(
-    content: Arc<Content>,
+struct BalanceArgs<'a> {
     runs: u64,
     seed: u64,
-    policies: &str,
+    policies: &'a str,
     json: bool,
     check: bool,
-    targets_path: &PathBuf,
-) -> ExitCode {
+    targets: &'a PathBuf,
+    history: Option<&'a HistoryArgs>,
+}
+
+fn cmd_balance(content: Arc<Content>, args: BalanceArgs) -> ExitCode {
+    let BalanceArgs {
+        runs,
+        seed,
+        policies,
+        json,
+        check,
+        targets: targets_path,
+        history,
+    } = args;
     let mut reports = Vec::new();
     for p in policies.split(',').map(str::trim).filter(|s| !s.is_empty()) {
         let policy: Policy = match p.parse() {
@@ -190,6 +254,17 @@ fn cmd_balance(
     } else {
         for (_, r) in &reports {
             print_report(r);
+        }
+    }
+
+    if let Some(h) = history {
+        let lines: Vec<String> = reports
+            .iter()
+            .map(|(name, r)| history_line(h, name, seed, content.dilemmas.len(), r))
+            .collect();
+        if let Err(e) = append_lines(&h.path, &lines) {
+            eprintln!("{}: {e}", h.path.display());
+            return ExitCode::FAILURE;
         }
     }
 
@@ -522,4 +597,279 @@ fn fmt_fx(content: &Content, fx: &sim::content::Effects) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+// ---------------------------------------------------------------------------
+// Balance history: one JSON line per (run, policy), appended over time so the
+// trend across many PRs is visible. Lives here, not in `sim`, because it is
+// file I/O; the commit and date come from the caller.
+
+struct HistoryArgs {
+    path: PathBuf,
+    commit: String,
+    label: String,
+    date: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct HistoryEntry {
+    date: String,
+    commit: String,
+    #[serde(default)]
+    label: String,
+    policy: String,
+    runs: u64,
+    seed: u64,
+    dilemmas: usize,
+    win_rate: f64,
+    mean_turns: f64,
+    /// Share of games per ending cause.
+    endings: std::collections::BTreeMap<String, f64>,
+    dominant: usize,
+    never_fired: usize,
+}
+
+fn round4(x: f64) -> f64 {
+    (x * 10_000.0).round() / 10_000.0
+}
+
+fn history_entry(
+    h: &HistoryArgs,
+    policy: &str,
+    seed: u64,
+    dilemmas: usize,
+    r: &BalanceReport,
+) -> HistoryEntry {
+    let n = r.runs.max(1) as f64;
+    HistoryEntry {
+        date: h.date.clone(),
+        commit: h.commit.clone(),
+        label: h.label.clone(),
+        policy: policy.to_string(),
+        runs: r.runs,
+        seed,
+        dilemmas,
+        win_rate: round4(r.win_rate),
+        mean_turns: round4(r.mean_turns),
+        endings: r
+            .endings
+            .iter()
+            .map(|(k, v)| (k.clone(), round4(*v as f64 / n)))
+            .collect(),
+        dominant: r.dominant_options.len(),
+        never_fired: r.never_fired.len(),
+    }
+}
+
+fn history_line(
+    h: &HistoryArgs,
+    policy: &str,
+    seed: u64,
+    dilemmas: usize,
+    r: &BalanceReport,
+) -> String {
+    serde_json::to_string(&history_entry(h, policy, seed, dilemmas, r)).unwrap()
+}
+
+fn append_lines(path: &std::path::Path, lines: &[String]) -> std::io::Result<()> {
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)?;
+    for l in lines {
+        writeln!(f, "{l}")?;
+    }
+    Ok(())
+}
+
+/// Today's date (UTC) as YYYY-MM-DD, without a date crate.
+fn today_utc() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    civil_date((secs / 86_400) as i64)
+}
+
+/// Days since 1970-01-01 → "YYYY-MM-DD" (Howard Hinnant's civil_from_days).
+fn civil_date(days: i64) -> String {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// Read history entries from files and directories (every *.jsonl inside),
+/// sorted oldest first by date, keeping file order within a date.
+fn read_history(paths: &[PathBuf]) -> Result<Vec<HistoryEntry>, String> {
+    let mut files = Vec::new();
+    for p in paths {
+        if p.is_dir() {
+            let mut inside: Vec<PathBuf> = std::fs::read_dir(p)
+                .map_err(|e| format!("{}: {e}", p.display()))?
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|f| f.extension().is_some_and(|x| x == "jsonl"))
+                .collect();
+            inside.sort();
+            files.extend(inside);
+        } else {
+            files.push(p.clone());
+        }
+    }
+    let mut entries = Vec::new();
+    for f in &files {
+        let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        for (i, line) in text.lines().enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let e: HistoryEntry = serde_json::from_str(line)
+                .map_err(|e| format!("{}:{}: {e}", f.display(), i + 1))?;
+            entries.push(e);
+        }
+    }
+    // Stable sort: same-date entries keep their file order.
+    entries.sort_by(|a, b| a.date.cmp(&b.date));
+    Ok(entries)
+}
+
+fn cmd_history(paths: &[PathBuf], last: usize, policy: Option<&str>) -> ExitCode {
+    let entries = match read_history(paths) {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    print!("{}", history_table(&entries, last, policy));
+    ExitCode::SUCCESS
+}
+
+/// The last `last` entries as a table. Δwin is the change in win rate since
+/// the previous entry for the same policy (over the whole history).
+fn history_table(entries: &[HistoryEntry], last: usize, policy: Option<&str>) -> String {
+    use std::collections::BTreeMap;
+    use std::fmt::Write as _;
+    let mut prev: BTreeMap<&str, f64> = BTreeMap::new();
+    let mut rows = Vec::new();
+    for e in entries
+        .iter()
+        .filter(|e| policy.is_none_or(|p| e.policy == p))
+    {
+        let delta = prev
+            .insert(e.policy.as_str(), e.win_rate)
+            .map(|p| format!("{:+.1}", (e.win_rate - p) * 100.0))
+            .unwrap_or_else(|| "-".into());
+        let top = e
+            .endings
+            .iter()
+            .filter(|(c, _)| c.as_str() != "retired")
+            .max_by(|a, b| a.1.total_cmp(b.1).then_with(|| b.0.cmp(a.0)))
+            .map(|(c, s)| format!("{c} {:.0}%", s * 100.0))
+            .unwrap_or_else(|| "-".into());
+        let commit: String = e.commit.chars().take(9).collect();
+        rows.push(format!(
+            "{:<10}  {:<9}  {:<28}  {:<8}  {:>5}  {:>4.1}  {:>5}  {:>5.1}  {:>3}  {:>4}  {}",
+            e.date,
+            commit,
+            truncate(&e.label, 28),
+            e.policy,
+            e.dilemmas,
+            e.win_rate * 100.0,
+            delta,
+            e.mean_turns,
+            e.dominant,
+            e.never_fired,
+            top
+        ));
+    }
+    let mut out = String::new();
+    if rows.is_empty() {
+        out.push_str("no balance history yet\n");
+        return out;
+    }
+    let _ = writeln!(
+        out,
+        "{:<10}  {:<9}  {:<28}  {:<8}  {:>5}  {:>4}  {:>5}  {:>5}  {:>3}  {:>4}  top ending (not retired)",
+        "date", "commit", "label", "policy", "dlmas", "win%", "Δwin", "turns", "dom", "dead"
+    );
+    for r in &rows[rows.len().saturating_sub(last)..] {
+        let _ = writeln!(out, "{r}");
+    }
+    out
+}
+
+fn truncate(s: &str, n: usize) -> String {
+    if s.chars().count() <= n {
+        s.to_string()
+    } else {
+        let mut t: String = s.chars().take(n - 1).collect();
+        t.push('…');
+        t
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn civil_date_known_days() {
+        assert_eq!(civil_date(0), "1970-01-01");
+        assert_eq!(civil_date(11_016), "2000-02-29");
+        assert_eq!(civil_date(20_786), "2026-11-29");
+    }
+
+    fn entry(date: &str, policy: &str, win: f64) -> HistoryEntry {
+        HistoryEntry {
+            date: date.into(),
+            commit: "abc1234".into(),
+            label: "test".into(),
+            policy: policy.into(),
+            runs: 100,
+            seed: 1,
+            dilemmas: 10,
+            win_rate: win,
+            mean_turns: 20.0,
+            endings: [("retired".to_string(), 0.5), ("unrest".to_string(), 0.3)]
+                .into_iter()
+                .collect(),
+            dominant: 1,
+            never_fired: 0,
+        }
+    }
+
+    #[test]
+    fn table_shows_trend_and_respects_last() {
+        let es = vec![
+            entry("2026-01-01", "greedy", 0.40),
+            entry("2026-01-01", "random", 0.10),
+            entry("2026-01-02", "greedy", 0.45),
+        ];
+        let t = history_table(&es, 10, Some("greedy"));
+        assert_eq!(t.lines().count(), 3, "{t}");
+        assert!(t.contains("+5.0"), "{t}");
+        assert!(t.contains("unrest 30%"), "{t}");
+        let t = history_table(&es, 1, None);
+        assert_eq!(t.lines().count(), 2, "{t}");
+        assert!(t.contains("2026-01-02"), "{t}");
+        assert_eq!(history_table(&[], 5, None), "no balance history yet\n");
+    }
+
+    #[test]
+    fn entry_round_trips_through_json() {
+        let e = entry("2026-01-01", "greedy", 0.4);
+        let line = serde_json::to_string(&e).unwrap();
+        assert!(!line.contains('\n'));
+        assert_eq!(serde_json::from_str::<HistoryEntry>(&line).unwrap(), e);
+    }
 }

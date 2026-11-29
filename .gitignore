@@ -1,7 +1,9 @@
 /target
 **/*.rs.bk
 /dist
-/reports
+/reports/*
+!/reports/README.md
+!/reports/history/
 *.log
 .claude/settings.local.json
 /.worktrees
