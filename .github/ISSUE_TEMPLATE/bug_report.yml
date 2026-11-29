@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in the game is broken, crashes or looks wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing The Weight of Office! One bug per report, please.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From the archive name or the release page, e.g. v0.1.0.
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (please name the distro below)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: If you can make it happen again, how?
+      placeholder: |
+        1. Start a new game
+        2. In the second quarter, choose ...
+        3. ...
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, save file, terminal output
+      description: |
+        Drag screenshots in here. For a bug in a game in progress, attach your save
+        (Windows: %APPDATA%\the-weight-of-office\, Linux: ~/.local/share/the-weight-of-office/).
+        On Linux, paste any text the terminal printed.

@@ -15,6 +15,8 @@ is cut, rename **Unreleased** to the version and date, and start a new empty
 
 - The flood season: a three-dilemma arc in which the Varn bursts its banks.
   Choose who gets flooded, who pays to rebuild, and whether to dam the river.
+- Tester builds: each release on GitHub has a Windows zip and a Linux tar.gz
+  with a README on how to run the game and report bugs.
 - Ministers appear as pixel-art characters. Briefings and advice are shown as
   speech bubbles: green from the left when a minister backs an option, red
   from the right when they oppose it. Placeholder portraits for now; drop a

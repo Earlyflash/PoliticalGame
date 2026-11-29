@@ -1,0 +1,15 @@
+name: Feedback
+description: Ideas, balance, a dilemma that felt one-sided, confusing text.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: v0.1.0
+  - type: textarea
+    id: feedback
+    attributes:
+      label: Your feedback
+      description: Which dilemma or screen, and what you thought. Name the dilemma if you can.
+    validations:
+      required: true
