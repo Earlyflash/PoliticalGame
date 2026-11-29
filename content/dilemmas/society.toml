@@ -122,6 +122,7 @@ label = "Publish a redacted version"
 lean = 1
 outcome = "Black bars cover two pages. Journalists start guessing what's under them."
 effects = { press = -3, progressives = -3 }
+confidence = { justice = -35 }
 [dilemma.options.why]
 press = "Redactions are an invitation to dig."
 progressives = "What are you hiding?"
@@ -132,12 +133,13 @@ text = "Redact the internal emails; they're irrelevant and they'll be twisted."
 [[dilemma.options.advice]]
 advisor = "justice"
 stance = "against"
-text = "A redacted corruption report is a second scandal."
+text = "My ministry commissioned that inquiry. If you black it out, I'm the one who has to defend the black bars in court. I won't do it twice."
 [[dilemma.options.delayed]]
 in_turns = 3
-chance = 0.65
-text = "The unredacted report leaks. The blacked-out pages were the ones mentioning your office."
-effects = { press = -10, progressives = -6, stability = -3 }
+chance = 0.8
+text = "The unredacted report leaks. The blacked-out pages were the ones mentioning your office — and Amara Vos refuses to say she knew nothing about the redactions."
+effects = { press = -12, progressives = -6, stability = -4 }
+set_flags = ["inquiry_leaked"]
 
 [[dilemma.options]]
 label = "Make Fenn resign to protect the presidency"
