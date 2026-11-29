@@ -10,7 +10,7 @@ pub mod save;
 pub mod validate;
 
 pub use content::{Choice, Content, ContentError, Dilemma, MeterDef};
-pub use game::{Ending, Game, GameError, TurnReport};
+pub use game::{Ending, Game, GameError, Poll, PollError, PollReading, TurnReport};
 pub use save::{SAVE_FORMAT, SaveError, SaveGame};
 
 use std::path::PathBuf;

@@ -131,6 +131,47 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             );
         }
     }
+    // Polls: tighter tiers must cost more, and no poll may pay you, so
+    // buying certainty is always a trade and never a free win.
+    let polls = &c.world.polls;
+    if !polls.tiers.is_empty() && polls.stale_after == 0 {
+        err("world.polls".into(), "stale_after must be >= 1".into());
+    }
+    let mut tier_ids = BTreeSet::new();
+    let mut prev: Option<(f32, i32)> = None;
+    for t in &polls.tiers {
+        let loc = format!("poll tier '{}'", t.id);
+        if !is_ident(&t.id) || !tier_ids.insert(t.id.as_str()) {
+            err(
+                loc.clone(),
+                "ids must be unique lowercase snake_case".into(),
+            );
+        }
+        if t.name.trim().is_empty() {
+            err(loc.clone(), "name is empty".into());
+        }
+        if !(t.margin > 0.0 && t.margin <= 25.0) {
+            err(loc.clone(), "margin must be in (0, 25]".into());
+        }
+        for (k, v) in &t.cost {
+            if c.meter(k).is_none() {
+                err(loc.clone(), format!("cost on unknown meter '{k}'"));
+            }
+            if *v > 0 {
+                err(loc.clone(), format!("cost on '{k}' must not be positive"));
+            }
+        }
+        let price: i32 = t.cost.values().map(|v| -v).sum();
+        if let Some((m, p)) = prev
+            && (t.margin >= m || price <= p)
+        {
+            err(
+                loc.clone(),
+                "list tiers loosest first; each must be tighter and cost more".into(),
+            );
+        }
+        prev = Some((t.margin, price));
+    }
     for f in &c.world.factions {
         if f.weight <= 0.0 {
             err(format!("faction '{}'", f.id), "weight must be > 0".into());

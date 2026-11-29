@@ -209,6 +209,36 @@ pub struct World {
     pub cabinet: CabinetConfig,
     #[serde(default)]
     pub politics: PoliticsConfig,
+    #[serde(default)]
+    pub polls: PollConfig,
+}
+
+/// Opinion polls: a noisy, paid-for look at faction approval and the vote.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct PollConfig {
+    /// A poll is fully stale this many turns after it was taken.
+    pub stale_after: u32,
+    /// Cheapest first. Empty = no polls in this world.
+    pub tiers: Vec<PollTier>,
+}
+
+/// One kind of poll you can commission.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PollTier {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    /// Each reading is off by at most this many points either way.
+    pub margin: f32,
+    /// Applied to meters when commissioned (e.g. `{ treasury = -3 }`).
+    #[serde(default)]
+    pub cost: Effects,
+    /// Turns before this tier can be commissioned again.
+    #[serde(default = "one")]
+    pub cooldown: u32,
 }
 
 /// Left/right lean tracking and the press's reaction to it.

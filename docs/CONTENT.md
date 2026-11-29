@@ -72,6 +72,26 @@ confidence = 60       # starting confidence (default 60)
 resign_text = "Shown when they resign."
 ```
 
+## `world.toml` — polls
+
+Polls give a noisy reading of every faction and of the vote, each within
+`± margin` of the truth. Commissioning one takes no turn; only one poll a
+quarter. Noise is seeded by (game seed, turn, tier), so it is reproducible
+and never changes which dilemmas come next. Balance bots don't poll.
+
+```toml
+[polls]
+stale_after = 4       # turns until a poll has fully greyed out in the GUI
+
+[[polls.tiers]]       # loosest first; each tier tighter AND dearer than the last
+id = "street"
+name = "Street poll"
+description = "..."
+margin = 6.0          # readings are off by at most this, either way
+cost = {}             # meter changes when commissioned; never positive
+cooldown = 4          # turns before this tier can be used again (default 1)
+```
+
 ## `portraits/<advisor id>.png`
 
 Each minister's face, found by naming convention (no TOML field). The GUI

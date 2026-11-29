@@ -1,0 +1,135 @@
+//! Opinion polls: the latest reading as ranges, and buttons to commission
+//! another. Only shown with hidden stats, where polls are the way to put
+//! numbers on the factions.
+
+use super::section;
+use crate::style::{ACCENT, BAD, GOOD, MUTED};
+use eframe::egui::{self, Color32, RichText};
+use sim::Game;
+use sim::content::FACTION_BANDS;
+
+/// Draws the polls section. Returns the id of a tier the player asked for.
+pub(crate) fn polls_section(ui: &mut egui::Ui, game: &Game) -> Option<String> {
+    let content = &game.content;
+    let polls = &content.world.polls;
+    if polls.tiers.is_empty() {
+        return None;
+    }
+    ui.add_space(12.0);
+    section(ui, "OPINION POLLS");
+    if let Some(poll) = game.latest_poll() {
+        let fresh = game.poll_freshness(poll);
+        // Ages from full colour to a faint grey.
+        let fade = |c: Color32| c.gamma_multiply(0.3 + 0.7 * fresh);
+        let name = game
+            .poll_tier(&poll.tier)
+            .map(|t| t.name.as_str())
+            .unwrap_or(&poll.tier);
+        let age = match game.state.turn.saturating_sub(poll.turn) {
+            0 => format!("this {}", content.world.game.turn_label.to_lowercase()),
+            1 => format!("1 {} ago", content.world.game.turn_label.to_lowercase()),
+            n => format!("{n} {}s ago", content.world.game.turn_label.to_lowercase()),
+        };
+        ui.label(
+            RichText::new(format!("{name} (±{:.0}) · {age}", poll.margin))
+                .small()
+                .color(fade(MUTED)),
+        );
+        egui::Grid::new("poll").num_columns(2).show(ui, |ui| {
+            for f in &content.world.factions {
+                if let Some(r) = poll.factions.get(&f.id) {
+                    ui.label(RichText::new(&f.name).color(fade(Color32::LIGHT_GRAY)));
+                    ui.label(
+                        RichText::new(format!("{:.0}–{:.0}%", r.low.floor(), r.high.ceil()))
+                            .color(fade(ACCENT)),
+                    )
+                    .on_hover_text({
+                        // Same thresholds as the hidden-stats words.
+                        let (lo, hi) = (
+                            f.band(r.low.floor() as i32, &FACTION_BANDS),
+                            f.band(r.high.ceil() as i32, &FACTION_BANDS),
+                        );
+                        let words = if lo == hi {
+                            lo.to_string()
+                        } else {
+                            format!("somewhere between {lo} and {hi}")
+                        };
+                        format!("Best guess {:.0}%: {words}.", r.estimate)
+                    });
+                    ui.end_row();
+                }
+            }
+            let v = poll.vote;
+            let win = content.world.game.win_threshold;
+            let color = if v.low >= win {
+                GOOD
+            } else if v.high < win {
+                BAD
+            } else {
+                ACCENT
+            };
+            ui.label(
+                RichText::new("Vote")
+                    .strong()
+                    .color(fade(Color32::LIGHT_GRAY)),
+            );
+            ui.label(
+                RichText::new(format!("{:.0}–{:.0}%", v.low.floor(), v.high.ceil()))
+                    .strong()
+                    .color(fade(color)),
+            )
+            .on_hover_text(format!(
+                "Best guess {:.1}%. You need {win:.0}% to win.",
+                v.estimate
+            ));
+            ui.end_row();
+        });
+        ui.add_space(4.0);
+    } else {
+        ui.label(
+            RichText::new("No polls yet. The numbers below are guesswork.")
+                .small()
+                .color(MUTED),
+        );
+    }
+    let mut asked = None;
+    ui.horizontal_wrapped(|ui| {
+        for t in &polls.tiers {
+            let price: Vec<String> = t
+                .cost
+                .iter()
+                .map(|(k, v)| {
+                    let m = content.meter(k).map(|m| m.name.as_str()).unwrap_or(k);
+                    format!("{v:+} {m}")
+                })
+                .collect();
+            let price = if price.is_empty() {
+                "free".to_string()
+            } else {
+                price.join(", ")
+            };
+            let label = format!("{} ±{:.0}", short_name(&t.name), t.margin);
+            let ok = game.can_poll(&t.id);
+            let mut hover = format!(
+                "{}\nReadings within ±{:.0}. Cost: {price}.",
+                t.description, t.margin
+            );
+            if let Err(e) = &ok {
+                hover.push_str(&format!("\nNot now: {e}."));
+            }
+            let b = ui
+                .add_enabled(ok.is_ok(), egui::Button::new(RichText::new(label).small()))
+                .on_hover_text(&hover)
+                .on_disabled_hover_text(&hover);
+            if b.clicked() {
+                asked = Some(t.id.clone());
+            }
+        }
+    });
+    asked
+}
+
+/// "Street poll" -> "Street", for compact buttons.
+fn short_name(name: &str) -> &str {
+    name.strip_suffix(" poll").unwrap_or(name)
+}

@@ -291,3 +291,80 @@ fn hidden_stat_bands_follow_fail_line_and_words() {
         "{all:?}"
     );
 }
+
+const POLLS: &str = r#"
+[polls]
+stale_after = 2
+
+[[polls.tiers]]
+id = "cheap"
+name = "Cheap poll"
+margin = 6.0
+cooldown = 3
+
+[[polls.tiers]]
+id = "dear"
+name = "Dear poll"
+margin = 1.0
+cost = { treasury = -3 }
+"#;
+
+#[test]
+fn polls_are_seeded_bounded_and_tighter_when_dearer() {
+    let c = Arc::new(Content::from_strs(&format!("{WORLD}{POLLS}"), &[DILEMMAS]).unwrap());
+    assert!(
+        validate(&c).iter().all(|i| i.severity != Severity::Error),
+        "{:?}",
+        validate(&c)
+    );
+
+    // Same seed, same turn, same tier: the same poll.
+    let mut a = Game::new(Arc::clone(&c), 9);
+    let mut b = Game::new(Arc::clone(&c), 9);
+    assert_eq!(a.commission_poll("cheap"), b.commission_poll("cheap"));
+
+    // Polling never changes the game's own random stream.
+    let mut plain = Game::new(Arc::clone(&c), 9);
+    a.choose(0).unwrap();
+    plain.choose(0).unwrap();
+    assert_eq!(a.state.current, plain.state.current);
+
+    // One poll a turn, cooldowns, and costs.
+    let mut g = Game::new(Arc::clone(&c), 4);
+    let before = g.value("treasury");
+    g.commission_poll("dear").unwrap();
+    assert_eq!(g.value("treasury"), before - 3);
+    assert_eq!(g.can_poll("cheap"), Err(sim::PollError::AlreadyPolled));
+    g.state.turn += 1;
+    g.commission_poll("cheap").unwrap();
+    g.state.turn += 2;
+    assert_eq!(g.can_poll("cheap"), Err(sim::PollError::Cooldown(1)));
+    assert!((g.poll_freshness(g.latest_poll().unwrap()) - 0.0).abs() < 1e-6);
+
+    // The truth is always inside the range; the dearer poll errs less.
+    let (mut err_cheap, mut err_dear) = (0.0f32, 0.0f32);
+    for seed in 0..200 {
+        for (tier, err) in [("cheap", &mut err_cheap), ("dear", &mut err_dear)] {
+            let mut g = Game::new(Arc::clone(&c), seed);
+            let poll = g.commission_poll(tier).unwrap();
+            let truth = g.value("people") as f32;
+            let r = poll.factions["people"];
+            assert!(r.low <= truth && truth <= r.high, "{tier} {r:?} vs {truth}");
+            assert!(poll.vote.low <= g.projected_vote() && g.projected_vote() <= poll.vote.high);
+            *err += (r.estimate - truth).abs();
+        }
+    }
+    assert!(err_dear < err_cheap / 3.0, "{err_dear} vs {err_cheap}");
+
+    // A poll you can't afford is refused rather than bankrupting you.
+    let poor = WORLD.replace("start = 20\nfail_below = 0", "start = 3\nfail_below = 0");
+    let c = Arc::new(Content::from_strs(&format!("{poor}{POLLS}"), &[DILEMMAS]).unwrap());
+    let g = Game::new(c, 1);
+    assert_eq!(g.can_poll("dear"), Err(sim::PollError::CannotAfford));
+
+    // Validator: a tighter tier must cost more.
+    let swapped = POLLS.replace("treasury = -3", "treasury = 0");
+    let c = Content::from_strs(&format!("{WORLD}{swapped}"), &[DILEMMAS]).unwrap();
+    let all: Vec<String> = validate(&c).into_iter().map(|i| i.message).collect();
+    assert!(all.iter().any(|m| m.contains("cost more")), "{all:?}");
+}

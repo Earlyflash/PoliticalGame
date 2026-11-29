@@ -50,9 +50,12 @@ impl LeaderApp {
         });
 
         let view = self.view;
-        egui::Panel::left("meters")
+        let poll = egui::Panel::left("meters")
             .exact_size(300.0)
-            .show(ui, |ui| meters_panel(ui, game, view.hidden_stats));
+            .show(ui, |ui| meters_panel(ui, game, view.hidden_stats))
+            .inner;
+        // Polls take no turn; save straight away so a reload can't reroll.
+        let polled = poll.is_some_and(|tier| game.commission_poll(&tier).is_ok());
 
         egui::Panel::right("log")
             .exact_size(300.0)
@@ -87,6 +90,9 @@ impl LeaderApp {
                 }
             });
         });
+        if polled && next.is_none() {
+            self.autosave();
+        }
         if let Some(s) = next {
             // A choice was made (or the game ended): keep the save current.
             let to_title = matches!(s, Screen::Title);

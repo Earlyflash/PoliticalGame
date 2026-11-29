@@ -3,6 +3,7 @@
 mod dilemma;
 mod log;
 mod meters;
+mod polls;
 mod report;
 
 pub(crate) use dilemma::dilemma_card;
