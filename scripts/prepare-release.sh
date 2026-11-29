@@ -72,4 +72,4 @@ cargo update --workspace --quiet
 scripts/release-notes.sh "$VERSION" > /dev/null
 echo "Prepared $VERSION ($DATE): changelog, balance.toml ratchet, decision tree, version."
 echo "Review 'git diff', then commit as:"
-echo "  chore: release v$VERSION"
+echo "  admin: release v$VERSION"

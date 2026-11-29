@@ -55,9 +55,9 @@ to be done by automated agents; this file is their contract.
    `xvfb-run -a` (see `scripts/cloud-setup.sh`).
 
 9. **Git standards** (full version in `CONTRIBUTING.md`): branch
-   `feat/<feature>` or `bugfix/<feature>`, never `claude/...` or `auto/...`;
+   `feat/<feature>`, `bugfix/<feature>` or `admin/<feature>`, never `claude/...` or `auto/...`;
    Conventional Commits for commits and PR titles (`feat:`, `fix:`, `docs:`,
-   `refactor:`, `test:`, `chore:`); one small PR per idea using
+   `refactor:`, `test:`, `admin:`); one small PR per idea using
    `.github/pull_request_template.md`, whose body says `Closes #N` for the
    idea issue it builds; rebase on `main` before review; put
    user-facing changes in a new `changes/<feature>.md` fragment (format:

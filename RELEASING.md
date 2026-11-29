@@ -27,11 +27,11 @@ release.
 
 ```sh
 git switch main && git pull
-git switch -c chore/release-v0.2.0
+git switch -c admin/release-v0.2.0
 scripts/prepare-release.sh 0.2.0     # see below
 git diff                             # read the notes as testers will see them
-git commit -am "chore: release v0.2.0"
-git push -u origin chore/release-v0.2.0   # open a PR, let CI pass, squash-merge it
+git commit -am "admin: release v0.2.0"
+git push -u origin admin/release-v0.2.0   # open a PR, let CI pass, squash-merge it
 
 git switch main && git pull
 scripts/tag-release.sh 0.2.0         # asks y/N, then tags and pushes: starts the Release workflow
