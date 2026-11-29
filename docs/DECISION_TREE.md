@@ -84,6 +84,7 @@ flowchart LR
   port_strike -.->|army_selm| protest_capital
   port_strike -.->|caved_selm| nurses_pay
   port_strike -.->|caved_selm| rail_strike
+  port_strike -.->|selm_deal| nurses_pay
   port_strike -.->|selm_martyr| selm_memorial
   press_freedom -.->|muzzled_press| minister_scandal
   press_freedom -.->|muzzled_press| whistleblower
