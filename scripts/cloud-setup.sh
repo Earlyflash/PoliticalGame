@@ -12,7 +12,7 @@ SUDO=""; [[ $(id -u) -ne 0 ]] && SUDO="sudo"
 if command -v apt-get >/dev/null; then
   $SUDO apt-get update -qq
   # GUI build deps + a virtual display / software renderer for --screenshot.
-  $SUDO apt-get install -y -qq libxkbcommon-dev libwayland-dev libx11-dev \
+  $SUDO apt-get install -y -qq libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libx11-dev \
     libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev \
     xvfb mesa-vulkan-drivers libvulkan1 >/dev/null
 fi

@@ -83,7 +83,13 @@ impl LeaderApp {
             });
         });
         if let Some(s) = next {
+            // A choice was made (or the game ended): keep the save current.
+            let to_title = matches!(s, Screen::Title);
             self.screen = s;
+            self.autosave();
+            if to_title {
+                self.refresh_save_slot();
+            }
         }
     }
 }

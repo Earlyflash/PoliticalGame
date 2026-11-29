@@ -3,12 +3,14 @@
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod save;
 mod screens;
 mod screenshot;
 mod style;
 mod widgets;
 
 use eframe::egui::{self, RichText};
+use save::SaveSlot;
 use sim::{Content, Game, TurnReport};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -25,6 +27,8 @@ struct Args {
     /// continuing to the next dilemma.
     stop_on_report: bool,
     estimates: bool,
+    /// Resume the saved game straight away, skipping the title screen.
+    resume: bool,
     screenshot: Option<std::path::PathBuf>,
 }
 
@@ -38,10 +42,11 @@ impl Args {
                 "--autoplay" => a.autoplay = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
                 "--report" => a.stop_on_report = true,
                 "--estimates" => a.estimates = true,
+                "--continue" => a.resume = true,
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--continue] [--screenshot out.png]"
                     );
                     std::process::exit(0);
                 }
@@ -81,6 +86,7 @@ struct LeaderApp {
     content: Option<Arc<Content>>,
     game: Option<Game>,
     screen: Screen,
+    save_slot: SaveSlot,
     seed: u64,
     show_estimates: bool,
     args: Args,
@@ -98,9 +104,16 @@ impl LeaderApp {
         if let Some(seed) = app.args.seed {
             app.seed = seed;
         }
+        app.refresh_save_slot();
+        if app.args.resume {
+            app.continue_game();
+        }
         if app.args.autoplay > 0 && app.content.is_some() {
-            app.new_game();
+            if app.game.is_none() {
+                app.new_game();
+            }
             app.autoplay();
+            app.autosave();
         }
         app
     }
@@ -139,6 +152,7 @@ impl LeaderApp {
                 content: Some(Arc::new(c)),
                 game: None,
                 screen: Screen::Title,
+                save_slot: SaveSlot::Empty,
                 seed: seed_from_time(),
                 show_estimates: false,
                 args,
@@ -150,6 +164,7 @@ impl LeaderApp {
                 content: None,
                 game: None,
                 screen: Screen::Error(e),
+                save_slot: SaveSlot::Empty,
                 seed: 0,
                 show_estimates: false,
                 args,
@@ -165,6 +180,7 @@ impl LeaderApp {
             self.game = Some(Game::new(Arc::clone(c), self.seed));
             self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1);
             self.screen = Screen::Playing;
+            self.autosave();
         }
     }
 }
