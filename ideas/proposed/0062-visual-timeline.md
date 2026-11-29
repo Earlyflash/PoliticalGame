@@ -3,6 +3,7 @@ title: A more visual timeline
 kind: ui
 size: S
 source: playtest
+priority: P2
 ---
 
 ## Why

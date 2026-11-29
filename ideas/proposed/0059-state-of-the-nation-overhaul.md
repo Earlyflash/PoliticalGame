@@ -3,6 +3,7 @@ title: Visual overhaul of State of the Nation
 kind: ui
 size: S
 source: playtest
+priority: P2
 ---
 
 ## Why

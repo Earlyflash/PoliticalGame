@@ -3,6 +3,7 @@ title: New minister appointed: news graphic and a fresh relationship
 kind: mechanic
 size: S
 source: playtest
+priority: P1
 ---
 
 ## Why

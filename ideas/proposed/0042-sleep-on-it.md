@@ -3,6 +3,7 @@ title: "Sleep on it": defer a decision, at a price
 kind: mechanic
 size: S
 source: design-doc
+priority: P2
 ---
 
 ## Why

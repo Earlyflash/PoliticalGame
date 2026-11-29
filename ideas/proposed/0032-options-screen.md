@@ -3,6 +3,7 @@ title: An options screen for video, audio and gameplay settings
 kind: ui
 size: S
 source: human
+priority: P1
 ---
 
 ## Why

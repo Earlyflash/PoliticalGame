@@ -3,6 +3,7 @@ title: The morning papers each quarter
 kind: ui
 size: S
 source: design-doc
+priority: P1
 ---
 
 ## Why

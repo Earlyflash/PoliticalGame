@@ -3,6 +3,8 @@ title: Seasons and national mood outside the window
 kind: ui
 size: S
 source: design-doc
+priority: P2
+depends_on: [0051, 0045]
 ---
 
 ## Why

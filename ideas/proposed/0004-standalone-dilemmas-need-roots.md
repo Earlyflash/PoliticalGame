@@ -3,6 +3,7 @@ title: Connect standalone dilemmas to the decision tree
 kind: content
 size: S
 source: design-doc
+priority: P2
 ---
 
 ## Why

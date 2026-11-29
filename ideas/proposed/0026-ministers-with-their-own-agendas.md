@@ -3,6 +3,7 @@ title: Ministers who act on their own agendas
 kind: mechanic
 size: M
 source: design-doc
+priority: P1
 ---
 
 ## Why

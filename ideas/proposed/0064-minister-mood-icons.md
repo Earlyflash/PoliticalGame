@@ -3,6 +3,8 @@ title: Show minister mood with hearts and thunderclouds
 kind: ui
 size: S
 source: playtest
+priority: P1
+depends_on: [0045]
 ---
 
 ## Why

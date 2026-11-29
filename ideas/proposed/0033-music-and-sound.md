@@ -3,6 +3,8 @@ title: Music and sound effects
 kind: ui
 size: S
 source: human
+priority: P2
+depends_on: [0032]
 ---
 
 ## Why

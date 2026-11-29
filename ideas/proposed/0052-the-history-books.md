@@ -3,6 +3,7 @@ title: The history books judge you
 kind: mechanic
 size: M
 source: human
+priority: P2
 ---
 
 ## Why

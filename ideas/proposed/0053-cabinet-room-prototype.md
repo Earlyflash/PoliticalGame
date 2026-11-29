@@ -3,6 +3,8 @@ title: Prototype a real-time cabinet room
 kind: ui
 size: S
 source: human
+priority: P1
+depends_on: [0045]
 ---
 
 ## Why

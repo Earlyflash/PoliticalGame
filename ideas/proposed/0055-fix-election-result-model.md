@@ -3,6 +3,7 @@ title: Fix the election result: approval is not vote share
 kind: mechanic
 size: M
 source: playtest
+priority: P0
 ---
 
 **High priority.** Paul lost on "45.4% — DEFEATED" with every faction at

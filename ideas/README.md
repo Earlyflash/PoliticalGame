@@ -13,6 +13,8 @@ title: Short imperative title
 kind: content | balance | mechanic | ui
 size: S | M          # anything bigger should be split
 source: balance-report | design-doc | playtest | human
+priority: P0 | P1 | P2 | P3   # P0 = do next; see docs/BACKLOG.md
+depends_on: [0051]           # optional: ideas that must be done first
 ---
 
 ## Why

@@ -3,6 +3,8 @@ title: Reshuffle the cabinet and appoint replacements
 kind: mechanic
 size: M
 source: design-doc
+priority: P2
+depends_on: [0026, 0058]
 ---
 
 ## Why

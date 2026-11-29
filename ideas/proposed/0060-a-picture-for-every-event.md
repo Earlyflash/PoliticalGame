@@ -3,6 +3,8 @@ title: A picture for every event
 kind: ui
 size: M
 source: playtest
+priority: P2
+depends_on: [0051]
 ---
 
 ## Why

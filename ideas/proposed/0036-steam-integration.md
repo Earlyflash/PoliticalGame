@@ -3,6 +3,7 @@ title: Steam extras: achievements, cloud saves, rich presence and store art
 kind: mechanic
 size: M
 source: human
+priority: P3
 ---
 
 ## Why

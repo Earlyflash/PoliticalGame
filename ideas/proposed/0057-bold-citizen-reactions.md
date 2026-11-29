@@ -3,6 +3,8 @@ title: Make citizen reactions bold and visual
 kind: ui
 size: S
 source: playtest
+priority: P1
+depends_on: [0047]
 ---
 
 ## Why

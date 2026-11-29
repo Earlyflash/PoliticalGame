@@ -3,6 +3,7 @@ title: Screen transitions and animated meters
 kind: ui
 size: S
 source: human
+priority: P2
 ---
 
 ## Why

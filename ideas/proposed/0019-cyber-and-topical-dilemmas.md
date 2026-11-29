@@ -3,6 +3,7 @@ title: Add cyber-attack and other topical dilemmas
 kind: content
 size: M
 source: human
+priority: P2
 ---
 
 ## Why

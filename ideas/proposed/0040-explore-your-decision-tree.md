@@ -3,6 +3,8 @@ title: Explore the decision tree you took
 kind: ui
 size: M
 source: human
+priority: P2
+depends_on: [0017]
 ---
 
 ## Why

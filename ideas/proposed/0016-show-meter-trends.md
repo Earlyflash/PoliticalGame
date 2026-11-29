@@ -3,6 +3,7 @@ title: Show where each meter is heading
 kind: ui
 size: S
 source: playtest
+priority: P2
 ---
 
 ## Why

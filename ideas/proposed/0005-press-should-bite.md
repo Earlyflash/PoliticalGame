@@ -3,6 +3,8 @@ title: Make a low Press meter matter mechanically
 kind: mechanic
 size: M
 source: balance-report
+priority: P3
+depends_on: [0054]
 ---
 
 ## Why

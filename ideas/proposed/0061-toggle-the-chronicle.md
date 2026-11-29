@@ -3,6 +3,7 @@ title: Make the chronicle toggleable
 kind: ui
 size: S
 source: playtest
+priority: P1
 ---
 
 ## Why

@@ -3,6 +3,7 @@ title: Show consequences as news reports
 kind: ui
 size: S
 source: playtest
+priority: P1
 ---
 
 ## Why

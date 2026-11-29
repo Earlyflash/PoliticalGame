@@ -3,6 +3,8 @@ title: Turn the desk into a pixel-art scene
 kind: ui
 size: M
 source: design-doc
+priority: P0
+depends_on: [0051]
 ---
 
 ## Why

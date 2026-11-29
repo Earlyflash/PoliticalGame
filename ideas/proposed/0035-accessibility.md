@@ -3,6 +3,8 @@ title: Accessibility: colours, fonts, controls and controllers
 kind: ui
 size: M
 source: human
+priority: P2
+depends_on: [0018, 0032]
 ---
 
 ## Why

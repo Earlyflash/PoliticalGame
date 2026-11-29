@@ -3,6 +3,7 @@ title: Replay files for bug reports and testing
 kind: mechanic
 size: S
 source: design-doc
+priority: P2
 ---
 
 ## Why

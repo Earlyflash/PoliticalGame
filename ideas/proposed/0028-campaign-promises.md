@@ -3,6 +3,8 @@ title: Campaign promises you are held to
 kind: mechanic
 size: M
 source: design-doc
+priority: P2
+depends_on: [0015]
 ---
 
 ## Why

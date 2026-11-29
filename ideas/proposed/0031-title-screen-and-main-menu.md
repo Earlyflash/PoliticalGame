@@ -3,6 +3,8 @@ title: A welcoming title screen and main menu
 kind: ui
 size: S
 source: human
+priority: P1
+depends_on: [0051]
 ---
 
 ## Why

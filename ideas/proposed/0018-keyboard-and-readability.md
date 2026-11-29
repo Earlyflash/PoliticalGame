@@ -3,6 +3,8 @@ title: Keyboard play and readable text at Steam Deck size
 kind: ui
 size: S
 source: design-doc
+priority: P2
+depends_on: [0032]
 ---
 
 ## Why

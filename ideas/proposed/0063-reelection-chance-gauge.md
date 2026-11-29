@@ -3,6 +3,8 @@ title: Top bar: a clear re-election chance gauge
 kind: ui
 size: S
 source: playtest
+priority: P1
+depends_on: [0055]
 ---
 
 ## Why

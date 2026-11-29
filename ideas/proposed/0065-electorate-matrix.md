@@ -3,6 +3,8 @@ title: A richer electorate: types by region and wealth
 kind: mechanic
 size: M
 source: playtest
+priority: P2
+depends_on: [0055]
 ---
 
 ## Why

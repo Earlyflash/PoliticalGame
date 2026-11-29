@@ -3,6 +3,7 @@ title: Starting scenarios and difficulty
 kind: mechanic
 size: S
 source: design-doc
+priority: P2
 ---
 
 ## Why
