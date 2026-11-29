@@ -8,7 +8,7 @@ max_never_fired = 0
 # An option a competent bot picks ~always means the dilemma isn't a dilemma.
 # RATCHET: this is the current baseline. Lower it whenever content improves;
 # never raise it. Long-term target: 2.
-max_dominant_options = 6
+max_dominant_options = 4
 
 [policy.random]
 # Mashing buttons should usually lose.

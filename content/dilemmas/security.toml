@@ -43,7 +43,7 @@ set_flags = ["surveillance_abuse"]
 label = "Pass it with judicial warrants"
 lean = 0
 outcome = "A judge must sign off each request. Brand calls it 'surveillance by appointment'."
-effects = { stability = 2, progressives = -2, treasury = -2 }
+effects = { stability = 2, progressives = -1, treasury = -1 }
 confidence = { interior = -3 }
 [dilemma.options.why]
 stability = "Some new powers, some reassurance."
@@ -225,11 +225,12 @@ set_flags = ["durmark_appeased"]
 label = "Mobilise the reserves"
 lean = 3
 outcome = "Thirty thousand reservists report for duty. Trains to the border are full of young men and their mothers."
-effects = { military = 8, treasury = -6, standing = -5, progressives = -5, economy = -2 }
+effects = { military = 8, rural = 3, treasury = -5, standing = -4, progressives = -3, economy = -2 }
 set_flags = ["mobilised"]
 [dilemma.options.why]
 military = "The army is finally taken seriously."
-treasury = "Mobilisation costs a fortune per week."
+rural = "The border villages see soldiers on the road, and sleep."
+treasury = "Mobilisation costs more per week than the border budget does per year."
 standing = "Allies urge restraint."
 progressives = "Marching toward a war over a map error."
 economy = "Thirty thousand workers pulled out of their jobs."
@@ -241,10 +242,6 @@ text = "Weakness invites the next patrol. Strength prevents it."
 advisor = "foreign"
 stance = "against"
 text = "Their president needs an enemy before his election. Don't audition for the part."
-[[dilemma.options.advice]]
-advisor = "finance"
-stance = "against"
-text = "Mobilisation costs more per week than the entire border budget per year."
 
 [[dilemma.options]]
 label = "Accept the explanation quietly"
@@ -301,7 +298,7 @@ Durmark has answered your mobilisation with its own. Its foreign minister calls 
 label = "Stand down, with face-saving talks"
 lean = -1
 outcome = "Both sides pull back five kilometres. Nobody won; nobody died."
-effects = { military = -7, standing = 4, economy = 2 }
+effects = { military = -8, standing = 3, economy = 2 }
 clear_flags = ["mobilised"]
 [dilemma.options.why]
 military = "Marched up the hill, marched down again."
@@ -315,17 +312,21 @@ text = "Mutual withdrawal. They blink, we blink, no one dies."
 advisor = "interior"
 stance = "against"
 text = "We mobilised to show we were serious. Standing down shows we weren't."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.5
+text = "Forty serving officers sign an open letter calling the stand-down 'a march of shame'. Two colonels are suspended; the letter is read aloud on every news bulletin."
+effects = { military = -4, press = -3, stability = -2 }
 
 [[dilemma.options]]
 label = "Hold the line"
 lean = 3
 outcome = "The standoff hardens into a frozen front. Shops near the border board their windows."
-effects = { military = 6, economy = -5, stability = -3, standing = -4, treasury = -4 }
+effects = { military = 6, rural = 2, standing = -3, treasury = -2 }
 set_flags = ["durmark_standoff"]
 [dilemma.options.why]
 military = "The army stands its ground."
-economy = "Trade with Durmark collapses."
-stability = "The country holds its breath."
+rural = "The border villages are not abandoned."
 standing = "Allies call it reckless."
 treasury = "The reserves stay mobilised."
 [[dilemma.options.advice]]
@@ -333,9 +334,14 @@ advisor = "interior"
 stance = "for"
 text = "They're bluffing. Their army is worse than ours, and their generals know it."
 [[dilemma.options.advice]]
-advisor = "finance"
+advisor = "labour"
 stance = "against"
-text = "A frozen front costs as much as a war, without even the illusion of ending."
+text = "Half the lorries at Kessel Pass carry parts for our factories. Close that border and I'm the one explaining the lay-offs."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.6
+text = "Lorries queue for days at the closed crossings. Durmark was Calder's second-largest trading partner; the factories that relied on it start sending people home."
+effects = { economy = -4, stability = -2, workers = -2 }
 
 [[dilemma.options]]
 label = "Ask allies for a security guarantee"
@@ -455,7 +461,7 @@ Overnight, Durmark border guards moved four boundary posts two hundred metres in
 label = "Remove the posts by force"
 lean = 3
 outcome = "Calder troops uproot the posts at dawn. Durmark troops watch. Nobody fires. This time."
-effects = { military = 8, rural = 6, standing = -4, stability = -3 }
+effects = { military = 6, rural = 4, standing = -4, stability = -3 }
 [dilemma.options.why]
 military = "The army finally gets to answer."
 rural = "Calder's land, defended."
@@ -464,17 +470,22 @@ stability = "A week of war fever."
 [[dilemma.options.advice]]
 advisor = "interior"
 stance = "for"
-text = "This is what accepting their 'map error' bought us. No more."
+text = "This is what treating the Kessel shooting as paperwork bought us. No more."
 [[dilemma.options.advice]]
 advisor = "foreign"
 stance = "against"
 text = "This is exactly the confrontation their president wants. Don't hand it to him."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.5
+text = "A Durmark sniper wounds a Calder army engineer as he pulls up the last post. Both sides move a battalion closer to the valley."
+effects = { stability = -4, standing = -3, economy = -2 }
 
 [[dilemma.options]]
 label = "Take it to the international court"
 lean = -1
 outcome = "Calder files suit. The case will take four years. The posts stay where they are."
-effects = { standing = 4, rural = -6, military = -5 }
+effects = { standing = 4, rural = -5, military = -4 }
 [dilemma.options.why]
 standing = "The law-abiding small nation."
 rural = "Farmers lose access to their fields for years."
@@ -487,3 +498,31 @@ text = "We have the maps and the treaties. Let a court say it."
 advisor = "agriculture"
 stance = "against"
 text = "Four years. These farmers will have lost their harvests, and probably their farms, by then."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.5
+text = "The court grants Calder an interim order. Embarrassed, Durmark quietly moves two of the four posts back."
+effects = { rural = 3, standing = 2 }
+
+[[dilemma.options]]
+label = "Compensate the farmers, fence the new line"
+lean = 1
+outcome = "The state buys the lost strips at full price and fences them. The farmers are paid; the map in Durmark's schoolbooks is redrawn."
+effects = { treasury = -4, rural = 2, military = -6, standing = 1 }
+[dilemma.options.why]
+treasury = "Buying out two hundred metres of the Kessel valley."
+rural = "The farmers are paid, if not consoled."
+military = "The army watches the border move and does nothing."
+standing = "Allies are relieved nobody fought."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "Those families can't eat a court ruling. They can eat a cheque."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "Fence their new line for them and they'll move the posts again next spring."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "We'd be paying for Durmark's land grab out of our own budget."
