@@ -1,0 +1,7 @@
+/target
+**/*.rs.bk
+/dist
+/reports
+*.log
+.claude/settings.local.json
+/.worktrees

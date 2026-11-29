@@ -1,0 +1,130 @@
+# World definition. Meter ids (stats + factions) are what dilemma effects
+# reference. See docs/CONTENT.md for the full schema.
+
+[game]
+title = "The Weight of Office"
+country = "the Republic of Calder"
+leader_title = "President"
+turn_label = "Quarter"
+turns_per_term = 12   # quarters: a 3-year term
+terms = 2
+win_threshold = 50.0
+election_noise = 3.0
+
+# ---------------------------------------------------------------- stats ---
+
+[[stats]]
+id = "treasury"
+name = "Treasury"
+description = "Money the state can actually spend."
+start = 40
+per_turn = -1
+drift_every = 3
+fail_below = 0
+fail_text = "Calder misses a bond payment. Markets panic, the cabinet resigns, and a technocratic caretaker government is sworn in over your objections."
+
+[[stats]]
+id = "economy"
+name = "Economy"
+description = "Jobs, growth and prices: how life feels at the kitchen table."
+start = 50
+
+[[stats]]
+id = "stability"
+name = "Stability"
+description = "Public order and faith that the state works."
+start = 55
+fail_below = 5
+fail_text = "Barricades go up in the capital. Parliament invokes emergency powers and strips you of office to restore order."
+
+[[stats]]
+id = "standing"
+name = "Standing"
+description = "Calder's reputation and leverage abroad."
+start = 50
+
+# ------------------------------------------------------------- factions ---
+# weight = share of the electorate. Vote share = weighted mean approval.
+
+[[factions]]
+id = "workers"
+name = "Workers"
+description = "Unions, factory towns and the service economy."
+start = 54
+weight = 3.0
+per_turn = -1   # incumbency fatigue: -1 every 3 quarters
+drift_every = 3
+
+[[factions]]
+id = "business"
+name = "Business"
+description = "Employers, investors and the chambers of commerce."
+start = 52
+weight = 2.0
+per_turn = -1
+drift_every = 3
+
+[[factions]]
+id = "rural"
+name = "Rural Calder"
+description = "Farmers, small towns and the provinces."
+start = 52
+weight = 2.0
+per_turn = -1
+drift_every = 3
+
+[[factions]]
+id = "progressives"
+name = "Progressives"
+description = "Young, urban and impatient for change."
+start = 54
+weight = 2.0
+per_turn = -1
+drift_every = 3
+
+[[factions]]
+id = "military"
+name = "Military"
+description = "The officer corps. Few votes, long memories."
+start = 55
+weight = 1.0
+per_turn = -1
+drift_every = 3
+fail_below = 10
+fail_text = "Armoured cars ring the presidential palace at dawn. The generals announce a 'temporary council of national salvation'."
+
+# ------------------------------------------------------------- advisors ---
+
+[[advisors]]
+id = "finance"
+name = "Ines Moravec"
+role = "Minister of Finance"
+faction = "business"
+
+[[advisors]]
+id = "interior"
+name = "Tomas Brand"
+role = "Minister of the Interior"
+faction = "military"
+
+[[advisors]]
+id = "labour"
+name = "Petra Halloran"
+role = "Minister of Labour"
+faction = "workers"
+
+[[advisors]]
+id = "foreign"
+name = "Mira Castell"
+role = "Foreign Minister"
+
+[[advisors]]
+id = "chief_of_staff"
+name = "Aldo Fenn"
+role = "Chief of Staff"
+
+[[advisors]]
+id = "agriculture"
+name = "Jonas Wilk"
+role = "Minister of Agriculture"
+faction = "rural"

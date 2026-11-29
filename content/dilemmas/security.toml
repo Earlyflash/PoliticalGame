@@ -1,0 +1,138 @@
+[[dilemma]]
+id = "officer_pay"
+title = "Grumbling in the Barracks"
+advisor = "interior"
+tags = ["security", "military"]
+text = """
+Junior officers have published an open letter complaining that their pay hasn't risen in six years. It is respectful, carefully worded, and signed by three hundred captains. That is what worries Tomas Brand.
+"""
+
+[[dilemma.options]]
+label = "Give the military a raise"
+effects = { treasury = -7, military = 10, progressives = -2 }
+
+[[dilemma.options]]
+label = "Promise a review next year"
+effects = { military = -4 }
+delayed = [{ in_turns = 4, text = "The officers notice that the review never happened.", effects = { military = -5 } }]
+
+[[dilemma.options]]
+label = "Discipline the signatories"
+effects = { military = -12, stability = 2, progressives = 3 }
+
+[[dilemma]]
+id = "border_incident"
+title = "Shots at Kessel Pass"
+advisor = "interior"
+tags = ["security", "foreign"]
+text = """
+A patrol from neighbouring Durmark crossed into Calder at Kessel Pass. Shots were exchanged; one of our conscripts is dead. Durmark claims it was a map error.
+"""
+
+[[dilemma.options]]
+label = "Demand an apology and reparations"
+effects = { standing = 2, military = 3, rural = 2 }
+
+[[dilemma.options]]
+label = "Mobilise the reserves"
+effects = { military = 8, treasury = -6, standing = -6, rural = 4, progressives = -5 }
+set_flags = ["durmark_tension"]
+
+[[dilemma.options]]
+label = "Accept the explanation quietly"
+effects = { military = -8, standing = 3, rural = -3 }
+
+[[dilemma]]
+id = "durmark_ultimatum"
+title = "Durmark Doubles Down"
+advisor = "foreign"
+requires = { flags = ["durmark_tension"] }
+tags = ["security", "foreign"]
+weight = 20
+text = """
+Durmark has answered your mobilisation with its own. Its foreign minister calls Calder's reserves 'a provocation' and demands they stand down within the week.
+"""
+
+[[dilemma.options]]
+label = "Stand down, with face-saving talks"
+effects = { military = -6, standing = 4 }
+clear_flags = ["durmark_tension"]
+
+[[dilemma.options]]
+label = "Hold the line"
+effects = { military = 5, economy = -4, stability = -3, standing = -3 }
+
+[[dilemma.options]]
+label = "Ask our allies for a security guarantee"
+effects = { standing = -2, military = 2, progressives = 2 }
+clear_flags = ["durmark_tension"]
+
+[[dilemma]]
+id = "surveillance_bill"
+title = "Eyes Everywhere"
+advisor = "interior"
+tags = ["security", "rights"]
+text = """
+After a foiled bombing plot, the Interior Ministry wants powers to read encrypted messages without a warrant. Brand says it would have caught the plotters months earlier.
+"""
+
+[[dilemma.options]]
+label = "Pass the bill"
+effects = { stability = 5, military = 4, progressives = -10 }
+set_flags = ["surveillance_state"]
+
+[[dilemma.options]]
+label = "Pass it with judicial oversight"
+effects = { stability = 2, progressives = -2 }
+
+[[dilemma.options]]
+label = "Reject it"
+effects = { progressives = 6, military = -4, stability = -2 }
+
+[[dilemma]]
+id = "surveillance_leak"
+title = "The Whistleblower"
+advisor = "chief_of_staff"
+requires = { flags = ["surveillance_state"], min_turn = 4 }
+tags = ["security", "rights", "scandal"]
+text = """
+An intelligence analyst has leaked proof that the new surveillance powers were used on opposition MPs and two journalists. The analyst is hiding in a foreign embassy.
+"""
+
+[[dilemma.options]]
+label = "Apologise and repeal the powers"
+effects = { progressives = 8, stability = -3, military = -5 }
+clear_flags = ["surveillance_state"]
+
+[[dilemma.options]]
+label = "Blame rogue officials and fire them"
+effects = { progressives = 2, military = -3 }
+
+[[dilemma.options]]
+label = "Charge the leaker with treason"
+effects = { progressives = -10, military = 4, standing = -6 }
+
+[[dilemma]]
+id = "protest_capital"
+title = "The Square Fills Up"
+advisor = "interior"
+requires = { max = { stability = 40 } }
+once = false
+cooldown = 6
+weight = 18
+tags = ["security", "unrest"]
+text = """
+Tens of thousands have occupied Liberty Square. The crowd is peaceful for now, but some are bringing tents and the police chief wants orders tonight.
+"""
+
+[[dilemma.options]]
+label = "Clear the square by force"
+effects = { stability = 4, progressives = -10, workers = -4, military = 3, standing = -4 }
+
+[[dilemma.options]]
+label = "Address the crowd yourself"
+effects = { stability = 6, progressives = 4, military = -2 }
+
+[[dilemma.options]]
+label = "Wait them out"
+effects = { stability = -4, economy = -2 }

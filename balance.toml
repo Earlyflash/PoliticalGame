@@ -1,0 +1,29 @@
+# Balance targets checked by `polsim balance --check` (and scripts/check.sh).
+# These are the "fitness function" for automated content changes: an agent
+# may add or tune content freely, but the result must stay inside these bands.
+# Change these deliberately (humans), not to make a PR pass.
+
+# Content that never fires in thousands of games is dead weight.
+max_never_fired = 0
+# An option a competent bot picks ~always means the dilemma isn't a dilemma.
+# RATCHET: this is the current baseline. Lower it whenever content improves;
+# never raise it. Long-term target: 3.
+max_dominant_options = 16
+
+[policy.random]
+# Mashing buttons should usually lose.
+max_win_rate = 0.35
+
+[policy.greedy]
+# A careful player should be able to win, but not trivially.
+min_win_rate = 0.30
+max_win_rate = 0.85
+# Games shouldn't end in the first few quarters for a careful player.
+min_mean_turns = 12.0
+# No single way to lose should dominate.
+max_single_cause = 0.45
+
+[policy.populist]
+# Chasing votes while ignoring the books should be risky.
+# RATCHET: target 0.65.
+max_win_rate = 0.80

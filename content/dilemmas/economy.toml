@@ -1,0 +1,195 @@
+[[dilemma]]
+id = "port_strike"
+title = "The Docks Fall Silent"
+advisor = "labour"
+tags = ["economy", "labour"]
+text = """
+Forty thousand dockworkers have walked out over automation at the Port of Selm. Cargo is piling up, supermarkets are rationing imported goods, and the union says it will hold out all winter.
+"""
+
+[[dilemma.options]]
+label = "Meet their demands"
+outcome = "The cranes start moving again. The union calls it a historic win."
+effects = { treasury = -8, workers = 10, business = -8, economy = 2 }
+set_flags = ["caved_to_unions"]
+
+[[dilemma.options]]
+label = "Broker a compromise"
+outcome = "Both sides sign, both sides grumble."
+effects = { treasury = -3, workers = 3, business = -2 }
+followup = "port_strike_return"
+followup_in = 4
+
+[[dilemma.options]]
+label = "Send in the army to run the port"
+outcome = "Soldiers load containers under floodlights. The picket lines turn ugly."
+effects = { stability = -10, workers = -15, business = 8, military = 4, economy = 3 }
+
+[[dilemma]]
+id = "port_strike_return"
+title = "Selm, Again"
+advisor = "labour"
+followup_only = true
+tags = ["economy", "labour"]
+text = """
+The compromise at the Port of Selm has frayed. The operators installed the automated cranes anyway, citing a loophole your negotiators missed. The dockers are voting on a second strike.
+"""
+
+[[dilemma.options]]
+label = "Close the loophole by decree"
+effects = { workers = 8, business = -6, standing = -2 }
+
+[[dilemma.options]]
+label = "Fund a retraining scheme"
+effects = { treasury = -6, workers = 4, economy = 2 }
+
+[[dilemma.options]]
+label = "Let the strike happen"
+effects = { economy = -6, stability = -4, business = 3, workers = -4 }
+
+[[dilemma]]
+id = "factory_offer"
+title = "A Billionaire Comes Calling"
+advisor = "finance"
+tags = ["economy", "business"]
+text = """
+Velorum, a foreign battery maker, will build a gigafactory in the depressed north — five thousand jobs — if Calder waives a decade of corporate tax and relaxes groundwater rules around the site.
+"""
+
+[[dilemma.options]]
+label = "Accept every condition"
+outcome = "The ribbon is cut within the year."
+effects = { economy = 8, business = 6, progressives = -8, rural = -3 }
+set_flags = ["velorum_factory"]
+delayed = [{ in_turns = 6, text = "Wells near the Velorum site test positive for solvent runoff.", effects = { rural = -8, stability = -3 } }]
+
+[[dilemma.options]]
+label = "Accept the tax break, keep the water rules"
+outcome = "Velorum grumbles, then signs a smaller deal."
+effects = { economy = 4, business = 2 }
+set_flags = ["velorum_factory"]
+
+[[dilemma.options]]
+label = "Refuse. Calder is not for sale."
+effects = { progressives = 5, business = -6, standing = -2, workers = -2 }
+
+[[dilemma]]
+id = "velorum_layoffs"
+title = "Velorum Wants More"
+advisor = "finance"
+requires = { flags = ["velorum_factory"], min_turn = 8 }
+tags = ["economy", "business"]
+text = """
+Velorum's chief executive phones you personally. Battery prices have collapsed; unless Calder covers half the factory's energy bill, two thousand workers will be let go next month.
+"""
+
+[[dilemma.options]]
+label = "Pay the subsidy"
+effects = { treasury = -9, workers = 4, business = 3 }
+
+[[dilemma.options]]
+label = "Call the bluff"
+effects = { economy = -5, workers = -6, standing = 2 }
+
+[[dilemma.options]]
+label = "Nationalise the plant"
+effects = { treasury = -12, workers = 9, business = -12, standing = -5, progressives = 3 }
+
+[[dilemma]]
+id = "fuel_prices"
+title = "Pain at the Pump"
+advisor = "finance"
+tags = ["economy"]
+text = """
+A war half a world away has sent fuel prices to a record. Hauliers are threatening to blockade the motorways and farmers say they can't afford to run their tractors.
+"""
+
+[[dilemma.options]]
+label = "Cut fuel duty"
+effects = { treasury = -9, rural = 6, workers = 4, progressives = -3 }
+
+[[dilemma.options]]
+label = "Targeted rebates for low earners"
+effects = { treasury = -5, workers = 5, rural = -2 }
+
+[[dilemma.options]]
+label = "Hold firm and promote public transport"
+effects = { progressives = 6, rural = -8, workers = -3, treasury = 2 }
+
+[[dilemma]]
+id = "central_bank"
+title = "The Governor's Warning"
+advisor = "finance"
+tags = ["economy"]
+requires = { min_turn = 3 }
+text = """
+The independent central bank governor intends to raise interest rates sharply to tame inflation. It will cool prices — and probably tip the economy into recession before the election.
+"""
+
+[[dilemma.options]]
+label = "Respect the bank's independence"
+effects = { economy = -6, standing = 4, business = 2 }
+delayed = [{ in_turns = 5, text = "Inflation falls back. Prices finally stabilise.", effects = { economy = 6, workers = 3 } }]
+
+[[dilemma.options]]
+label = "Lean on the governor in private"
+effects = { standing = -3 }
+set_flags = ["leaned_on_bank"]
+delayed = [{ in_turns = 4, text = "Inflation keeps climbing. Wages buy less every month.", effects = { economy = -4, workers = -5 } }]
+
+[[dilemma.options]]
+label = "Publicly attack the bank"
+effects = { standing = -8, business = -6, workers = 4, economy = 1 }
+set_flags = ["leaned_on_bank"]
+
+[[dilemma]]
+id = "budget_review"
+title = "The Annual Budget"
+advisor = "finance"
+once = false
+cooldown = 4
+weight = 14
+tags = ["economy", "recurring"]
+text = """
+Ines Moravec lays out the coming year's budget. The numbers don't add up, as usual. Something has to give.
+"""
+
+[[dilemma.options]]
+label = "Raise taxes on the wealthy"
+effects = { treasury = 8, business = -6, workers = 3, progressives = 2 }
+
+[[dilemma.options]]
+label = "Cut public services"
+effects = { treasury = 7, workers = -5, progressives = -4, stability = -2, business = 2 }
+
+[[dilemma.options]]
+label = "Borrow and spend"
+effects = { treasury = -4, economy = 4, workers = 2 }
+delayed = [{ in_turns = 4, text = "Debt interest eats into the budget.", effects = { treasury = -4 } }]
+
+[[dilemma.options]]
+label = "Freeze everything and hope"
+effects = { treasury = 2, economy = -2 }
+
+[[dilemma]]
+id = "imf_loan"
+title = "Terms and Conditions"
+advisor = "finance"
+requires = { max = { treasury = 25 } }
+tags = ["economy", "foreign"]
+weight = 25
+text = """
+With reserves running thin, the International Monetary Fund offers an emergency credit line. The conditions: pension reform, privatisation of the rail network, and a public-sector pay freeze.
+"""
+
+[[dilemma.options]]
+label = "Accept the loan and its conditions"
+effects = { treasury = 22, standing = 5, workers = -10, progressives = -4, stability = -4 }
+
+[[dilemma.options]]
+label = "Negotiate softer terms"
+effects = { treasury = 12, workers = -4, standing = -1 }
+
+[[dilemma.options]]
+label = "Refuse and print money"
+effects = { treasury = 10, economy = -8, standing = -8, business = -5 }

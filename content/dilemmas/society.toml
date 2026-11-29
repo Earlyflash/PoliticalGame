@@ -1,0 +1,176 @@
+[[dilemma]]
+id = "drought"
+title = "The Dry Summer"
+advisor = "agriculture"
+tags = ["rural", "environment"]
+text = """
+The Varn river is at its lowest in a century. Farmers want emergency irrigation rights, but the cities draw drinking water from the same reservoirs.
+"""
+
+[[dilemma.options]]
+label = "Farmers first"
+effects = { rural = 9, progressives = -5, stability = -2 }
+
+[[dilemma.options]]
+label = "Ration water fairly for everyone"
+effects = { rural = -3, progressives = 2, stability = 1 }
+
+[[dilemma.options]]
+label = "Compensate farmers for lost crops"
+effects = { treasury = -8, rural = 6 }
+
+[[dilemma]]
+id = "minister_scandal"
+title = "The Minister's Villa"
+advisor = "chief_of_staff"
+tags = ["scandal"]
+requires = { min_turn = 2 }
+text = """
+A newspaper has photographs of your Agriculture Minister's seaside villa — built by a contractor who won three state road tenders last year. Jonas Wilk insists it is all a coincidence.
+"""
+
+[[dilemma.options]]
+label = "Sack him today"
+effects = { rural = -5, progressives = 4, stability = 2 }
+set_flags = ["wilk_sacked"]
+
+[[dilemma.options]]
+label = "Order an independent inquiry"
+effects = { progressives = 1 }
+followup = "inquiry_report"
+followup_in = 3
+
+[[dilemma.options]]
+label = "Stand by him"
+effects = { rural = 3, progressives = -6, stability = -3 }
+
+[[dilemma]]
+id = "inquiry_report"
+title = "The Inquiry Reports"
+advisor = "chief_of_staff"
+followup_only = true
+tags = ["scandal"]
+text = """
+The inquiry into the villa is back. It finds 'serious irregularities' — and notes that your own office was copied on two of the contracts. You have the report a day before Parliament.
+"""
+
+[[dilemma.options]]
+label = "Publish it in full"
+effects = { progressives = 6, stability = -4, rural = -4 }
+
+[[dilemma.options]]
+label = "Publish a redacted version"
+effects = { progressives = -4 }
+delayed = [{ in_turns = 3, text = "The unredacted report leaks anyway.", effects = { progressives = -6, stability = -4 } }]
+
+[[dilemma]]
+id = "pension_age"
+title = "Living Longer"
+advisor = "finance"
+tags = ["economy", "welfare"]
+text = """
+The pension fund will be empty in eleven years. Actuaries say the retirement age must rise from 63 to 66, or contributions must jump by a third.
+"""
+
+[[dilemma.options]]
+label = "Raise the retirement age"
+effects = { treasury = 6, workers = -9, business = 4, stability = -3 }
+
+[[dilemma.options]]
+label = "Raise contributions"
+effects = { treasury = 4, business = -5, workers = -3, economy = -2 }
+
+[[dilemma.options]]
+label = "Leave it for the next government"
+effects = { standing = -2 }
+delayed = [{ in_turns = 8, text = "The pension shortfall becomes a crisis.", effects = { treasury = -10 } }]
+
+[[dilemma]]
+id = "same_sex_marriage"
+title = "A Question of Conscience"
+advisor = "chief_of_staff"
+tags = ["rights", "social"]
+text = """
+A cross-party bill to legalise same-sex marriage has the votes to pass, if you whip your party behind it. The rural bishops have promised to preach against it from every pulpit.
+"""
+
+[[dilemma.options]]
+label = "Whip the party in favour"
+effects = { progressives = 10, rural = -7, standing = 3 }
+
+[[dilemma.options]]
+label = "Allow a free vote"
+effects = { progressives = 3, rural = -2 }
+
+[[dilemma.options]]
+label = "Quietly kill the bill"
+effects = { progressives = -8, rural = 5 }
+
+[[dilemma]]
+id = "housing_crisis"
+title = "Nowhere to Live"
+advisor = "labour"
+tags = ["economy", "welfare"]
+text = """
+Rents in the capital have doubled in five years. Nurses and teachers are commuting three hours a day. Activists want rent controls; developers say that would kill new construction.
+"""
+
+[[dilemma.options]]
+label = "Impose rent controls"
+effects = { progressives = 7, workers = 5, business = -8 }
+delayed = [{ in_turns = 6, text = "Construction slows as developers pull out.", effects = { economy = -4 } }]
+
+[[dilemma.options]]
+label = "A public housebuilding programme"
+effects = { treasury = -10, workers = 5, economy = 3, progressives = 3 }
+
+[[dilemma.options]]
+label = "Deregulate planning"
+effects = { business = 6, rural = -5, economy = 3, progressives = -3 }
+
+[[dilemma]]
+id = "pandemic_scare"
+title = "A New Fever"
+advisor = "chief_of_staff"
+tags = ["health"]
+requires = { min_turn = 5 }
+text = """
+A respiratory virus is spreading in the eastern provinces. Hospitals there are at capacity. The chief medical officer wants a two-week national lockdown; your economists are appalled.
+"""
+
+[[dilemma.options]]
+label = "Lock down now"
+effects = { economy = -7, treasury = -4, stability = 2, progressives = 3, business = -5 }
+
+[[dilemma.options]]
+label = "Regional restrictions only"
+effects = { economy = -2, rural = -4 }
+delayed = [{ in_turns = 2, text = "The fever reaches the capital.", effects = { stability = -4, economy = -3 } }]
+
+[[dilemma.options]]
+label = "Keep everything open"
+effects = { business = 4, economy = 1 }
+delayed = [{ in_turns = 2, text = "Hospitals overflow. Field morgues appear on the evening news.", effects = { stability = -9, progressives = -6, workers = -4 } }]
+
+[[dilemma]]
+id = "press_freedom"
+title = "The Critical Broadcaster"
+advisor = "chief_of_staff"
+tags = ["rights", "media"]
+text = """
+The independent broadcaster Kanal Nord has run a month of hostile coverage. Your Chief of Staff suggests the state regulator could 'review' its broadcast licence. Nobody would need to know it was your idea.
+"""
+
+[[dilemma.options]]
+label = "Leave the broadcaster alone"
+effects = { standing = 2, progressives = 2 }
+
+[[dilemma.options]]
+label = "Have the regulator review the licence"
+effects = { progressives = -9, standing = -6, stability = 2 }
+set_flags = ["muzzled_press"]
+
+[[dilemma.options]]
+label = "Grant them a long interview"
+effects = { progressives = 3, business = 1 }
+delayed = [{ in_turns = 1, text = "The interview goes badly. A clip of you losing your temper goes viral.", effects = { progressives = -3, workers = -2 } }]

@@ -1,0 +1,129 @@
+[[dilemma]]
+id = "refugee_boats"
+title = "Boats on the Horizon"
+advisor = "foreign"
+tags = ["foreign", "migration"]
+text = """
+Three thousand people fleeing civil war have arrived on Calder's southern beaches in a week. The coastal towns are overwhelmed and the allied bloc is watching how you respond.
+"""
+
+[[dilemma.options]]
+label = "Welcome them and resettle nationally"
+effects = { standing = 7, progressives = 6, rural = -6, treasury = -5 }
+
+[[dilemma.options]]
+label = "Process them in camps on the coast"
+effects = { treasury = -3, standing = -2, rural = 2 }
+
+[[dilemma.options]]
+label = "Turn the boats back"
+effects = { standing = -10, rural = 6, progressives = -9, military = 2 }
+
+[[dilemma]]
+id = "trade_bloc"
+title = "Join the Bloc?"
+advisor = "foreign"
+tags = ["foreign", "economy"]
+text = """
+The Northern Trade Bloc has invited Calder to join. Tariff-free access to a vast market, but bloc rules would open our farms to cheap imports and limit state aid to industry.
+"""
+
+[[dilemma.options]]
+label = "Sign the treaty"
+effects = { economy = 6, business = 7, standing = 6, rural = -9, workers = -3 }
+set_flags = ["in_trade_bloc"]
+
+[[dilemma.options]]
+label = "Hold a referendum"
+effects = { stability = -3, progressives = 2 }
+followup = "bloc_referendum"
+followup_in = 2
+
+[[dilemma.options]]
+label = "Decline politely"
+effects = { standing = -3, rural = 4, business = -5 }
+
+[[dilemma]]
+id = "bloc_referendum"
+title = "The People Have Spoken"
+advisor = "chief_of_staff"
+followup_only = true
+tags = ["foreign", "economy"]
+text = """
+The referendum on joining the Northern Trade Bloc passed by the narrowest of margins: 50.6%. Rural provinces voted overwhelmingly against. Their governors want you to delay the treaty.
+"""
+
+[[dilemma.options]]
+label = "Sign at once: a mandate is a mandate"
+effects = { economy = 5, business = 5, standing = 5, rural = -10 }
+set_flags = ["in_trade_bloc"]
+
+[[dilemma.options]]
+label = "Sign with farm protections"
+effects = { economy = 3, standing = 2, rural = -3, treasury = -3 }
+set_flags = ["in_trade_bloc"]
+
+[[dilemma]]
+id = "bloc_farm_imports"
+title = "Cheap Grain"
+advisor = "agriculture"
+requires = { flags = ["in_trade_bloc"], min_turn = 6 }
+tags = ["foreign", "rural"]
+text = """
+Grain from the bloc's mega-farms is undercutting Calder's farmers by a third. Tractors are blocking the ring road around the capital.
+"""
+
+[[dilemma.options]]
+label = "Subsidise our farmers"
+effects = { treasury = -8, rural = 8, standing = -2 }
+
+[[dilemma.options]]
+label = "Invoke the bloc's emergency safeguard"
+effects = { standing = -5, rural = 5, business = -3 }
+
+[[dilemma.options]]
+label = "Tell farmers to modernise"
+effects = { rural = -10, business = 3, economy = 2, stability = -3 }
+
+[[dilemma]]
+id = "arms_deal"
+title = "An Awkward Customer"
+advisor = "foreign"
+tags = ["foreign", "military", "economy"]
+text = """
+A Gulf monarchy wants to buy two hundred armoured vehicles from Calder's state arms works. It would secure thousands of jobs. It would also put Calder-made vehicles on the streets of a regime that shoots protesters.
+"""
+
+[[dilemma.options]]
+label = "Approve the sale"
+effects = { treasury = 9, workers = 3, military = 3, progressives = -8, standing = -4 }
+
+[[dilemma.options]]
+label = "Approve with end-use monitoring"
+effects = { treasury = 5, progressives = -3, standing = -1 }
+
+[[dilemma.options]]
+label = "Block it"
+effects = { progressives = 5, workers = -4, military = -3, standing = 2 }
+
+[[dilemma]]
+id = "summit_invite"
+title = "The Big Table"
+advisor = "foreign"
+tags = ["foreign"]
+requires = { min = { standing = 55 } }
+text = """
+Calder has been invited to host next year's regional summit. It is a rare honour for a country our size, and an expensive one.
+"""
+
+[[dilemma.options]]
+label = "Host a lavish summit"
+effects = { treasury = -7, standing = 8, business = 3, progressives = -2 }
+
+[[dilemma.options]]
+label = "Host a modest one"
+effects = { treasury = -3, standing = 4 }
+
+[[dilemma.options]]
+label = "Decline; we have problems at home"
+effects = { standing = -4, workers = 2 }

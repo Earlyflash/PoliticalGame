@@ -1,0 +1,39 @@
+//! Headless simulation core. No rendering, no I/O beyond content loading.
+//! Every front-end (desktop GUI, terminal, balance bots, a future Godot
+//! front-end via godot-rust) drives the same [`Game`].
+
+pub mod balance;
+pub mod content;
+pub mod game;
+pub mod rng;
+pub mod validate;
+
+pub use content::{Choice, Content, ContentError, Dilemma, MeterDef};
+pub use game::{Ending, Game, GameError, TurnReport};
+
+use std::path::PathBuf;
+
+/// Locate the `content/` directory: `$LEADER_CONTENT`, then next to the
+/// executable (shipped builds), then walking up from the cwd (dev).
+pub fn find_content_dir() -> Option<PathBuf> {
+    if let Ok(p) = std::env::var("LEADER_CONTENT") {
+        return Some(PathBuf::from(p));
+    }
+    let mut candidates = Vec::new();
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        candidates.push(dir.join("content"));
+    }
+    if let Ok(mut dir) = std::env::current_dir() {
+        loop {
+            candidates.push(dir.join("content"));
+            if !dir.pop() {
+                break;
+            }
+        }
+    }
+    candidates
+        .into_iter()
+        .find(|p| p.join("world.toml").is_file())
+}
