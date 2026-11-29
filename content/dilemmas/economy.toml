@@ -146,11 +146,13 @@ effects = { economy = 7, workers = 3 }
 label = "Lean on the governor in private"
 lean = -1
 outcome = "The rise is smaller than planned. The governor's resignation letter is drafted, but not sent."
-effects = { standing = -3, economy = 1 }
+effects = { standing = -4, economy = 1, workers = 4, rural = 1 }
 set_flags = ["leaned_on_bank"]
 [dilemma.options.why]
 standing = "Markets suspect political interference."
 economy = "Recession delayed."
+workers = "Mortgage holders spared the worst of it."
+rural = "Farm overdrafts stay affordable, for now."
 [[dilemma.options.advice]]
 advisor = "chief_of_staff"
 stance = "for"
@@ -161,9 +163,9 @@ stance = "against"
 text = "If this leaks, the bond markets will charge us for it for a decade."
 [[dilemma.options.delayed]]
 in_turns = 4
-chance = 0.75
-text = "Inflation keeps climbing. Wages buy less every month."
-effects = { economy = -5, workers = -5 }
+chance = 0.6
+text = "Inflation keeps climbing, and the bond markets decide the bank now answers to the palace. Every import costs more, and Calder's word abroad is worth less."
+effects = { economy = -4, standing = -3 }
 
 [[dilemma.options]]
 label = "Attack the bank publicly"
