@@ -14,7 +14,7 @@ to be done by automated agents; this file is their contract.
 | `content/` | Game data (TOML). `world.toml` + `dilemmas/*.toml`. Schema: `docs/CONTENT.md`. |
 | `balance.toml` | Balance targets — the fitness function for content changes. |
 | `changes/` | Changelog fragments, one per PR; folded into `CHANGELOG.md` at release. |
-| `ideas/` | Idea backlog for the automation loop (`proposed/` → `done/`). |
+| `ideas/` | `done/` archive of ideas built before 29 Nov 2026. **New ideas are GitHub issues** labelled `idea` (see `ideas/README.md`). |
 | `docs/` | Design, prototypes, content schema, automation pipeline, generated decision tree. |
 
 ## Rules
@@ -58,10 +58,22 @@ to be done by automated agents; this file is their contract.
    `feat/<feature>` or `bugfix/<feature>`, never `claude/...` or `auto/...`;
    Conventional Commits for commits and PR titles (`feat:`, `fix:`, `docs:`,
    `refactor:`, `test:`, `chore:`); one small PR per idea using
-   `.github/pull_request_template.md`; rebase on `main` before review; put
+   `.github/pull_request_template.md`, whose body says `Closes #N` for the
+   idea issue it builds; rebase on `main` before review; put
    user-facing changes in a new `changes/<feature>.md` fragment (format:
    `changes/README.md`), never in `CHANGELOG.md` itself. PRs are
    squash-merged by a human. Never commit secrets or build output.
+
+10. **Ideas are GitHub issues**, not files. Pick the next one with the rule
+   in `ideas/README.md` (open `idea` issue, not `parked` or `in-progress`,
+   its `Depends on:` issues closed, no open PR for it, highest `P0`..`P3`
+   label, then lowest number); `scripts/auto/next-idea.sh --all` prints the
+   queue. When you pick one up, label it `in-progress` and comment with your
+   branch; the PR body says `Closes #N` (`Part of #N` for one step), so
+   merging closes it. New ideas are
+   new issues (Idea form or `gh issue create`), never files in `ideas/`.
+   In a cloud session without an authenticated `gh`, use the GitHub MCP
+   tools (`list_issues`, `issue_read`, `issue_write`, `list_pull_requests`).
 
 ## Useful commands
 

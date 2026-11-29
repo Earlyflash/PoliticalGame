@@ -5,7 +5,7 @@ loop, while keeping `main` always shippable. Humans set direction (design
 docs, `balance.toml` targets) and review merged results.
 
 ```
-          ┌──────────────┐   ideas/proposed/*.md   ┌────────────────┐
+          ┌──────────────┐  GitHub issues (idea)   ┌────────────────┐
  signals ─▶   IDEATE     ├────────────────────────▶   IMPLEMENT     │
           └──────────────┘                          │ (branch + PR)  │
    balance report,                                  └───────┬────────┘
@@ -24,17 +24,24 @@ docs, `balance.toml` targets) and review merged results.
 
 1. **Ideate** (`scripts/auto/ideate.sh`) — Claude Code headless reads the
    design docs, the content inventory, validator warnings and the JSON
-   balance report, and writes N idea files into `ideas/proposed/`. Ideas are
+   balance report, and files N GitHub issues labelled `idea` (format and
+   labels in `ideas/README.md`). Ideas are
    small and concrete: "new dilemma chain about X", "rebalance dilemma Y
    whose option 2 is dominant", "new mechanic Z (engine)".
-2. **Implement** (`scripts/auto/implement.sh <idea>`) — in a fresh git
-   worktree/branch, Claude Code implements one idea, runs
-   `scripts/check.sh` until green, moves the idea to `ideas/done/`, commits
-   and opens a PR with the before/after balance numbers.
-3. **Gates** — CI re-runs `scripts/check.sh` on Linux and Windows. Failing
+2. **Pick** (`scripts/auto/next-idea.sh`) — the next idea is the open
+   `idea` issue, not `parked` or `in-progress`, whose `Depends on:` issues are all closed and
+   that no open PR closes or links, with the highest priority label
+   (`P0`..`P3`), then the lowest issue number.
+3. **Implement** (`scripts/auto/implement.sh <issue>`) — in a fresh git
+   worktree/branch, labels the issue `in-progress` with a comment naming
+   the branch, then Claude Code implements that issue, runs
+   `scripts/check.sh` until green, commits and opens a PR whose body says
+   `Closes #<issue>`, with an `## Outcome` section and the before/after
+   balance numbers. Merging the PR closes the issue.
+4. **Gates** — CI re-runs `scripts/check.sh` on Linux and Windows. Failing
    PRs are never merged.
-4. **Merge** — manual for now. Once trust is established, enable auto-merge
-   for content-only PRs (`content/**`, `ideas/**`) that pass CI; keep code
+5. **Merge** — manual for now. Once trust is established, enable auto-merge
+   for content-only PRs (`content/**`) that pass CI; keep code
    changes human-reviewed.
 
 ## Why it's safe to let agents loose
@@ -69,19 +76,30 @@ so the idea generator sees drift across PRs, not one snapshot. Format:
 ## Running it
 
 ```sh
-scripts/auto/ideate.sh 5                      # propose 5 ideas
-scripts/auto/implement.sh ideas/proposed/xyz.md   # implement one → PR
-scripts/auto/loop.sh                          # ideate + implement oldest, once
+scripts/auto/ideate.sh 5          # file 5 idea issues
+scripts/auto/next-idea.sh --all   # print the build queue
+scripts/auto/implement.sh 42      # implement issue #42 → PR that closes it
+scripts/auto/loop.sh              # top up ideas + implement the next one, once
 ```
+
+These scripts need an authenticated GitHub CLI (`gh auth login`). Claude
+Code cloud sessions usually have no `gh` login: there, agents read and write
+issues with the GitHub MCP tools and apply the same picking rule by hand.
 
 For unattended running, schedule `loop.sh` (cron, a systemd timer, or a
 Claude Code scheduled task). Start with one run a day and read the PRs.
 
+The project's own scheduled tasks are Claude Code cloud runs: an overnight
+build (01:05 and 03:05 London, no new build after 03:30, stop by 04:30) that
+picks the next idea issue by the rule above and opens one PR, and a 06:05
+tidy-up that rebases open PRs, takes `in-progress` off issues whose PR was
+closed unmerged, and posts a merge order. Neither ever merges.
+
 ## Next steps
 
 - [ ] LLM playtester: an agent plays N games via `polsim play` and writes
-      qualitative notes ("this chain was boring", "tone too one-sided") into
-      `ideas/proposed/` — a signal the bots can't give.
+      qualitative notes ("this chain was boring", "tone too one-sided") as
+      idea issues — a signal the bots can't give.
 - [ ] Screenshot diffing in CI for GUI changes.
 - [ ] Auto-merge content-only PRs once the reviewer trusts the loop.
 - [x] Track balance metrics over time (append JSON to `reports/`).

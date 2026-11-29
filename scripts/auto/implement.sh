@@ -1,41 +1,44 @@
 #!/usr/bin/env bash
-# Implement one idea on a fresh branch in a worktree and open a PR.
-# Usage: implement.sh ideas/proposed/<idea>.md   [--no-pr]
+# Implement one idea issue on a fresh branch in a worktree and open a PR
+# that closes it. Needs an authenticated `gh`.
+# Usage: implement.sh <issue-number> [--no-pr]
 source "$(dirname "$0")/common.sh"
 cd "$ROOT"
-IDEA="${1:?usage: implement.sh ideas/proposed/<idea>.md [--no-pr]}"
+ISSUE="${1:?usage: implement.sh <issue-number> [--no-pr]}"
+ISSUE="${ISSUE#\#}"
 NO_PR="${2:-}"
-[[ -f "$IDEA" ]] || { echo "no such idea: $IDEA" >&2; exit 2; }
-SLUG="$(basename "$IDEA" .md)"
-# Branches are named after the feature: feat/<idea-slug> (repo convention).
-BRANCH="feat/${SLUG#[0-9][0-9][0-9][0-9]-}"
+TITLE="$(gh issue view "$ISSUE" --json title --jq .title)" || { echo "no such issue: #$ISSUE" >&2; exit 2; }
+IDEA_TEXT="$(gh issue view "$ISSUE" --json title,body --jq '"# \(.title)\n\n\(.body)"')"
+# Branches are named after the feature: feat/<slug of the issue title>.
+SLUG="$(tr '[:upper:]' '[:lower:]' <<<"$TITLE" | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-40 | sed -E 's/-+$//')"
+BRANCH="feat/$SLUG"
 WT="$ROOT/.worktrees/$SLUG"
+OUTCOME="/tmp/outcome-$ISSUE.md"
 
 git fetch -q origin main 2>/dev/null || true
 BASE="$(git rev-parse --verify -q origin/main || git rev-parse main)"
 git worktree add -q -b "$BRANCH" "$WT" "$BASE"
+# Claim the issue so parallel runs skip it (see ideas/README.md).
+gh issue edit "$ISSUE" --add-label in-progress >/dev/null || true
+gh issue comment "$ISSUE" --body "Working on this in \`$BRANCH\` (scripts/auto/implement.sh)." >/dev/null || true
 cd "$WT"
-# New ideas are untracked on main; carry the idea into the branch so the PR
-# records it (it ends up in ideas/done/).
-if [[ ! -f "$IDEA" ]]; then
-  mkdir -p "$(dirname "$IDEA")" && cp "$ROOT/$IDEA" "$IDEA" && git add "$IDEA"
-fi
 
 cargo build --release -q -p polsim
 ./target/release/polsim balance --runs 2000 --json > /tmp/before-$SLUG.json || true
 
 run_claude "Read,Edit,Write,Glob,Grep,Bash(cargo:*),Bash(./scripts/check.sh:*),Bash(./target/release/polsim:*),Bash(git mv:*),Bash(git status:*),Bash(git diff:*)" "$(cat <<PROMPT
-Implement this idea for the game in this repository. Follow CLAUDE.md
-strictly (content over code, never loosen balance.toml, fictional setting).
+Implement this idea (GitHub issue #$ISSUE) for the game in this repository.
+Follow CLAUDE.md strictly (content over code, never loosen balance.toml,
+fictional setting).
 
---- idea: $IDEA ---
-$(cat "$ROOT/$IDEA")
+--- idea: issue #$ISSUE ---
+$IDEA_TEXT
 --- end idea ---
 
-When done: \`git mv $IDEA ideas/done/\` and append a short "## Outcome"
-section to it describing what you changed and the before/after balance
-numbers. If players would notice the change, describe it in a new file
-\`changes/${SLUG#[0-9][0-9][0-9][0-9]-}.md\` (format: changes/README.md); never
+When done: write a short "## Outcome" section to $OUTCOME describing what
+you changed and the before/after balance numbers; it goes into the PR body.
+If players would notice the change, describe it in a new file
+\`changes/${SLUG}.md\` (format: changes/README.md); never
 edit CHANGELOG.md. Don't edit balance.toml or docs/DECISION_TREE.md: both
 are updated at release, and PRs that touch them conflict with each other.
 Iterate until ./scripts/check.sh passes. Do not commit.
@@ -44,6 +47,7 @@ PROMPT
 
 if ! ./scripts/check.sh; then
   echo "checks failed; leaving worktree for inspection: $WT" >&2
+  gh issue edit "$ISSUE" --remove-label in-progress >/dev/null || true
   exit 1
 fi
 
@@ -59,9 +63,9 @@ fi
 # stops parallel PRs conflicting.
 git checkout -q -- docs/DECISION_TREE.md CHANGELOG.md 2>/dev/null || true
 git add -A
-git commit -q -m "feat: implement idea ${SLUG}
+git commit -q -m "feat: ${TITLE}
 
-Implemented by the automation loop from ${IDEA}.
+Implemented by the automation loop from issue #${ISSUE}.
 
 Co-Authored-By: Claude <noreply@anthropic.com>"
 
@@ -70,8 +74,12 @@ if [[ "$NO_PR" == "--no-pr" ]]; then
 fi
 git push -q -u origin "$BRANCH"
 summary() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(" | ".join(f"{k}: win {v["win_rate"]:.0%}, dominant {len(v["dominant_options"])}" for k,v in d.items()))' "$1" 2>/dev/null || echo n/a; }
-gh pr create --base main --head "$BRANCH" --title "feat: implement idea ${SLUG}" --body "$(cat <<BODY
-Automated implementation of \`${IDEA}\`.
+gh pr create --base main --head "$BRANCH" --title "feat: ${TITLE}" --body "$(cat <<BODY
+Closes #${ISSUE}
+
+Automated implementation of idea #${ISSUE}.
+
+$(cat "$OUTCOME" 2>/dev/null || true)
 
 **Balance before:** $(summary /tmp/before-$SLUG.json)
 **Balance after:**  $(summary /tmp/after-$SLUG.json)
@@ -81,5 +89,3 @@ All gates in \`scripts/check.sh\` passed locally.
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 BODY
 )"
-# The idea now lives in the PR; drop the untracked local copy.
-git -C "$ROOT" ls-files --error-unmatch "$IDEA" >/dev/null 2>&1 || rm -f "$ROOT/$IDEA"
