@@ -13,6 +13,8 @@ is cut, rename **Unreleased** to the version and date, and start a new empty
 
 ### Added
 
+- The flood season: a three-dilemma arc in which the Varn bursts its banks.
+  Choose who gets flooded, who pays to rebuild, and whether to dam the river.
 - Cabinet advice: ministers argue for and against each option from their brief.
 - Unintended consequences: delayed effects that can land quarters later, shown
   with "because of ..." so you can see what caused them.

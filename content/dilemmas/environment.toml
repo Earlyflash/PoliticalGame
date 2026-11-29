@@ -1,0 +1,328 @@
+# ARC: The flood season. The Varn bursts its banks, and the state has to
+# choose who gets wet, who pays to rebuild, and whether to tame the river.
+# Reads: cut_services, durmark_channel, durmark_standoff.
+# Flags: varn_flood, flooded_farms, flooded_town, owe_durmark,
+# state_flood_cover, flood_priced, managed_retreat.
+
+[[dilemma]]
+id = "varn_flood"
+title = "The River at Varn"
+advisor = "interior"
+requires = { min_turn = 4 }
+weight = 14
+tags = ["environment", "rural", "arc:flood"]
+text = """
+After the wettest spring in a century the Varn is a metre from the top of the levees above Harl, a mill town of thirty thousand. Engineers can open the sluices and send the water across the valley farms, or let the town take it. Tomas Brand needs an answer before nightfall.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["cut_services"] }
+text = "The engineers point out, without quite looking at you, that levee maintenance was one of the lines your budget review 'deferred'."
+
+[[dilemma.callbacks]]
+requires = { flags = ["durmark_channel"] }
+text = "Mira Castell mentions that the back channel to Durmark is still open, and Durmark controls the reservoirs upstream."
+
+[[dilemma.options]]
+label = "Open the sluices onto the farmland"
+lean = 0
+outcome = "The water spreads across eleven thousand hectares of spring wheat. Harl stays dry. The farmers watch their year float away."
+effects = { rural = -6, treasury = -2, workers = 4, stability = 2 }
+set_flags = ["varn_flood", "flooded_farms"]
+followup = "flood_insurance"
+followup_in = 3
+[dilemma.options.why]
+rural = "The valley is drowned on purpose, to save a town."
+treasury = "Emergency compensation for ruined crops."
+workers = "Harl's mills and homes are spared."
+stability = "A decision, made in time."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "You're choosing to flood the people who feed this country, because there are more voters in Harl."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Fields recover. Towns full of water kill people. Open the sluices."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.6
+text = "The floodwater has left a crust of silt and diesel across the valley. Half the farms can't plant this year either."
+effects = { rural = -2, economy = -2 }
+
+[[dilemma.options]]
+label = "Evacuate Harl and protect the farms"
+lean = 1
+outcome = "Buses take thirty thousand people to school halls across the province. The Varn walks into Harl's high street at four in the morning."
+effects = { workers = -5, stability = -4, treasury = -3, rural = 5 }
+set_flags = ["varn_flood", "flooded_town"]
+followup = "flood_insurance"
+followup_in = 3
+[dilemma.options.why]
+workers = "Harl's mill workers lose their homes and their jobs in one night."
+stability = "Thirty thousand displaced people in gymnasiums."
+treasury = "Evacuation, shelter and cleanup."
+rural = "The valley farms are spared."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "Those mills employ half the town. Flood them and you don't get the jobs back when the water goes down."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "People can be moved. A harvest can't. Get them on the buses."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.5
+text = "Looters work through the empty streets of Harl. Residents watch it on their phones from the shelters."
+effects = { press = -4, stability = -2 }
+
+[[dilemma.options]]
+label = "Send the army to raise the levees"
+lean = 1
+outcome = "Soldiers and volunteers fill sandbags through the night. The levees are a metre higher by dawn. The river is still rising."
+effects = { treasury = -3, military = 3, press = 2, rural = 1 }
+set_flags = ["varn_flood"]
+followup = "flood_insurance"
+followup_in = 3
+[dilemma.options.why]
+treasury = "Deployment, sandbags and pumps."
+military = "The army is the hero of the evening news."
+press = "Pictures of the nation pulling together."
+rural = "Nobody's fields are chosen to drown."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "We're paying soldiers to stack sand against a hundred-year flood. If it fails, we pay for that too."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Nobody gets told their home was chosen to drown. That's worth a lot."
+[[dilemma.options.delayed]]
+in_turns = 1
+chance = 0.4
+text = "The levee above Harl gives way at a weak joint. The town and the farms flood together, with no warning to either."
+effects = { stability = -5, press = -5, rural = -2, workers = -2 }
+set_flags = ["flooded_town", "flooded_farms"]
+[[dilemma.options.callbacks]]
+requires = { flags = ["cut_services"] }
+text = "The weak joint was on the maintenance list your budget review deferred. The papers have the list."
+effects = { press = -4 }
+
+[[dilemma.options]]
+label = "Ask Durmark to hold back its reservoirs"
+lean = -1
+outcome = "Mira Castell spends the night on the phone to Durmark's water ministry. A favour asked is a favour owed."
+effects = { standing = -4, stability = -2 }
+set_flags = ["varn_flood", "owe_durmark"]
+followup = "flood_insurance"
+followup_in = 3
+[dilemma.options.why]
+standing = "Calder goes cap in hand to a rival."
+stability = "Hours lost waiting on a foreign government."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "You're putting Harl's safety in the hands of a government that moved troops to our border last year."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "Their dams, our river. One phone call could save both the town and the farms."
+[[dilemma.options.callbacks]]
+requires = { flags = ["durmark_channel"] }
+text = "The back channel works. Durmark closes its sluices within the hour, and the Varn crests just below the levees."
+effects = { stability = 5, rural = 3, workers = 2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["durmark_standoff"] }
+text = "Durmark's water ministry says it will 'study the request'. By morning the Varn is in Harl's high street."
+effects = { stability = -3, workers = -4, press = -3 }
+set_flags = ["flooded_town"]
+[[dilemma.options.delayed]]
+in_turns = 1
+chance = 0.4
+requires = { not_flags = ["durmark_channel"] }
+text = "Durmark's release reduction came too late and too small. The Varn spills across the valley farms."
+effects = { rural = -4 }
+set_flags = ["flooded_farms"]
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "flood_insurance"
+title = "Who Pays?"
+advisor = "finance"
+followup_only = true
+weight = 10
+tags = ["environment", "economy", "arc:flood"]
+text = """
+The Varn has gone down. The insurers have looked at the valley and decided it can no longer be insured: renewals are being refused across the floodplain, and the banks will not lend on homes without cover. Ines Moravec wants to know who carries the risk now.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["flooded_farms"] }
+text = "Jonas Wilk brings a farmer whose family has worked the same land since 1790. Her loss adjuster told her the flooding was 'a government decision, not an act of God'."
+
+[[dilemma.callbacks]]
+requires = { flags = ["flooded_town"] }
+text = "Harl's mayor sends photographs of the high street. Every shop has a 'closed' sign and a skip outside."
+
+[[dilemma.options]]
+label = "A state flood reinsurance scheme"
+lean = -2
+outcome = "The state backs every flood policy in Calder, paid for by a levy on all home insurance. Premiums in the valley fall by two thirds."
+effects = { treasury = -5, business = -2, rural = 4, workers = 3 }
+set_flags = ["state_flood_cover"]
+[dilemma.options.why]
+treasury = "The state becomes the insurer of last resort."
+business = "A levy on every policy in the country."
+rural = "Valley homes and farms can be insured again."
+workers = "Families keep their homes and their mortgages."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "We'd be writing a blank cheque for every house built where it shouldn't be. And the next flood will be bigger."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "Nobody chose where their grandparents built. Don't let the market evict them."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.6
+text = "With cheap cover guaranteed, developers have applications in for two thousand new homes on the Varn floodplain."
+effects = { treasury = -2, progressives = -2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["flooded_town"] }
+text = "The scheme is backdated to cover Harl. The first year's claims are enormous."
+effects = { treasury = -2, workers = 2 }
+
+[[dilemma.options]]
+label = "Let the market price the risk"
+lean = 2
+outcome = "Cover is available in the valley, at a price. A typical premium in Harl is now more than the mortgage."
+effects = { business = 5, treasury = 1, rural = -4, workers = -3 }
+set_flags = ["flood_priced"]
+[dilemma.options.why]
+business = "Insurers and banks keep pricing their own risk."
+treasury = "No new liabilities for the state."
+rural = "Valley farms become uninsurable in practice."
+workers = "Harl's homeowners are trapped in houses nobody will buy."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "You're telling the valley its homes are worth nothing and it's their own fault."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "The price is the warning. If we hide it, people keep building where the river goes."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "House prices in the Varn valley have fallen by forty percent. Local banks are sitting on mortgages worth more than the homes."
+effects = { economy = -3, rural = -2 }
+
+[[dilemma.options]]
+label = "Pay people to leave the floodplain"
+lean = -1
+outcome = "The state offers to buy any home on the floodplain at its pre-flood value. The river gets its valley back, one family at a time."
+effects = { treasury = -4, rural = -3, progressives = 5, stability = -2 }
+set_flags = ["managed_retreat"]
+[dilemma.options.why]
+treasury = "Buying out homes and farms at pre-flood prices."
+rural = "Villages that have stood for centuries begin to empty."
+progressives = "Finally, adaptation instead of denial."
+stability = "Communities split between those who take the money and those who stay."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "You're telling citizens the state can't protect them where they live. That's a dangerous thing for a government to admit."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "Every flood brings sewage into homes and mould into children's lungs. Moving people is the public-health answer."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.6
+text = "The bought-out fields have gone back to marsh. When the autumn rains come, the Varn spreads into them and stops short of Harl."
+effects = { stability = 3, rural = 1 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "varn_dam"
+title = "The Dam at Oskel"
+advisor = "agriculture"
+requires = { flags = ["varn_flood"], min_turn = 10 }
+weight = 30
+tags = ["environment", "economy", "arc:flood"]
+text = """
+Engineers have a plan to end the Varn floods for good: a hydro dam at the Oskel gorge that would also power a hundred thousand homes. The reservoir would drown Oskel itself, four hundred people and a church that has stood since 1340. The villagers have chained themselves to the church door.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["managed_retreat"] }
+text = "The buyout scheme has already emptied the worst of the floodplain. The environmental groups say the dam is no longer needed."
+
+[[dilemma.callbacks]]
+requires = { flags = ["flood_priced"] }
+text = "The valley's insurers say they would cover homes again if the dam were built."
+
+[[dilemma.options]]
+label = "Build the dam"
+lean = 1
+outcome = "Bailiffs cut the chains on the church door. In two years Oskel will be forty metres under water, and the Varn will never flood Harl again."
+effects = { treasury = -5, economy = 5, stability = 3, rural = -3, progressives = -4 }
+[dilemma.options.why]
+treasury = "The biggest infrastructure project in a generation."
+economy = "Cheap power and a safe valley."
+stability = "No more floods."
+rural = "A village erased for the convenience of the towns."
+progressives = "A river killed and a community evicted."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Compulsory purchase of a whole village, church and graveyard included, will be in the courts for years."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "It pays for itself in power sales within twenty years and ends the flood bills for good."
+[[dilemma.options.delayed]]
+in_turns = 5
+chance = 0.5
+text = "Below the new dam, the Varn runs low and warm. The salmon run has collapsed and the delta fisheries are asking for compensation."
+effects = { rural = -2, treasury = -2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["owe_durmark"] }
+text = "Durmark calls in the favour from the flood: it wants a share of the dam's power at a 'neighbourly' price."
+effects = { standing = -2, treasury = -2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["state_flood_cover"] }
+text = "With the dam built, the state's flood reinsurance liabilities fall sharply."
+effects = { treasury = 3 }
+
+[[dilemma.options]]
+label = "Refuse the dam and restore the wetlands"
+lean = -1
+outcome = "The church bells ring in Oskel. Upstream, the state starts buying riverside fields to let the Varn spread when it floods."
+effects = { treasury = -2, rural = 3, progressives = 4, economy = -2 }
+[dilemma.options.why]
+treasury = "Buying land to give back to the river."
+rural = "Oskel survives."
+progressives = "Working with the river, not against it."
+economy = "No cheap power; floods will still cost money."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "Wetlands slow a flood. They don't stop one. I'll be back here next spring with the sandbags."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "Oskel has been there six hundred years. Don't be the president who drowned it."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.6
+text = "Another wet spring. The Varn floods Harl's lower streets again, and residents ask what the government did with the last two years."
+effects = { stability = -3, press = -3, workers = -1 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["managed_retreat"] }
+text = "With the floodplain bought out, the restored wetlands join up into one long marsh that can hold a whole spring's rain."
+effects = { stability = 3 }

@@ -13,6 +13,9 @@ flowchart LR
   imf_loan["Terms and Conditions"]
   pension_age["Living Longer"]
   housing_crisis["Nowhere to Live"]
+  varn_flood["The River at Varn"]
+  flood_insurance(["Who Pays?"])
+  varn_dam["The Dam at Oskel"]
   refugee_boats["Boats on the Horizon"]
   camp_fire["Fire at Port Arn"]
   coastguard_trial["Captain Rell"]
@@ -52,19 +55,25 @@ flowchart LR
   bombing_plot -.->|surveillance| protest_capital
   border_incident -.->|durmark_appeased| durmark_provocation
   border_incident -.->|durmark_channel| durmark_gas
+  border_incident -.->|durmark_channel| varn_flood
   border_incident -.->|mobilised| durmark_ultimatum
   budget_review -.->|cut_services| bridge_collapse
+  budget_review -.->|cut_services| varn_flood
   central_bank -.->|leaned_on_bank| budget_review
   dorn_water -.->|dorn_coverup| velorum_bailout
   dorn_water -.->|dorn_exposed| dorn_inquiry
   durmark_ultimatum -.->|allied_guarantee| trade_bloc
   durmark_ultimatum -.->|durmark_standoff| budget_review
   durmark_ultimatum -.->|durmark_standoff| kessel_villages
+  durmark_ultimatum -.->|durmark_standoff| varn_flood
   factory_offer -.->|velorum_built| velorum_bailout
   factory_offer -.->|velorum_full| dorn_water
   fever -.->|fever_lockdown| nurses_pay
   fever -.->|fever_wave| triage
   fever -.->|fever_wave| vaccine_mandate
+  flood_insurance -.->|flood_priced| varn_dam
+  flood_insurance -.->|managed_retreat| varn_dam
+  flood_insurance -.->|state_flood_cover| varn_dam
   imf_loan -.->|imf_program| pension_age
   inquiry_report -.->|wilk_sacked| wilk_memoir
   minister_scandal -->|Order an independent inquiry| inquiry_report
@@ -81,6 +90,14 @@ flowchart LR
   refugee_boats -.->|refugee_camps| camp_fire
   refugee_boats -.->|welcomed_refugees| refugee_doctors
   trade_bloc -.->|in_trade_bloc| cheap_grain
+  varn_flood -->|Ask Durmark to hold back its reservoirs| flood_insurance
+  varn_flood -->|Evacuate Harl and protect the farms| flood_insurance
+  varn_flood -->|Open the sluices onto the farmland| flood_insurance
+  varn_flood -->|Send the army to raise the levees| flood_insurance
+  varn_flood -.->|flooded_farms| flood_insurance
+  varn_flood -.->|flooded_town| flood_insurance
+  varn_flood -.->|owe_durmark| varn_dam
+  varn_flood -.->|varn_flood| varn_dam
   velorum_bailout -.->|dorn_exposed| dorn_inquiry
   whistleblower -.->|prosecuted_leaker| press_freedom
 ```
