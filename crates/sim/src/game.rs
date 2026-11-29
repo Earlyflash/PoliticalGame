@@ -4,6 +4,7 @@
 use crate::content::{
     Callback, Choice, Content, Delayed, Dilemma, Effects, MeterRef, PollTier, Requirements, Stance,
 };
+use crate::election::{self, Count};
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -44,6 +45,10 @@ pub struct ElectionResult {
     pub won: bool,
     /// faction id -> approval at the time of the vote
     pub breakdown: BTreeMap<String, i32>,
+    /// Votes, seats and the government that came of them. Absent in saves
+    /// from before parties existed.
+    #[serde(default)]
+    pub count: Option<Count>,
 }
 
 /// A past decision, as the player would recognise it.
@@ -127,6 +132,10 @@ pub struct Poll {
     pub factions: BTreeMap<String, PollReading>,
     /// Measured vote share if an election were held that day.
     pub vote: PollReading,
+    /// Whether you would form a government at the poll's low, central and
+    /// high readings.
+    #[serde(default)]
+    pub governs: [bool; 3],
     /// What the poll actually cost.
     pub cost: Effects,
 }
@@ -359,18 +368,24 @@ impl Game {
             .filter(move |c| self.meets(&c.requires))
     }
 
-    /// Projected vote share if an election were held now (no noise).
+    /// Your projected share of the vote if an election were held now (no noise).
     pub fn projected_vote(&self) -> f32 {
-        let factions = &self.content.world.factions;
-        let total: f32 = factions.iter().map(|f| f.weight).sum();
-        if total <= 0.0 {
-            return 50.0;
-        }
-        factions
+        self.projected_election(0.0).yours().votes
+    }
+
+    /// Faction approvals as the election model reads them.
+    fn approvals(&self) -> BTreeMap<String, f32> {
+        self.content
+            .world
+            .factions
             .iter()
-            .map(|f| f.weight * self.value(&f.id) as f32)
-            .sum::<f32>()
-            / total
+            .map(|f| (f.id.clone(), self.value(&f.id) as f32))
+            .collect()
+    }
+
+    /// The election if it were held now, after a uniform `swing` in approval.
+    pub fn projected_election(&self, swing: f32) -> Count {
+        election::count(&self.content, &self.approvals(), swing)
     }
 
     pub fn poll_tier(&self, id: &str) -> Option<&PollTier> {
@@ -443,13 +458,10 @@ impl Game {
         );
         let margin = t.margin.max(0.0);
         let mut factions = BTreeMap::new();
-        let (mut weighted, mut total) = (0.0f32, 0.0f32);
         for f in &content.world.factions {
             // Triangular noise: bounded by the margin, usually well inside it.
             let noise = (rng.symmetric(margin) + rng.symmetric(margin)) / 2.0;
             let estimate = self.value(&f.id) as f32 + noise;
-            weighted += f.weight * estimate;
-            total += f.weight;
             factions.insert(
                 f.id.clone(),
                 PollReading {
@@ -459,17 +471,22 @@ impl Game {
                 },
             );
         }
-        let vote = if total > 0.0 { weighted / total } else { 50.0 };
+        let vote = |pick: fn(&PollReading) -> f32| {
+            let a = factions.iter().map(|(k, r)| (k.clone(), pick(r))).collect();
+            election::count(&content, &a, 0.0)
+        };
+        let (low, est, high) = (vote(|r| r.low), vote(|r| r.estimate), vote(|r| r.high));
         let poll = Poll {
             turn,
             tier: t.id.clone(),
             margin,
-            factions,
             vote: PollReading {
-                estimate: vote.clamp(0.0, 100.0),
-                low: (vote - margin).max(0.0),
-                high: (vote + margin).min(100.0),
+                estimate: est.yours().votes,
+                low: low.yours().votes,
+                high: high.yours().votes,
             },
+            governs: [low.won, est.won, high.won],
+            factions,
             cost: self.apply(&t.cost),
         };
         self.state.log.push(LogEntry {
@@ -705,8 +722,9 @@ impl Game {
             if turn.is_multiple_of(cfg.turns_per_term) {
                 let term = turn / cfg.turns_per_term;
                 let noise = self.state.rng.symmetric(cfg.election_noise);
-                let share = (self.projected_vote() + noise).clamp(0.0, 100.0);
-                let won = share >= cfg.win_threshold;
+                let count = self.projected_election(noise);
+                let share = count.yours().votes;
+                let won = count.won;
                 let result = ElectionResult {
                     term,
                     share,
@@ -718,6 +736,7 @@ impl Game {
                         .iter()
                         .map(|f| (f.id.clone(), self.value(&f.id)))
                         .collect(),
+                    count: Some(count),
                 };
                 self.state.elections.push(result.clone());
                 report.election = Some(result);

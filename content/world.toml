@@ -8,8 +8,46 @@ leader_title = "President"
 turn_label = "Quarter"
 turns_per_term = 12   # quarters: a 3-year term
 terms = 2
-win_threshold = 48.0   # a plurality governs in a coalition system
 election_noise = 3.0
+
+# Elections: approval becomes votes, votes become seats, seats become a
+# government. Only `conversion` of the voters who approve of you vote for you;
+# the rest split between the opposition by `appeal`. You govern with a
+# majority, alone or with partners: a party joins you when the factions it
+# speaks for (weighted by appeal) approve of you at least `partner_min`.
+[election]
+party = "Civic Union"
+seats = 151
+conversion = 0.8
+threshold = 4.0
+
+[[election.parties]]
+id = "common_cause"
+name = "Common Cause"
+description = "The unions' party: wages, pensions and public services."
+appeal = { workers = 3.0, progressives = 1.0, rural = 0.5 }
+partner_min = 53.0
+
+[[election.parties]]
+id = "enterprise"
+name = "Enterprise Party"
+description = "Low taxes, light rules and a strong currency."
+appeal = { business = 3.0, military = 1.0, rural = 0.5 }
+partner_min = 53.0
+
+[[election.parties]]
+id = "country_league"
+name = "Country League"
+description = "Farmers, small towns, church and flag."
+appeal = { rural = 3.0, military = 1.5, workers = 0.5 }
+partner_min = 51.0
+
+[[election.parties]]
+id = "new_dawn"
+name = "New Dawn"
+description = "Young, green and in a hurry."
+appeal = { progressives = 3.0, workers = 0.5 }
+partner_min = 51.0
 
 # How ministers react to being heeded or overruled. Every dilemma comes with
 # ministers arguing for and against options from their department's view.
@@ -103,7 +141,7 @@ description = "How the newspapers and broadcasters treat you. Resignations, scan
 start = 50
 
 # ------------------------------------------------------------- factions ---
-# weight = share of the electorate. Vote share = weighted mean approval.
+# weight = share of the electorate. See [election] for how approval becomes votes.
 
 [[factions]]
 id = "workers"

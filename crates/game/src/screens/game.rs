@@ -36,14 +36,25 @@ impl LeaderApp {
                         .on_hover_text("Words and rough bars instead of exact numbers");
                     ui.checkbox(&mut self.view.estimates, "Advisor estimates");
                     ui.separator();
-                    let vote = game.projected_vote();
-                    let color = if vote >= cfg.win_threshold { GOOD } else { BAD };
-                    let text = if self.view.hidden_stats {
-                        format!("Re-election: {}", vote_word(vote, cfg.win_threshold))
+                    let now = game.projected_election(0.0);
+                    let color = if now.won { GOOD } else { BAD };
+                    let (text, why) = if self.view.hidden_stats {
+                        (format!("Re-election: {}", vote_word(game)), String::new())
                     } else {
-                        format!("Projected vote {vote:.1}%")
+                        (
+                            format!(
+                                "Projected vote {:.1}% · {} of {} seats",
+                                now.yours().votes,
+                                now.yours().seats,
+                                now.total_seats
+                            ),
+                            now.explain(&game.content).join("\n"),
+                        )
                     };
-                    ui.label(RichText::new(text).size(16.0).color(color));
+                    let label = ui.label(RichText::new(text).size(16.0).color(color));
+                    if !why.is_empty() {
+                        label.on_hover_text(why);
+                    }
                 });
             });
             ui.add_space(6.0);

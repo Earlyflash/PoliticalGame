@@ -13,7 +13,6 @@ leader_title = "President"      # default "President"
 turn_label = "Quarter"          # default "Quarter"
 turns_per_term = 12
 terms = 2
-win_threshold = 50.0            # vote share needed to be re-elected
 election_noise = 3.0            # +/- random swing on election day
 
 [[stats]]                       # national meters
@@ -42,8 +41,30 @@ role = "Minister of Finance"
 faction = "business"            # optional
 ```
 
-**Elections**: at the end of each term, vote share = weighted mean of faction
-approval (+ noise). Below `win_threshold` → game over. Surviving all terms is
+**Elections**: at the end of each term the election model in
+`crates/sim/src/election.rs` counts a vote (after a random national swing of
+up to `election_noise` approval points):
+
+```toml
+[election]
+party = "Civic Union"     # the player's party
+seats = 151
+conversion = 0.8          # share of approving voters who vote for you (0-1)
+threshold = 4.0           # % of the vote needed to win any seats
+
+[[election.parties]]      # the opposition; none = one generic opposition
+id = "common_cause"
+name = "Common Cause"
+description = "Tooltip text"
+appeal = { workers = 3.0, progressives = 1.0 }  # who it draws when they don't vote for you
+partner_min = 53.0        # joins your government if its factions' approval of you
+                          # (weighted by appeal) is at least this; omit = never
+```
+
+Your vote is the faction-weighted sum of `approval x conversion`; each
+faction's other voters split between parties by `appeal`. Seats are D'Hondt.
+You stay in office with a majority of seats, alone or with willing partners
+(biggest first); otherwise it is game over. Surviving all terms is
 the win condition ("retired").
 
 ## `world.toml` — cabinet & politics

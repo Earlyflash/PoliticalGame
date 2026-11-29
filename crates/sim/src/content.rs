@@ -23,9 +23,6 @@ pub struct GameConfig {
     pub turn_label: String,
     pub turns_per_term: u32,
     pub terms: u32,
-    /// Vote share (0-100) needed to win re-election.
-    #[serde(default = "default_win_threshold")]
-    pub win_threshold: f32,
     /// Max random swing (+/-) applied to the vote on election day.
     #[serde(default = "default_election_noise")]
     pub election_noise: f32,
@@ -36,9 +33,6 @@ fn default_leader_title() -> String {
 }
 fn default_turn_label() -> String {
     "Quarter".into()
-}
-fn default_win_threshold() -> f32 {
-    50.0
 }
 fn default_election_noise() -> f32 {
     3.0
@@ -211,6 +205,53 @@ pub struct World {
     pub politics: PoliticsConfig,
     #[serde(default)]
     pub polls: PollConfig,
+    #[serde(default)]
+    pub election: ElectionConfig,
+}
+
+/// How approval becomes votes, seats and a government. See [`crate::election`].
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct ElectionConfig {
+    /// Display name of the player's party.
+    pub party: String,
+    /// Seats in parliament.
+    pub seats: u32,
+    /// Share of approving voters who actually vote for you (0-1).
+    pub conversion: f32,
+    /// Vote share (0-100) a party needs to win any seats.
+    pub threshold: f32,
+    /// The opposition. Empty = one generic opposition party.
+    pub parties: Vec<PartyDef>,
+}
+
+impl Default for ElectionConfig {
+    fn default() -> Self {
+        Self {
+            party: "Your party".into(),
+            seats: 100,
+            conversion: 1.0,
+            threshold: 0.0,
+            parties: Vec::new(),
+        }
+    }
+}
+
+/// An opposition party.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PartyDef {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    /// faction id -> how strongly this party draws that faction's voters
+    /// who don't vote for you.
+    pub appeal: BTreeMap<String, f32>,
+    /// Joins your government when its factions' approval of you (weighted
+    /// by `appeal`) is at least this. None = never.
+    #[serde(default)]
+    pub partner_min: Option<f32>,
 }
 
 /// Opinion polls: a noisy, paid-for look at faction approval and the vote.
