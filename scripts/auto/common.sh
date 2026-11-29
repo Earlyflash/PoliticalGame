@@ -17,4 +17,6 @@ signals() {  # writes current game-health signals to stdout
   echo; echo "## Validator"; ./target/release/polsim validate || true
   echo; echo "## Balance (1500 runs per policy)"
   ./target/release/polsim balance --runs 1500 --check 2>&1 | grep -vE '^\s+[a-z_]+\s+[0-9.]+$' || true
+  echo; echo "## Balance history (trend across merged ideas)"
+  ./target/release/polsim history --last 15 || true
 }

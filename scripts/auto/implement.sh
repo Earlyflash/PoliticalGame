@@ -42,7 +42,14 @@ if ! ./scripts/check.sh; then
   exit 1
 fi
 
-./target/release/polsim balance --runs 2000 --json > /tmp/after-$SLUG.json
+# The "after" numbers double as this idea's entry in the balance history,
+# recorded only after a green check (check.sh itself never writes it, so
+# local runs don't dirty the tree). One file per idea, so parallel PRs never
+# conflict on it. `commit` is the base the branch started from.
+./target/release/polsim balance --runs 2000 --json \
+  --history "reports/history/${SLUG}.jsonl" \
+  --commit "$(git rev-parse --short=9 "$BASE")" --label "$SLUG" \
+  --date "$(date -u +%F)" > /tmp/after-$SLUG.json
 git add -A
 git commit -q -m "auto: ${SLUG}
 
