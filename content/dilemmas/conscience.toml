@@ -1,0 +1,368 @@
+# ARC: Conscience. Small, human cases where two real goods collide and the
+# numbers don't settle it. Effects are deliberately modest: the weight is in
+# the people. Flags: ransom_paid (read by the informant), informant_kept
+# (read by the hostage rescue), raske_unit (read by the last dose).
+# Reads from other arcs: cut_services, fever_wave, surveillance.
+
+[[dilemma]]
+id = "hostage_aid_worker"
+title = "The Aid Worker"
+advisor = "foreign"
+requires = { min_turn = 2 }
+weight = 9
+tags = ["foreign", "security", "arc:conscience"]
+text = """
+Lena Sorr, a Calder nurse running a clinic in the Halvic borderlands, has been taken by an armed group. They want four million in a fortnight. Paying would almost certainly bring her home, and would almost certainly fund the next kidnapping. Her mother has asked to see you.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["informant_kept"] }
+text = "Dario Kell, the informant you kept out of court, has sent word through his handlers: he knows the people who move money for her captors."
+
+[[dilemma.options]]
+label = "Pay, quietly, through intermediaries"
+lean = -1
+outcome = "A shipping firm in a third country transfers the money. Lena Sorr lands at the capital's airport twelve days later, thinner, and alive. She thanks you on camera."
+effects = { treasury = -6, standing = -3, progressives = 3, workers = 2 }
+set_flags = ["ransom_paid"]
+[dilemma.options.why]
+treasury = "Four million, laundered through a 'logistics contract'."
+standing = "Allies who refuse to pay ransoms know exactly what happened."
+progressives = "A government that brought its nurse home."
+workers = "Everyone has a daughter, or a mother, or a neighbour."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "There is one person in this file with a name and a face. Bring her home."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "Every Calder passport becomes a price tag. Our aid workers will be the first people they look for."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.5
+text = "Two Calder engineers are seized on a road in the borderlands. The kidnappers' statement thanks Calder for 'its previous generosity'."
+effects = { standing = -3, stability = -2, press = -2 }
+
+[[dilemma.options]]
+label = "Refuse: Calder does not pay"
+lean = 2
+outcome = "You say it in public, so the kidnappers hear it too. Lena Sorr's mother sits outside the palace gates every morning with her photograph."
+effects = { standing = 3, military = 3, progressives = -2, workers = -1, press = -2 }
+[dilemma.options.why]
+standing = "Allies note that Calder holds the line."
+military = "No reward for hostage-takers."
+progressives = "A principle that someone else's daughter pays for."
+workers = "A nurse abandoned to save money, is how it reads."
+press = "Her mother is on every channel."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "Refusing is the only policy that protects the next hundred aid workers. It just doesn't protect this one."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "She went there to treat cholera. If we leave her, no Calder doctor will volunteer again."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "The group releases a video. Lena Sorr is not in the next one. Her clinic closes, and the cholera ward with it."
+effects = { progressives = -3, stability = -2, press = -2 }
+
+[[dilemma.options]]
+label = "Send special forces to get her"
+lean = 1
+outcome = "A team of twelve flies out under a training exercise. You will know by the end of the week whether you have a hero or a funeral."
+effects = { treasury = -2, standing = -2, military = 3 }
+[dilemma.options.why]
+treasury = "Aircraft, a team, and a cover story."
+standing = "Armed Calder soldiers on someone else's soil."
+military = "The army is asked to do what it trains for."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Neither pay nor abandon. Bring her out and leave a message for anyone thinking of trying it again."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "Halvic will call it an invasion, and they'll be right. If it fails, we lose her and three soldiers."
+[[dilemma.options.delayed]]
+in_turns = 1
+chance = 0.45
+text = "The raid goes wrong. Lena Sorr and two soldiers are killed in the crossfire. Her mother says she would rather you had paid."
+effects = { military = -4, press = -4, stability = -2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["informant_kept"] }
+text = "Because you kept Dario Kell out of court, his tip leads the team to the right farmhouse."
+effects = { military = 2, press = 2 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "donor_daughter"
+title = "The Donor's Daughter"
+advisor = "health"
+requires = { min_turn = 3 }
+weight = 9
+tags = ["health", "arc:conscience"]
+text = """
+Edvin Raske, who owns half the shipyards in Selm, will pay for a transplant unit at St. Aurel's: about forty operations a year that Calder cannot otherwise afford. His one condition is that his daughter, Alva, nineteen, goes to the top of the kidney list. Thirty-one people are ahead of her.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["cut_services"] }
+text = "After your budget review, St. Aurel's waiting list has grown by a third. Raske's lawyers have made sure you know that."
+
+[[dilemma.options]]
+label = "Accept: forty lives a year for one place in line"
+lean = 1
+outcome = "Alva Raske has her transplant in March. The Raske Unit opens in the autumn. Somebody who was thirty-first on the list is now thirty-second."
+effects = { treasury = 3, business = 2, progressives = -3, workers = -2 }
+set_flags = ["raske_unit"]
+[dilemma.options.why]
+treasury = "A unit the state never has to pay for."
+business = "Philanthropy is welcome, and rewarded."
+progressives = "A waiting list that money can jump."
+workers = "Thirty-one families who waited their turn."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "I hate it. I also know exactly how many people die on that list every year, and this cuts it."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "The list is fair because nobody can buy their way up it. Once they can, it isn't a list any more."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.6
+text = "A nurse leaks the waiting list. The man who was first on it died in January. The papers print his photograph beside Alva Raske's."
+effects = { press = -4, workers = -2 }
+
+[[dilemma.options]]
+label = "Refuse: the list is not for sale"
+lean = -1
+outcome = "Raske takes his offer to a clinic over the Durmark border. Alva has her kidney there within the month. St. Aurel's list stays exactly as long as it was."
+effects = { business = -2, progressives = 3, economy = -1 }
+[dilemma.options.why]
+business = "The country's biggest employer in Selm has been told no."
+progressives = "Need, not money, decides who lives."
+economy = "Raske moves a slice of his business abroad, out of spite."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Equal before the law, equal on the list. It's the same principle."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "We will keep our principle and lose about forty patients a year to it. I'd like that written down somewhere."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.6
+text = "A study counts the transplants Calder did not do this year. The patient groups ask who exactly was protected by your principle."
+effects = { workers = -2, press = -2 }
+
+[[dilemma.options]]
+label = "Build the unit with public money, no conditions"
+lean = -2
+outcome = "You find the money. Alva Raske waits her turn like everyone else, and her father tells every investor he meets what kind of country this is."
+effects = { treasury = -6, progressives = 2, workers = 2, business = -2 }
+[dilemma.options.why]
+treasury = "A transplant unit, paid for by the state."
+progressives = "Healthcare that doesn't depend on a rich man's mood."
+workers = "Forty operations a year, for whoever needs them."
+business = "Raske takes the snub personally, and loudly."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "A man offered to pay for this and you said no so that the taxpayer could. Explain that to the schools."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "We get the unit, we keep the list, and the only person angry is a billionaire."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.5
+text = "Raske's yards quietly cancel two shipbuilding contracts. Four hundred jobs in Selm go with them."
+effects = { workers = -2, economy = -2 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "informant_murder"
+title = "The Informant"
+advisor = "justice"
+requires = { min_turn = 4 }
+weight = 9
+tags = ["justice", "security", "arc:conscience"]
+text = """
+For eight years Dario Kell has told the police what the Selm gangs were planning. Two bombings and a trafficking ring were stopped because of him. Now new DNA evidence ties him to the murder of a shopkeeper, Teo Varga, in 2017. Varga's widow has waited nine years. The police say charging Kell will end the best source they have ever had.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["ransom_paid"] }
+text = "Kell's handlers add one detail: his last tip traced part of the Sorr ransom through a Selm money-changer."
+[[dilemma.callbacks]]
+requires = { flags = ["surveillance"] }
+text = "Tomas Brand points out that the new interception powers are no substitute for a man inside the room."
+
+[[dilemma.options]]
+label = "Charge him: the law is the law"
+lean = -1
+outcome = "Kell is arrested at his mother's flat. Varga's widow is in the public gallery at every hearing. In Selm, three other informants stop answering their phones."
+effects = { progressives = 2, workers = 1, stability = -3, military = -1 }
+[dilemma.options.why]
+progressives = "No one is above the law, not even the useful."
+workers = "Teo Varga's neighbours finally see someone in the dock."
+stability = "The police lose their eyes inside the gangs."
+military = "The security services feel betrayed."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "A widow asked the state for justice. 'He was useful' is not an answer a court can give her."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "One dead shopkeeper, nine years ago. How many people die when the next bomb goes off without a warning?"
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.6
+text = "With no one inside, a shipment of guns gets through Selm docks. Two of them are used in a shooting outside a school."
+effects = { stability = -3, workers = -2 }
+
+[[dilemma.options]]
+label = "Quietly let the case go cold"
+lean = 2
+outcome = "The sample is 'retested', and the result is 'inconclusive'. Kell keeps talking. Varga's widow is told the investigation remains open."
+effects = { stability = 2, military = 1, progressives = -2 }
+set_flags = ["informant_kept"]
+[dilemma.options.why]
+stability = "The police keep their best source."
+military = "The security services owe you one."
+progressives = "A murderer protected by the state."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Ugly, and right. He has saved more lives than he took."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "You are asking a lab to lie. When that gets out, every conviction those police ever made goes back to court."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.6
+text = "A forensic technician goes to a journalist with the original DNA report. 'Police shielded killer', the front page says. Varga's widow says she always knew."
+effects = { press = -5, progressives = -3, stability = -2 }
+
+[[dilemma.options]]
+label = "Offer a deal: testimony for a shorter sentence"
+lean = 0
+outcome = "Kell pleads guilty and names the men he has worked for. He will serve six years in a wing of his own. Varga's widow calls it 'a discount on my husband'."
+effects = { treasury = -2, stability = 1, workers = -2, progressives = -1 }
+[dilemma.options.why]
+treasury = "Witness protection for Kell, his mother and his sisters."
+stability = "His testimony brings down a Selm gang."
+workers = "Six years, for a man who killed a shopkeeper on his own doorstep."
+progressives = "Justice, negotiated."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Everyone gets something. Nobody gets what they want. That's usually how you know it's the right deal."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "Teo Varga sold cigarettes and bread in my old ward. People there will read this as one law for gangsters and one for them."
+[[dilemma.options.delayed]]
+in_turns = 5
+chance = 0.4
+text = "One of the men Kell named walks free on appeal. Within the month, Kell's brother is found in the harbour."
+effects = { stability = -2, press = -2 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "last_dose"
+title = "One Dose"
+advisor = "health"
+requires = { min_turn = 5 }
+weight = 9
+tags = ["health", "arc:conscience"]
+text = """
+There is one course of a new antiviral in Calder, and the next shipment is six weeks away. Two patients will die without it: Mila, eight, and Dr. Hana Elm, who caught the infection running an intensive-care ward. Her colleagues say she will save dozens if she lives. Mila's father says nobody gets to weigh his daughter.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["fever_wave"] }
+text = "Since the fever wave, Calder has lost a fifth of its intensive-care doctors. Hana Elm trained most of the ones who are left."
+[[dilemma.callbacks]]
+requires = { flags = ["raske_unit"] }
+text = "The dose is being held at the Raske Unit. Edvin Raske has offered to pay for an emergency shipment, if it is named after his daughter."
+
+[[dilemma.options]]
+label = "Give it to the child"
+lean = -1
+outcome = "Mila goes home in a fortnight. Hana Elm dies on her own ward, in a bed she had kept free for someone else."
+effects = { workers = 2, progressives = 1, stability = -3 }
+[dilemma.options.why]
+workers = "Every parent in the country breathes out."
+progressives = "A life is not ranked by its usefulness."
+stability = "Intensive-care staff talk openly about walking out."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Nobody ever lost an election saving a child."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "Hana Elm will save dozens of children this year if she lives. I am sorry. I have done this arithmetic every night for a month."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "Eleven intensive-care doctors resign in the month after Hana Elm's funeral. Two wards close."
+effects = { stability = -2, workers = -1 }
+
+[[dilemma.options]]
+label = "Give it to the doctor"
+lean = 1
+outcome = "Hana Elm is back on the ward in a month. Mila dies on a Tuesday. Her father gives one interview, and it is enough."
+effects = { stability = 2, rural = 1, workers = -2, press = -2 }
+[dilemma.options.why]
+stability = "The hospitals keep the doctor who holds them together."
+rural = "Her ward takes the worst cases from every provincial hospital."
+workers = "A child left to die so a professional could live."
+press = "The father's interview runs everywhere."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "Triage is not cruelty. It is counting everyone, including the patients who aren't in this room yet."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "So a doctor's life is worth more than a docker's daughter's. That's what people will hear, and they won't be wrong."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.5
+text = "Mila's father starts a campaign called 'Weighed'. It asks every candidate one question: who would you have let die?"
+effects = { workers = -2, progressives = -1 }
+
+[[dilemma.options]]
+label = "Let a lottery decide"
+lean = 0
+outcome = "A sealed envelope, opened by a judge in front of both families. You will never have to say which of them you chose. Neither family forgives you for not choosing."
+effects = { press = -2, stability = -1, progressives = 2 }
+[dilemma.options.why]
+press = "'Government by coin toss.'"
+stability = "A state that won't take responsibility for its hardest call."
+progressives = "Each life given exactly equal weight."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "If two lives are equal, a fair chance is the only honest way to choose between them."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "You were elected to decide things. 'I flipped a coin' is the worst sentence a president can say."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.5
+text = "The losing family sues the state, arguing that a lottery is not a medical decision. The case runs for a year."
+effects = { press = -2, treasury = -1 }
