@@ -47,6 +47,20 @@ docs, `balance.toml` targets) and review merged results.
 - The deterministic sim makes every failure reproducible from a seed.
 - `--screenshot` lets agents visually verify UI changes.
 
+## Balance history
+
+Every green implementation records its balance numbers in
+`reports/history/<idea-slug>.jsonl` (one JSON line per bot policy: date,
+base commit, runs, seed, win rate, mean turns, ending mix, dominant and
+never-fired counts). `implement.sh` writes it after `check.sh` passes, so it
+lands in the idea's PR; `check.sh` never writes it. Files are per idea so
+parallel PRs don't conflict.
+
+`polsim history` prints the trend as a table (with the win-rate change since
+the previous entry per policy), and `ideate.sh` includes it in the signals,
+so the idea generator sees drift across PRs, not one snapshot. Format:
+`reports/README.md`.
+
 ## Running it
 
 ```sh
@@ -65,4 +79,4 @@ Claude Code scheduled task). Start with one run a day and read the PRs.
       `ideas/proposed/` — a signal the bots can't give.
 - [ ] Screenshot diffing in CI for GUI changes.
 - [ ] Auto-merge content-only PRs once the reviewer trusts the loop.
-- [ ] Track balance metrics over time (append JSON to `reports/`).
+- [x] Track balance metrics over time (append JSON to `reports/`).

@@ -7,7 +7,8 @@ IDEA="${1:?usage: implement.sh ideas/proposed/<idea>.md [--no-pr]}"
 NO_PR="${2:-}"
 [[ -f "$IDEA" ]] || { echo "no such idea: $IDEA" >&2; exit 2; }
 SLUG="$(basename "$IDEA" .md)"
-BRANCH="auto/${SLUG}-$(date +%Y%m%d%H%M)"
+# Branches are named after the feature: feat/<idea-slug> (repo convention).
+BRANCH="feat/${SLUG#[0-9][0-9][0-9][0-9]-}"
 WT="$ROOT/.worktrees/$SLUG"
 
 git fetch -q origin main 2>/dev/null || true
@@ -42,7 +43,14 @@ if ! ./scripts/check.sh; then
   exit 1
 fi
 
-./target/release/polsim balance --runs 2000 --json > /tmp/after-$SLUG.json
+# The "after" numbers double as this idea's entry in the balance history,
+# recorded only after a green check (check.sh itself never writes it, so
+# local runs don't dirty the tree). One file per idea, so parallel PRs never
+# conflict on it. `commit` is the base the branch started from.
+./target/release/polsim balance --runs 2000 --json \
+  --history "reports/history/${SLUG}.jsonl" \
+  --commit "$(git rev-parse --short=9 "$BASE")" --label "$SLUG" \
+  --date "$(date -u +%F)" > /tmp/after-$SLUG.json
 git add -A
 git commit -q -m "feat: implement idea ${SLUG}
 

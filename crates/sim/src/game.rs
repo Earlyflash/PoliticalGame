@@ -125,9 +125,13 @@ impl std::fmt::Display for GameError {
 
 impl std::error::Error for GameError {}
 
-/// Serializable game state (save games = this struct + content version).
+/// Serializable game state. A save game is this struct plus the content
+/// version and a format number; see [`crate::save`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GameState {
+    /// The seed this game was started with (for replays and bug reports).
+    #[serde(default)]
+    pub seed: u64,
     /// 0-based turn counter.
     pub turn: u32,
     pub values: BTreeMap<String, i32>,
@@ -169,6 +173,7 @@ impl Game {
         let mut game = Self {
             content,
             state: GameState {
+                seed,
                 turn: 0,
                 values,
                 confidence,

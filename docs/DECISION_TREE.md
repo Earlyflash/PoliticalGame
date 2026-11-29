@@ -75,6 +75,7 @@ flowchart LR
   flood_insurance -.->|managed_retreat| varn_dam
   flood_insurance -.->|state_flood_cover| varn_dam
   imf_loan -.->|imf_program| pension_age
+  inquiry_report -.->|inquiry_leaked| press_freedom
   inquiry_report -.->|wilk_sacked| wilk_memoir
   minister_scandal -->|Order an independent inquiry| inquiry_report
   minister_scandal -.->|backed_wilk| drought

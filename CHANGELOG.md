@@ -15,6 +15,10 @@ is cut, rename **Unreleased** to the version and date, and start a new empty
 
 - The flood season: a three-dilemma arc in which the Varn bursts its banks.
   Choose who gets flooded, who pays to rebuild, and whether to dam the river.
+- Save and continue: the game autosaves after every decision, and the title
+  screen offers **Continue** to resume on the same quarter and dilemma. The
+  save is cleared when the game ends. Saves live in `~/.local/share/the-weight-of-office/`
+  (Linux) or `%APPDATA%\the-weight-of-office\` (Windows).
 - Cabinet advice: ministers argue for and against each option from their brief.
 - Unintended consequences: delayed effects that can land quarters later, shown
   with "because of ..." so you can see what caused them.

@@ -383,6 +383,7 @@ pub struct Content {
     pub dilemmas: Vec<Dilemma>,
     dilemma_index: HashMap<String, usize>,
     meter_index: HashMap<String, MeterRef>,
+    version: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -449,12 +450,21 @@ impl Content {
                 .entry(m.id.clone())
                 .or_insert(MeterRef::Faction(i));
         }
+        let version = fingerprint(&world, &dilemmas);
         Self {
             world,
             dilemmas,
             dilemma_index,
             meter_index,
+            version,
         }
+    }
+
+    /// A short, stable fingerprint of everything that affects play. Saves
+    /// record it so a save made against different content is refused
+    /// instead of silently misbehaving.
+    pub fn version(&self) -> &str {
+        &self.version
     }
 
     pub fn dilemma(&self, id: &str) -> Option<&Dilemma> {
@@ -509,4 +519,25 @@ fn collect_toml(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// FNV-1a (64-bit) over the canonical JSON of the world and every dilemma,
+/// sorted by id. Struct fields serialise in declaration order and all maps
+/// are `BTreeMap`s, so this is deterministic across runs and platforms.
+fn fingerprint(world: &World, dilemmas: &[Dilemma]) -> String {
+    let mut sorted: Vec<&Dilemma> = dilemmas.iter().collect();
+    sorted.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut feed = |bytes: &[u8]| {
+        for b in bytes {
+            hash ^= u64::from(*b);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    };
+    feed(serde_json::to_string(world).unwrap_or_default().as_bytes());
+    for d in sorted {
+        feed(&[0]);
+        feed(serde_json::to_string(d).unwrap_or_default().as_bytes());
+    }
+    format!("{hash:016x}")
 }

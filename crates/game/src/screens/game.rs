@@ -1,0 +1,95 @@
+//! The main game screen: top bar, side panels and the central card.
+
+use super::game_over::game_over_card;
+use crate::style::{ACCENT, BAD, GOOD};
+use crate::widgets::{dilemma_card, log_panel, meters_panel, report_card};
+use crate::{LeaderApp, Screen};
+use eframe::egui::{self, RichText};
+use std::sync::Arc;
+
+impl LeaderApp {
+    pub(crate) fn game_screen(&mut self, ui: &mut egui::Ui) {
+        let Some(game) = self.game.as_mut() else {
+            return;
+        };
+        let content = Arc::clone(&game.content);
+        let cfg = &content.world.game;
+
+        egui::Panel::top("top").show(ui, |ui| {
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(&cfg.title).size(20.0).color(ACCENT));
+                ui.separator();
+                ui.label(
+                    RichText::new(format!(
+                        "Term {} of {} · {} {} of {}",
+                        game.term().min(cfg.terms),
+                        cfg.terms,
+                        cfg.turn_label,
+                        game.turn_in_term(),
+                        cfg.turns_per_term
+                    ))
+                    .size(16.0),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.checkbox(&mut self.show_estimates, "Advisor estimates");
+                    ui.separator();
+                    let vote = game.projected_vote();
+                    let color = if vote >= cfg.win_threshold { GOOD } else { BAD };
+                    ui.label(
+                        RichText::new(format!("Projected vote {vote:.1}%"))
+                            .size(16.0)
+                            .color(color),
+                    );
+                });
+            });
+            ui.add_space(6.0);
+        });
+
+        egui::Panel::left("meters")
+            .exact_size(300.0)
+            .show(ui, |ui| meters_panel(ui, game));
+
+        egui::Panel::right("log")
+            .exact_size(300.0)
+            .show(ui, |ui| log_panel(ui, game));
+
+        let mut next: Option<Screen> = None;
+        egui::CentralPanel::default().show(ui, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                ui.add_space(24.0);
+                match &self.screen {
+                    Screen::Playing => {
+                        if let Some(choice) = dilemma_card(ui, game, self.show_estimates)
+                            && let Ok(report) = game.choose(choice)
+                        {
+                            next = Some(Screen::Report(Box::new(report)));
+                        }
+                    }
+                    Screen::Report(report) => {
+                        if report_card(ui, game, report) {
+                            next = Some(if game.is_over() {
+                                Screen::Over
+                            } else {
+                                Screen::Playing
+                            });
+                        }
+                    }
+                    Screen::Over if game_over_card(ui, game) => {
+                        next = Some(Screen::Title);
+                    }
+                    _ => {}
+                }
+            });
+        });
+        if let Some(s) = next {
+            // A choice was made (or the game ended): keep the save current.
+            let to_title = matches!(s, Screen::Title);
+            self.screen = s;
+            self.autosave();
+            if to_title {
+                self.refresh_save_slot();
+            }
+        }
+    }
+}
