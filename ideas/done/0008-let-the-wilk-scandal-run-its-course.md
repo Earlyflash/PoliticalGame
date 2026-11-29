@@ -38,3 +38,32 @@ minister_scandal), the regenerated `docs/DECISION_TREE.md`, possibly the
 - `inquiry_report` is not in greedy or populist `dominant_options`.
 - `wilk_memoir` fires in > 100 of 3000 greedy runs.
 - No dangling-flag warnings; `scripts/check.sh` passes.
+
+## Outcome
+Content-only, in `content/dilemmas/society.toml`.
+
+- **inquiry_report, "Publish a redacted version"** now costs Justice
+  Minister Amara Vos 35 confidence (she commissioned the inquiry and refuses
+  to defend the black bars), plus an immediate `stability -2`. The leak is
+  likelier (0.65 → 0.85), a little harsher, and sets a new flag,
+  `inquiry_leaked`. Every option now risks a minister: Wilk, Vos or Fenn.
+- **inquiry_leaked** is read by `press_freedom`: a briefing callback, and an
+  option callback that makes the licence review cost an extra
+  `press -4, progressives -3` ("nobody believes it's about compliance").
+- **wilk_memoir**, now that it fires, was a new dominant option (endorse Wilk
+  ~100%). Endorsing now risks a delayed leak of the original chapter
+  (`chance 0.6`), and "Let him publish" gains `progressives +3`.
+- The tell-all is still only reachable via `wilk_sacked`: a delayed effect
+  can't change a minister's confidence, so the leak can't push Wilk out
+  without a schema change. Not done here.
+
+`polsim balance --json --runs 3000` (seed 1):
+
+| | greedy before | greedy after | populist before | populist after |
+|---|---|---|---|---|
+| win rate | 0.457 | 0.395 | 0.425 | 0.407 |
+| dominant options | 6 | 1 | 5 | 3 |
+| inquiry_report picks (full/redact/Fenn) | 0/100/0% | 12/81/7% | 0/100/0% | 22/49/29% |
+| wilk_memoir fired | 0 | 197 | 0 | 397 |
+
+`max_dominant_options` ratcheted 6 → 4.
