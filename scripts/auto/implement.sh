@@ -7,7 +7,8 @@ IDEA="${1:?usage: implement.sh ideas/proposed/<idea>.md [--no-pr]}"
 NO_PR="${2:-}"
 [[ -f "$IDEA" ]] || { echo "no such idea: $IDEA" >&2; exit 2; }
 SLUG="$(basename "$IDEA" .md)"
-BRANCH="auto/${SLUG}-$(date +%Y%m%d%H%M)"
+# Branches are named after the feature: feat/<idea-slug> (repo convention).
+BRANCH="feat/${SLUG#[0-9][0-9][0-9][0-9]-}"
 WT="$ROOT/.worktrees/$SLUG"
 
 git fetch -q origin main 2>/dev/null || true
