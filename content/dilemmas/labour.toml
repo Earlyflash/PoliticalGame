@@ -32,7 +32,7 @@ stance = "against"
 text = "Pay this, and every union in the country will be at my door by spring with the same invoice."
 [[dilemma.options.delayed]]
 in_turns = 5
-chance = 0.7
+chance = 0.5
 text = "Port operators quietly reroute their biggest contracts to Durmark's new terminal. Selm's order book halves."
 effects = { economy = -4, workers = -3 }
 
@@ -40,7 +40,7 @@ effects = { economy = -4, workers = -3 }
 label = "Broker a phased compromise"
 lean = 0
 outcome = "Cranes come in slowly; nobody is sacked for five years. Both sides sign. Both sides grumble."
-effects = { treasury = -4, workers = 3, business = -2 }
+effects = { treasury = -3, workers = 3, business = -2 }
 set_flags = ["selm_deal"]
 followup = "port_strike_return"
 followup_in = 4
@@ -60,18 +60,18 @@ text = "A fudge just schedules the next strike. They'll learn that walking out w
 in_turns = 2
 chance = 0.5
 text = "The younger dockers reject the deal their leaders signed. Wildcat walkouts close Selm's container berths for a fortnight at a time."
-effects = { economy = -3, stability = -3, workers = -2 }
+effects = { economy = -3, stability = -3 }
 [[dilemma.options.delayed]]
 in_turns = 3
 chance = 0.4
 text = "Unwilling to wait five years for their cranes, two of Selm's biggest operators move their freight contracts to Durmark's new terminal."
-effects = { economy = -3, business = -3 }
+effects = { economy = -3, treasury = -3 }
 
 [[dilemma.options]]
 label = "Send the army to run the port"
 lean = 3
 outcome = "Soldiers load containers under floodlights. The picket lines turn ugly, and the evening news has its pictures."
-effects = { stability = -8, workers = -14, business = 8, military = 4, economy = 3 }
+effects = { stability = -7, workers = -12, business = 8, military = 4, economy = 3 }
 set_flags = ["army_selm"]
 [dilemma.options.why]
 stability = "Troops facing strikers is the image of a state at war with its people."
@@ -116,6 +116,12 @@ text = "It costs the treasury nothing, and strikes end when the strike funds do.
 advisor = "health"
 stance = "against"
 text = "There are diabetics in this country who will not survive 'running its course'."
+[[dilemma.options.delayed]]
+in_turns = 1
+chance = 0.45
+text = "With pharmacies empty, the Interior Ministry sends army trucks to run insulin through the Selm picket line. At the gates, one strikes a 19-year-old docker, Emil Varga. He dies in hospital that night."
+effects = { stability = -5, workers = -5, press = -5 }
+set_flags = ["selm_martyr"]
 
 # ----------------------------------------------------------------------
 
@@ -358,6 +364,9 @@ Calder's nurses have voted 91% for strike action over a pay offer they call an i
 [[dilemma.callbacks]]
 requires = { flags = ["caved_selm"] }
 text = "The nurses' leader has a line ready for every camera: 'The President found money for the dockers. Are nurses worth less than cranes?'"
+[[dilemma.callbacks]]
+requires = { flags = ["selm_deal"], not_flags = ["caved_selm"] }
+text = "The nurses' leader has read the Selm deal closely. 'Five years without a single docker sacked, paid for by the state. We are only asking for a pay rise.'"
 [[dilemma.callbacks]]
 requires = { flags = ["fever_lockdown"] }
 text = "These are the same nurses who were applauded from balconies during the lockdown. They have not forgotten, and they don't intend to let you."
