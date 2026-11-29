@@ -17,4 +17,11 @@ if command -v apt-get >/dev/null; then
     xvfb mesa-vulkan-drivers libvulkan1 >/dev/null
 fi
 cargo build --workspace
+# Ideas are GitHub issues (ideas/README.md). scripts/auto/* need a logged-in
+# GitHub CLI; cloud agents without one use the GitHub MCP tools instead.
+if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
+  echo "gh: logged in; scripts/auto/next-idea.sh --all prints the idea queue"
+else
+  echo "gh: not logged in; read idea issues with the GitHub MCP tools (label: idea)"
+fi
 echo "ready: run ./scripts/check.sh"

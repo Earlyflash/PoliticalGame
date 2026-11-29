@@ -1,0 +1,60 @@
+name: Idea
+description: A feature, mechanic, content or UI idea for the backlog. Builds pick the highest-priority unblocked idea.
+title: "Short imperative title"
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One idea per issue, small enough for one PR (split anything bigger).
+        After filing, add one priority label (P0 highest .. P3) and one area
+        label (sim, ui, content, balance). The PR that builds it says
+        "Closes #<this issue>".
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [mechanic, ui, content, balance]
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      options: [S, M]
+    validations:
+      required: true
+  - type: input
+    id: depends
+    attributes:
+      label: Depends on
+      description: >-
+        Issues that must be closed first, as "#12, #34". Leave empty if none.
+        Builds copy this into a "Depends on: #12, #34" line.
+      placeholder: "#12, #34"
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The problem it solves or the experience it adds. Cite signals ("greedy picks drought option 1 100% of the time") or playtest notes.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What
+      description: Concrete changes (dilemma ids, effects, flags, schema fields, screens).
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Files
+      description: Which files it will touch and which other ideas it overlaps, so parallel builds don't collide.
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Checkable acceptance criteria, e.g. "check.sh passes", "screenshot of the new card".
+    validations:
+      required: true

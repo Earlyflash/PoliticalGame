@@ -5,7 +5,15 @@ It becomes the squash-merge commit message. One idea or fix per PR; keep it smal
 
 ## What changed
 
-<!-- What and why, in a few lines. Link the idea file if there is one (ideas/done/NNNN-*.md). -->
+<!-- What and why, in a few lines. Required for feat: and fix: PRs (CI checks it):
+     link the issue with "Closes #N", or "Part of #N" for one step of a bigger idea.
+     Merging then closes the issue. -->
+
+Closes #
+
+## Outcome
+
+<!-- Ideas only: what was built against the issue's "Done when", and anything left over. -->
 
 ## Balance
 
@@ -30,5 +38,5 @@ It becomes the squash-merge commit message. One idea or fix per PR; keep it smal
 - [ ] User-facing change described in a new `changes/<feature>.md` fragment (not in `CHANGELOG.md`)
 - [ ] Content changes: every option has a `why`, an `outcome`, a minister against it and an honest `lean`; no dangling flags
 - [ ] `balance.toml` and `docs/DECISION_TREE.md` not edited (both are updated at release)
-- [ ] Idea moved to `ideas/done/` with an `## Outcome` section (if this implements an idea)
+- [ ] Body links the issue with `Closes #N` (or `Part of #N`); idea PRs have an `## Outcome` section
 - [ ] No secrets, `.env` files or build output committed

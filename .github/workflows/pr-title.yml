@@ -1,5 +1,6 @@
 name: PR title
 
+# Also checks that feat:/fix: PRs link their issue (Closes #N).
 # The PR title becomes the squash-merge commit message, so it must be a
 # Conventional Commit (see CONTRIBUTING.md).
 on:
@@ -25,5 +26,26 @@ jobs:
             echo "ok: $TITLE"
           else
             echo "::error::PR title must follow Conventional Commits, e.g. 'feat: add flood arc'. Got: $TITLE"
+            exit 1
+          fi
+
+  linked-issue:
+    name: feat/fix PRs link an issue
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check body for Closes #N
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if [[ ! "$TITLE" =~ ^(feat|fix)(\(|!|:) ]]; then
+            echo "not a feat/fix PR: no issue link needed"; exit 0
+          fi
+          # Ignore HTML comments (the template's instructions).
+          body="$(perl -0pe 's/<!--.*?-->//gs' <<<"$BODY")"
+          if grep -qiE '(close[sd]?|fix(e[sd])?|resolve[sd]?|part of) +(#|https://github\.com/[^ ]+/issues/)[0-9]+' <<<"$body"; then
+            echo "ok: links an issue"
+          else
+            echo "::error::feat: and fix: PRs must link their issue in the body: 'Closes #N' (or 'Part of #N' for one step). See ideas/README.md."
             exit 1
           fi
