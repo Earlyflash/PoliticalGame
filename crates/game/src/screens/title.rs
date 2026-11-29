@@ -46,6 +46,11 @@ impl LeaderApp {
                 if big_button(ui, "Quit").clicked() {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
+                ui.add_space(16.0);
+                ui.checkbox(&mut self.view.hidden_stats, "Hidden stats")
+                    .on_hover_text(
+                        "Show how things feel (\"Treasury: strained\") instead of exact numbers",
+                    );
                 if let SaveSlot::Unusable(why) = &self.save_slot {
                     ui.add_space(16.0);
                     ui.label(RichText::new(why).color(BAD));

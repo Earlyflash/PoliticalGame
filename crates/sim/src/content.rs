@@ -74,6 +74,51 @@ pub struct MeterDef {
     /// Factions only: share of the electorate this faction sways.
     #[serde(default)]
     pub weight: f32,
+    /// Words for the "hidden stats" view, worst first (e.g. `["collapsing",
+    /// "strained", "steady", "healthy"]`). Empty = the default words for the
+    /// meter's kind ([`STAT_BANDS`] or [`FACTION_BANDS`]).
+    #[serde(default)]
+    pub bands: Vec<String>,
+}
+
+/// Default band words for national stats, worst first.
+pub const STAT_BANDS: [&str; 4] = ["collapsing", "strained", "steady", "healthy"];
+/// Default band words for faction approval, worst first.
+pub const FACTION_BANDS: [&str; 4] = ["hostile", "restless", "content", "loyal"];
+/// Band words for cabinet confidence, worst first.
+pub const CABINET_BANDS: [&str; 4] = ["on the brink", "uneasy", "onside", "loyal"];
+
+/// Which of `n` equal bands `value` falls in, counting from 0 (worst).
+///
+/// The bands split `floor..=max`, where `floor` is the fail line (or the
+/// meter's minimum): at or below it is always band 0, the top of the range
+/// is always band `n - 1`. Pure arithmetic, so the hidden-stats view and any
+/// later noisy estimate (polls) read the same thresholds.
+pub fn band_index(value: i32, floor: i32, max: i32, n: usize) -> usize {
+    if n == 0 || value <= floor {
+        return 0;
+    }
+    let span = (max - floor).max(1) as i64;
+    let i = (value - floor) as i64 * n as i64 / span;
+    (i as usize).min(n - 1)
+}
+
+impl MeterDef {
+    /// The line bands are measured from: the fail line if there is one,
+    /// otherwise the meter's minimum.
+    pub fn band_floor(&self) -> i32 {
+        self.fail_below.unwrap_or(self.min).max(self.min)
+    }
+
+    /// The word for `value`, from this meter's `bands` or else `defaults`.
+    pub fn band<'a>(&'a self, value: i32, defaults: &'a [&'a str]) -> &'a str {
+        let floor = self.band_floor();
+        if self.bands.is_empty() {
+            defaults[band_index(value, floor, self.max, defaults.len())]
+        } else {
+            &self.bands[band_index(value, floor, self.max, self.bands.len())]
+        }
+    }
 }
 
 fn default_max() -> i32 {

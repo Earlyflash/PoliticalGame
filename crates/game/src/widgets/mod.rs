@@ -12,7 +12,8 @@ pub(crate) use report::report_card;
 
 use crate::style::{ACCENT, BAD, CARD, GOOD, MUTED};
 use eframe::egui::{self, RichText, Vec2};
-use sim::content::{Effects, MeterRef};
+use sim::MeterDef;
+use sim::content::{Effects, MeterRef, band_index};
 use sim::{Content, Game};
 
 pub(crate) fn section(ui: &mut egui::Ui, title: &str) {
@@ -26,6 +27,38 @@ pub(crate) fn short_role(role: &str) -> &str {
         .unwrap_or(role)
 }
 
+/// How the screen presents the numbers. Copied into the widgets each frame;
+/// none of it touches the simulation.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct View {
+    /// Show each option's expected effects before choosing.
+    pub estimates: bool,
+    /// Words and rough bars instead of exact numbers.
+    pub hidden_stats: bool,
+}
+
+/// A meter reduced to a word: which of `count` bands it is in (0 = worst).
+pub(crate) struct Band<'a> {
+    pub word: &'a str,
+    pub index: usize,
+    pub count: usize,
+}
+
+impl<'a> Band<'a> {
+    pub fn of(m: &'a MeterDef, value: i32, defaults: &'a [&'a str]) -> Self {
+        let count = if m.bands.is_empty() {
+            defaults.len()
+        } else {
+            m.bands.len()
+        };
+        Band {
+            word: m.band(value, defaults),
+            index: band_index(value, m.band_floor(), m.max, count),
+            count,
+        }
+    }
+}
+
 pub(crate) fn meter_bar(
     ui: &mut egui::Ui,
     name: &str,
@@ -33,20 +66,38 @@ pub(crate) fn meter_bar(
     max: i32,
     fail: Option<i32>,
     desc: &str,
+    band: Option<Band>,
 ) {
-    let frac = (value as f32 / max.max(1) as f32).clamp(0.0, 1.0);
-    let danger = fail.is_some_and(|f| value - f < 15) || value < 25;
-    let color = if danger {
-        BAD
-    } else if value >= 60 {
-        GOOD
-    } else {
-        ACCENT
+    let (frac, text, color) = match band {
+        // Hidden stats: a stepped bar and a word, coloured by band only.
+        Some(b) => {
+            let color = if b.index == 0 {
+                BAD
+            } else if b.index + 1 == b.count {
+                GOOD
+            } else {
+                ACCENT
+            };
+            let frac = (b.index + 1) as f32 / b.count.max(1) as f32;
+            (frac, b.word.to_string(), color)
+        }
+        None => {
+            let danger = fail.is_some_and(|f| value - f < 15) || value < 25;
+            let color = if danger {
+                BAD
+            } else if value >= 60 {
+                GOOD
+            } else {
+                ACCENT
+            };
+            let frac = (value as f32 / max.max(1) as f32).clamp(0.0, 1.0);
+            (frac, value.to_string(), color)
+        }
     };
     ui.label(name);
     ui.add(
         egui::ProgressBar::new(frac)
-            .text(value.to_string())
+            .text(text)
             .fill(color.gamma_multiply(0.8))
             .desired_height(12.0),
     )
@@ -66,7 +117,34 @@ pub(crate) fn advisor_name<'a>(content: &'a Content, id: &'a str) -> (&'a str, &
         .unwrap_or((id, ""))
 }
 
-pub(crate) fn changes_row(ui: &mut egui::Ui, content: &Content, fx: &Effects) {
+/// A change to a meter: `+5`, or with hidden stats just its direction and
+/// rough size (`▲`, `▲▲`, `▲▲▲`).
+pub(crate) fn delta_text(v: i32, hidden: bool) -> String {
+    if !hidden {
+        return format!("{v:+}");
+    }
+    let n = match v.unsigned_abs() {
+        0 => return "–".into(),
+        1..=3 => 1,
+        4..=8 => 2,
+        _ => 3,
+    };
+    (if v > 0 { "▲" } else { "▼" }).repeat(n)
+}
+
+/// The re-election outlook without the exact projection.
+pub(crate) fn vote_word(vote: f32, threshold: f32) -> &'static str {
+    let gap = vote - threshold;
+    if gap > 3.0 {
+        "ahead"
+    } else if gap < -3.0 {
+        "behind"
+    } else {
+        "too close to call"
+    }
+}
+
+pub(crate) fn changes_row(ui: &mut egui::Ui, content: &Content, fx: &Effects, hidden: bool) {
     if fx.is_empty() {
         return;
     }
@@ -75,11 +153,12 @@ pub(crate) fn changes_row(ui: &mut egui::Ui, content: &Content, fx: &Effects) {
             let name = content.meter(k).map(|m| m.name.as_str()).unwrap_or(k);
             let color = if *v >= 0 { GOOD } else { BAD };
             let prefix = match content.meter_ref(k) {
-                Some(MeterRef::Faction(_)) => "♟ ",
+                // The pawn glyph looks like ▲ at this size; skip it next to arrows.
+                Some(MeterRef::Faction(_)) if !hidden => "♟ ",
                 _ => "",
             };
             ui.label(
-                RichText::new(format!("{prefix}{name} {v:+}"))
+                RichText::new(format!("{prefix}{name} {}", delta_text(*v, hidden)))
                     .small()
                     .color(color),
             );

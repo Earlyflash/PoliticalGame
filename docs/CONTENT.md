@@ -28,6 +28,9 @@ drift_every = 1                 # ...applied every N turns (default 1)
 fail_below = 0                  # game over at or below (optional)
 fail_above = 100                # game over at or above (optional)
 fail_text = "Shown on game over"
+bands = ["collapsing", "strained", "steady", "healthy"]  # optional: words for the
+                                # hidden-stats view, worst first (2-6, distinct).
+                                # Split evenly from the fail line (or min) to max.
 
 [[factions]]                    # same fields as stats, plus:
 weight = 3.0                    # share of the electorate

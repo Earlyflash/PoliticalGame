@@ -1,6 +1,6 @@
 //! The dilemma card: briefing, options and ministers' advice.
 
-use super::{advisor_name, card, changes_row};
+use super::{View, advisor_name, card, changes_row};
 use crate::portraits::Portraits;
 use crate::style::{ACCENT, BAD, BUBBLE, ECHO, GOOD, MUTED};
 use eframe::egui::{self, Align, Color32, Layout, RichText, Stroke, Vec2};
@@ -12,7 +12,7 @@ pub(crate) fn dilemma_card(
     ui: &mut egui::Ui,
     game: &Game,
     portraits: &mut Portraits,
-    estimates: bool,
+    view: View,
 ) -> Option<usize> {
     let d = game.current_dilemma()?;
     let content = &game.content;
@@ -50,8 +50,8 @@ pub(crate) fn dilemma_card(
                 Vec2::new(ui.available_width(), 42.0),
                 egui::Button::new(RichText::new(&c.label).size(17.0)),
             );
-            if estimates {
-                changes_row(ui, content, &c.effects);
+            if view.estimates {
+                changes_row(ui, content, &c.effects, view.hidden_stats);
             }
             if !c.description.is_empty() {
                 ui.label(RichText::new(&c.description).small().color(MUTED));
