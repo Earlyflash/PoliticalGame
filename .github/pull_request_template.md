@@ -27,8 +27,8 @@ It becomes the squash-merge commit message. One idea or fix per PR; keep it smal
 - [ ] `./scripts/check.sh` passes locally (default `BALANCE_RUNS`)
 - [ ] Branch is `feat/<feature>` or `bugfix/<feature>` and rebased on `main`
 - [ ] PR title and commits follow Conventional Commits
-- [ ] `CHANGELOG.md` updated under **Unreleased** (user-facing changes only)
-- [ ] Content changes: `scripts/gen-docs.sh` run; every option has a `why`, an `outcome`, a minister against it and an honest `lean`; no dangling flags
-- [ ] `balance.toml` not loosened
+- [ ] User-facing change described in a new `changes/<feature>.md` fragment (not in `CHANGELOG.md`)
+- [ ] Content changes: every option has a `why`, an `outcome`, a minister against it and an honest `lean`; no dangling flags
+- [ ] `balance.toml` and `docs/DECISION_TREE.md` not edited (both are updated at release)
 - [ ] Idea moved to `ideas/done/` with an `## Outcome` section (if this implements an idea)
 - [ ] No secrets, `.env` files or build output committed

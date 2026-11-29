@@ -50,6 +50,11 @@ enum Cmd {
         /// Compare against targets and exit 1 on failure.
         #[arg(long)]
         check: bool,
+        /// Rewrite the RATCHET values in the targets file to what this
+        /// content achieves, only ever tightening and never past the target.
+        /// Run once per release (scripts/prepare-release.sh), not in PRs.
+        #[arg(long)]
+        tighten: bool,
         #[arg(long, default_value = "balance.toml")]
         targets: PathBuf,
         /// Append one JSON line per policy to this file (JSON Lines).
@@ -116,6 +121,7 @@ fn main() -> ExitCode {
             policies,
             json,
             check,
+            tighten,
             targets,
             history,
             commit,
@@ -136,6 +142,7 @@ fn main() -> ExitCode {
                     policies: &policies,
                     json,
                     check,
+                    tighten,
                     targets: &targets,
                     history: history.as_ref(),
                 },
@@ -216,6 +223,7 @@ struct BalanceArgs<'a> {
     policies: &'a str,
     json: bool,
     check: bool,
+    tighten: bool,
     targets: &'a PathBuf,
     history: Option<&'a HistoryArgs>,
 }
@@ -227,6 +235,7 @@ fn cmd_balance(content: Arc<Content>, args: BalanceArgs) -> ExitCode {
         policies,
         json,
         check,
+        tighten,
         targets: targets_path,
         history,
     } = args;
@@ -268,20 +277,41 @@ fn cmd_balance(content: Arc<Content>, args: BalanceArgs) -> ExitCode {
         }
     }
 
+    if !check && !tighten {
+        return ExitCode::SUCCESS;
+    }
+    let mut text = match std::fs::read_to_string(targets_path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{}: {e}", targets_path.display());
+            return ExitCode::from(2);
+        }
+    };
+    if tighten {
+        let (tightened, changes) = tighten_targets(&text, &reports);
+        if changes.is_empty() {
+            eprintln!("tighten: no RATCHET value can move yet");
+        } else {
+            if let Err(e) = std::fs::write(targets_path, &tightened) {
+                eprintln!("{}: {e}", targets_path.display());
+                return ExitCode::FAILURE;
+            }
+            for c in &changes {
+                eprintln!("tighten: {c}");
+            }
+        }
+        text = tightened;
+    }
     if !check {
         return ExitCode::SUCCESS;
     }
-    let targets: Targets = match std::fs::read_to_string(targets_path) {
-        Ok(s) => match toml::from_str(&s) {
+    let targets: Targets = {
+        match toml::from_str(&text) {
             Ok(t) => t,
             Err(e) => {
                 eprintln!("{}: {e}", targets_path.display());
                 return ExitCode::from(2);
             }
-        },
-        Err(e) => {
-            eprintln!("{}: {e}", targets_path.display());
-            return ExitCode::from(2);
         }
     };
     let failures = check_targets(&targets, &reports);
@@ -337,16 +367,8 @@ fn check_targets(t: &Targets, reports: &[(String, BalanceReport)]) -> Vec<String
             ));
         }
     }
-    // Dead content = never reached by *any* policy.
     if let Some(m) = t.max_never_fired {
-        let dead: Vec<&String> = reports
-            .first()
-            .map(|(_, r)| r.never_fired.iter().collect())
-            .unwrap_or_default();
-        let dead: Vec<&String> = dead
-            .into_iter()
-            .filter(|id| reports.iter().all(|(_, r)| r.never_fired.contains(id)))
-            .collect();
+        let dead = dead_content(reports);
         if dead.len() > m {
             fails.push(format!(
                 "{} dilemmas never fired under any policy (max {m}): {dead:?}",
@@ -355,6 +377,140 @@ fn check_targets(t: &Targets, reports: &[(String, BalanceReport)]) -> Vec<String
         }
     }
     fails
+}
+
+/// Dead content = dilemmas never reached by *any* policy.
+fn dead_content(reports: &[(String, BalanceReport)]) -> Vec<&String> {
+    let Some((_, first)) = reports.first() else {
+        return Vec::new();
+    };
+    first
+        .never_fired
+        .iter()
+        .filter(|id| reports.iter().all(|(_, r)| r.never_fired.contains(id)))
+        .collect()
+}
+
+/// What the content achieves for one balance.toml key, in the key's units.
+/// `section` is "" for top-level keys or the policy name for `[policy.X]`.
+fn measured(section: &str, key: &str, reports: &[(String, BalanceReport)]) -> Option<f64> {
+    if section.is_empty() {
+        return match key {
+            "max_dominant_options" => reports
+                .iter()
+                .filter(|(n, _)| n != "random")
+                .map(|(_, r)| r.dominant_options.len())
+                .max()
+                .map(|n| n as f64),
+            "max_never_fired" if !reports.is_empty() => Some(dead_content(reports).len() as f64),
+            _ => None,
+        };
+    }
+    let (_, r) = reports.iter().find(|(n, _)| n == section)?;
+    match key {
+        "min_win_rate" | "max_win_rate" => Some(r.win_rate),
+        "min_mean_turns" => Some(r.mean_turns),
+        "max_single_cause" => Some(
+            r.endings
+                .iter()
+                .filter(|(c, _)| c.as_str() != "retired")
+                .map(|(_, n)| *n as f64 / r.runs.max(1) as f64)
+                .fold(0.0, f64::max),
+        ),
+        _ => None,
+    }
+}
+
+/// Rewrite the values marked RATCHET (a `RATCHET` comment directly above the
+/// key) to what `reports` achieve. A `max_` value only goes down and a `min_`
+/// value only goes up, never past the `target N` named in the comment.
+/// Rates round to 0.05 and turns to 0.5 in the loose direction, so the next
+/// content change has a little room. Returns the new text and what changed;
+/// comments and layout are kept.
+fn tighten_targets(text: &str, reports: &[(String, BalanceReport)]) -> (String, Vec<String>) {
+    let mut out = String::with_capacity(text.len());
+    let mut changes = Vec::new();
+    let mut section = String::new();
+    let mut comment = String::new();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        let mut new_line = None;
+        if let Some(rest) = trimmed.strip_prefix('#') {
+            comment.push_str(rest);
+            comment.push('\n');
+        } else {
+            if let Some(name) = trimmed.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+                section = name.strip_prefix("policy.").unwrap_or(name).to_string();
+            } else if let Some((key, value)) = trimmed.split_once('=')
+                && comment.contains("RATCHET")
+            {
+                let key = key.trim();
+                let value = value.split('#').next().unwrap_or("").trim();
+                if let (Ok(current), Some(got)) =
+                    (value.parse::<f64>(), measured(&section, key, reports))
+                    && let Some(next) = ratchet_step(key, current, got, ratchet_target(&comment))
+                {
+                    let shown = if value.contains('.') {
+                        let decimals = if key.contains("turns") { 1 } else { 2 };
+                        format!("{next:.decimals$}")
+                    } else {
+                        format!("{next:.0}")
+                    };
+                    let where_ = if section.is_empty() {
+                        key.to_string()
+                    } else {
+                        format!("policy.{section}.{key}")
+                    };
+                    changes.push(format!("{where_}: {value} -> {shown}"));
+                    let indent = &line[..line.len() - line.trim_start().len()];
+                    new_line = Some(format!("{indent}{key} = {shown}"));
+                }
+            }
+            comment.clear();
+        }
+        out.push_str(new_line.as_deref().unwrap_or(line));
+        out.push('\n');
+    }
+    (out, changes)
+}
+
+/// The first number after "target" in a RATCHET comment, if any.
+fn ratchet_target(comment: &str) -> Option<f64> {
+    let lower = comment.to_lowercase();
+    let after = &lower[lower.find("target")? + "target".len()..];
+    let start = after.find(|c: char| c.is_ascii_digit())?;
+    let num: String = after[start..]
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '.')
+        .collect();
+    num.trim_end_matches('.').parse().ok()
+}
+
+/// The tightened value for one key, or None if it can't move.
+fn ratchet_step(key: &str, current: f64, got: f64, target: Option<f64>) -> Option<f64> {
+    let step = if key.contains("rate") || key.contains("cause") {
+        0.05
+    } else if key.contains("turns") {
+        0.5
+    } else {
+        1.0
+    };
+    let snap = |x: f64| (x * 100.0).round() / 100.0;
+    if key.starts_with("max_") {
+        let mut next = snap((got / step - 1e-9).ceil() * step);
+        if let Some(t) = target {
+            next = next.max(t);
+        }
+        (next < current - 1e-9).then_some(next)
+    } else if key.starts_with("min_") {
+        let mut next = snap((got / step + 1e-9).floor() * step);
+        if let Some(t) = target {
+            next = next.min(t);
+        }
+        (next > current + 1e-9).then_some(next)
+    } else {
+        None
+    }
 }
 
 fn print_report(r: &BalanceReport) {
@@ -863,6 +1019,87 @@ mod tests {
         assert_eq!(t.lines().count(), 2, "{t}");
         assert!(t.contains("2026-01-02"), "{t}");
         assert_eq!(history_table(&[], 5, None), "no balance history yet\n");
+    }
+
+    fn report(policy: Policy, win: f64, dominant: usize) -> BalanceReport {
+        BalanceReport {
+            policy,
+            runs: 100,
+            win_rate: win,
+            mean_turns: 20.0,
+            endings: [("retired".to_string(), 60), ("unrest".to_string(), 40)]
+                .into_iter()
+                .collect(),
+            mean_final: Default::default(),
+            dilemmas: Default::default(),
+            never_fired: Vec::new(),
+            dominant_options: (0..dominant).map(|i| (format!("d{i}"), 0, 0.99)).collect(),
+        }
+    }
+
+    const TARGETS: &str = "\
+# RATCHET: never raise it. Long-term target: 2.
+max_dominant_options = 5
+max_never_fired = 3
+
+[policy.greedy]
+min_win_rate = 0.30
+
+[policy.populist]
+# Chasing votes should be risky.
+# RATCHET: target 0.65.
+max_win_rate = 0.80
+";
+
+    #[test]
+    fn tighten_only_moves_ratchets_toward_target() {
+        let reports = vec![
+            ("greedy".to_string(), report(Policy::Greedy, 0.9, 1)),
+            ("populist".to_string(), report(Policy::Populist, 0.712, 0)),
+        ];
+        let (text, changes) = tighten_targets(TARGETS, &reports);
+        assert_eq!(changes.len(), 2, "{changes:?}");
+        // Clamped at the target, not the measured 1.
+        assert!(text.contains("max_dominant_options = 2\n"), "{text}");
+        // 0.712 rounds up to 0.75, leaving room for the next change.
+        assert!(text.contains("max_win_rate = 0.75\n"), "{text}");
+        // Not marked RATCHET: untouched, though content beats them.
+        assert!(text.contains("max_never_fired = 3\n"), "{text}");
+        assert!(text.contains("min_win_rate = 0.30\n"), "{text}");
+        // Comments survive and the result still parses.
+        assert!(text.contains("# RATCHET: target 0.65."), "{text}");
+        let t: Targets = toml::from_str(&text).unwrap();
+        assert_eq!(t.max_dominant_options, Some(2));
+    }
+
+    #[test]
+    fn tighten_never_loosens() {
+        let reports = vec![
+            ("greedy".to_string(), report(Policy::Greedy, 0.5, 9)),
+            ("populist".to_string(), report(Policy::Populist, 0.95, 0)),
+        ];
+        let (text, changes) = tighten_targets(TARGETS, &reports);
+        assert!(changes.is_empty(), "{changes:?}");
+        assert_eq!(text, TARGETS);
+    }
+
+    #[test]
+    fn ratchet_step_rounds_loosely_and_stops_at_target() {
+        assert_eq!(ratchet_step("max_win_rate", 0.8, 0.70, None), Some(0.70));
+        assert_eq!(ratchet_step("max_win_rate", 0.8, 0.701, None), Some(0.75));
+        assert_eq!(
+            ratchet_step("max_win_rate", 0.8, 0.5, Some(0.65)),
+            Some(0.65)
+        );
+        assert_eq!(ratchet_step("max_win_rate", 0.8, 0.79, None), None);
+        assert_eq!(ratchet_step("min_mean_turns", 12.0, 14.7, None), Some(14.5));
+        assert_eq!(
+            ratchet_step("min_mean_turns", 12.0, 14.7, Some(13.0)),
+            Some(13.0)
+        );
+        assert_eq!(ratchet_target("RATCHET: target 0.65.\n"), Some(0.65));
+        assert_eq!(ratchet_target("Long-term target: 2.\n"), Some(2.0));
+        assert_eq!(ratchet_target("RATCHET only\n"), None);
     }
 
     #[test]
