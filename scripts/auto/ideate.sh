@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Propose N new ideas as GitHub issues (label `idea`). Usage: ideate.sh [N]
+# Propose N new ideas as GitHub issues of type Idea. Usage: ideate.sh [N]
 # Needs an authenticated `gh`.
 source "$(dirname "$0")/common.sh"
 cd "$ROOT"
 N="${1:-3}"
 mkdir -p reports
 signals > reports/signals.md
-gh issue list --label idea --state all --limit 500 --json number,title,state \
-  --jq '.[] | "#\(.number) [\(.state)] \(.title)"' > reports/ideas.txt
+REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
+gh api --paginate "repos/$REPO/issues?state=all&type=Idea&per_page=100" \
+  --jq '.[] | select(.pull_request | not) | "#\(.number) [\(.state)] \(.title)"' > reports/ideas.txt
 DRAFTS="$(mktemp -d)"
 
 run_claude "Read,Write,Glob,Grep" "$(cat <<PROMPT
@@ -18,9 +19,10 @@ duplicate them; older, implemented ideas are also in ideas/done/), and the
 current health signals in reports/signals.md.
 
 Write exactly $N new idea drafts into $DRAFTS/, one Markdown file each,
-following the issue format in ideas/README.md (front matter with title,
-priority, area and optional depends_on issue numbers, then Why / What /
-Files / Done when). Mix: at least one idea that fixes a problem the signals
+following the issue format in ideas/README.md: front matter with title,
+priority (Urgent/High/Medium/Low), effort (Low/Medium/High), area,
+overnight_safe (Yes/No) and optional depends_on issue numbers, then
+Why / What / Files / Done when. Mix: at least one idea that fixes a problem the signals
 show (dominant options, never-fired dilemmas, ending causes that dominate),
 and at least one new content idea (dilemma chain) that fits the design
 pillars. Prefer ideas that can be done in content only. Each idea must be
@@ -38,9 +40,12 @@ fm = dict((k.strip(), v.strip()) for k, _, v in (l.partition(':') for l in m.gro
 deps = re.findall(r'\d+', fm.get('depends_on', ''))
 out = (f"Depends on: {', '.join('#' + d for d in deps)}\n\n" if deps else "") + t[m.end():].strip()
 print(out)
-open(sys.argv[1] + '.meta', 'w').write(f"{fm['title']}\n{fm.get('priority', 'P2')},{fm.get('area', 'sim')}\n")
+open(sys.argv[1] + '.meta', 'w').write(f"{fm['title']}\n" + ", ".join(
+    f"{k}={fm.get(k, '?')}" for k in ("priority", "effort", "area", "overnight_safe")) + "\n")
 PY
-  title="$(sed -n 1p "$f.meta")"; labels="idea,$(sed -n 2p "$f.meta")"
-  gh issue create --title "$title" --label "$labels" --body-file "$f.body"
+  title="$(sed -n 1p "$f.meta")"
+  url="$(gh api "repos/$REPO/issues" -f title="$title" -F body=@"$f.body" -f type=Idea --jq .html_url)"
+  # Issue fields aren't settable from here yet: set them in the sidebar.
+  echo "$url  -> set fields: $(sed -n 2p "$f.meta")"
 done
 rm -rf "$DRAFTS"

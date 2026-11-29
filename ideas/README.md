@@ -1,21 +1,29 @@
 # Ideas
 
-**Ideas now live in GitHub issues**, labelled `idea`:
-[open ideas](https://github.com/Earlyflash/TheWeightOfOfficeGame/issues?q=is%3Aissue+is%3Aopen+label%3Aidea).
+**Ideas live in GitHub issues of type _Idea_**:
+[open ideas](https://github.com/Earlyflash/TheWeightOfOfficeGame/issues?q=is%3Aissue+is%3Aopen+type%3AIdea).
 This folder only keeps `done/`, the ideas implemented before the move
 (29 Nov 2026), each with its `## Outcome`. Don't add files here.
 
 To add an idea, open an issue with the **Idea** form
-([new idea](https://github.com/Earlyflash/TheWeightOfOfficeGame/issues/new?template=idea.yml)), or with `gh issue create`
-/ the GitHub MCP tools, using the format below.
+([new idea](https://github.com/Earlyflash/TheWeightOfOfficeGame/issues/new?template=idea.yml)) or the GitHub MCP tools
+(`issue_write` with `type: Idea` and `issue_fields`).
 
-## Format
+## Issue fields
 
-- **Title:** short and imperative ("Make election night a moment").
-- **Labels:** `idea`, exactly one priority (`P0` do next .. `P3` someday)
-  and one area (`sim`, `ui`, `content`, `balance`). `parked` keeps it
-  away from automated builds. Labels are defined in `.github/labels.yml`.
-- **Body:**
+| Field | Values | Used for |
+|---|---|---|
+| Priority | Urgent, High, Medium, Low | Build order (Urgent first) |
+| Effort | Low, Medium, High | Size; anything High should be split |
+| Area | free text: `sim`, `ui`, `content`, `balance` | Two builds never run in the same Area at once |
+| Overnight-Safe | Yes, No | Unattended builds only take Yes |
+| Stage | Todo, In progress, In review | Progress, if the field exists (builds can't set the built-in Status). Without it, the `in-progress` label marks a claimed idea |
+
+Read field values from the API (`issue_field_values` in REST, or
+`issue_read` in the MCP tools) rather than hard-coding them: fields may be
+added. The old P0..P3 map to Urgent, High, Medium, Low.
+
+## Body
 
 ```markdown
 Depends on: #12, #34        <- optional; issues that must be closed first
@@ -35,26 +43,33 @@ Checkable acceptance criteria, e.g. "drought no longer in dominant_options",
 "polsim validate has no new warnings", "check.sh passes".
 ```
 
+Dependencies: the `Depends on:` line is the source of truth. Native "blocked
+by" relationships are welcome as well
+(`scripts/auto/sync-dependencies.sh` adds them from the lines, needs `gh`).
+
 Ideas migrated from `ideas/proposed/` start with a line like
 `> Idea 0055 · P0 · mechanic · size M · source: playtest` and end with an
 `<!-- idea-id: 0055 -->` marker, so the old numbers stay searchable.
 
 ## Which idea gets built next
 
-Open `idea` issues that are not `parked` or `in-progress`, whose `Depends on:` issues are
-all closed, and that no open PR closes or links. The highest priority wins,
-then the lowest issue number (the migrated ideas were created in the old
-backlog order). `scripts/auto/next-idea.sh --all` prints the queue.
+An open Idea issue is eligible when: it isn't claimed (Stage is empty or
+Todo, no `in-progress` label, built-in Status not yet in progress or done),
+every issue on its `Depends on:` line is closed, no open PR closes or links
+it, and no open PR works in the same Area. Unattended builds also need
+Overnight-Safe = Yes. The highest Priority wins, then the lowest issue number
+(the migrated ideas were created in the old backlog order).
+`scripts/auto/next-idea.sh --all` prints the queue.
 
 ## Working on an idea
 
-1. **Pick it up:** add the `in-progress` label to the issue and comment with
-   the branch name (`Working on this in feat/<slug>`).
+1. **Pick it up:** set Stage to *In progress* (or add the `in-progress`
+   label) and comment with the branch name (`Working on this in feat/<slug>`).
 2. **Open the PR:** its body says `Closes #N` (required; CI fails a `feat:`
-   or `fix:` PR without one) and has an `## Outcome` section. A partly built
-   idea (one step of several) says `Part of #N` instead, and a comment on
-   the issue says which step the PR delivers and what's left.
-3. **Merge:** GitHub closes the issue. If the PR is closed without merging,
-   remove `in-progress` so the idea goes back in the queue (the morning
-   tidy-up does this too). For `Part of #N`, remove `in-progress` once the
-   step merges so the next step can be picked.
+   or `fix:` PR without one) and has an `## Outcome` section. Set Stage to
+   *In review*. A partly built idea (one step of several) says `Part of #N`
+   instead, and a comment on the issue says which step it delivers.
+3. **Merge:** GitHub closes the issue. If the work is abandoned or the PR is
+   closed without merging, set Stage back to *Todo* (or remove the label);
+   the morning tidy-up does this too. After a `Part of #N` step merges,
+   Stage goes back to *Todo* so the next step can be picked.

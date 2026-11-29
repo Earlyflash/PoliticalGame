@@ -1,36 +1,23 @@
 name: Idea
 description: A feature, mechanic, content or UI idea for the backlog. Builds pick the highest-priority unblocked idea.
 title: "Short imperative title"
-labels: ["idea"]
+type: Idea
 body:
   - type: markdown
     attributes:
       value: |
         One idea per issue, small enough for one PR (split anything bigger).
-        After filing, add one priority label (P0 highest .. P3) and one area
-        label (sim, ui, content, balance). The PR that builds it says
-        "Closes #<this issue>".
-  - type: dropdown
-    id: kind
-    attributes:
-      label: Kind
-      options: [mechanic, ui, content, balance]
-    validations:
-      required: true
-  - type: dropdown
-    id: size
-    attributes:
-      label: Size
-      options: [S, M]
-    validations:
-      required: true
+        After filing, set the issue fields in the sidebar: **Priority**,
+        **Effort**, **Area** (e.g. sim, ui, content) and **Overnight-Safe**
+        (Yes only if an unattended build can do it alone). The PR that builds
+        it says "Closes #<this issue>".
   - type: input
     id: depends
     attributes:
       label: Depends on
       description: >-
         Issues that must be closed first, as "#12, #34". Leave empty if none.
-        Builds copy this into a "Depends on: #12, #34" line.
+        Also add them as "blocked by" relationships if you can.
       placeholder: "#12, #34"
   - type: textarea
     id: why

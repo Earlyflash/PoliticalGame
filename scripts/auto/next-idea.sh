@@ -1,46 +1,76 @@
 #!/usr/bin/env bash
-# Print the number of the idea issue to build next, or nothing if none is
-# eligible. Needs an authenticated `gh`. Usage: next-idea.sh [--all]
-# (--all prints every eligible issue in order, with its title).
+# Print the number of the Idea issue to build next, or nothing if none is
+# eligible. Needs an authenticated `gh`.
+# Usage: next-idea.sh [--all] [--overnight]
+#   --all        print every eligible issue in order, with priority and title
+#   --overnight  only ideas with Overnight-Safe = Yes (what unattended builds use)
 #
-# Rule (the same one the scheduled builds follow, see docs/AUTOMATION.md):
-# open issues labelled `idea`, not `parked` or `in-progress`; every issue on their
-# "Depends on: #a, #b" line is closed; no open PR says "Closes #N" or links
-# the issue. Highest priority label wins (P0 > P1 > P2 > P3 > none), then
-# the lowest issue number.
+# Rule (the same one the scheduled builds follow; see ideas/README.md):
+# open issues of type Idea, not claimed (Stage empty/Todo, no `in-progress`
+# label, built-in Status not started), every issue on the "Depends on:" line
+# closed, no open PR linking it, no open PR's idea in the same Area. Highest
+# Priority wins (Urgent > High > Medium > Low > unset), then lowest number.
+# Field values are read from the API, not hard-coded labels.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-gh issue list --label idea --state open --limit 500 --json number,title,labels,body >"$tmp/issues.json"
-gh issue list --state closed --limit 1000 --json number >"$tmp/closed.json"
+gh api --paginate "repos/$repo/issues?state=all&per_page=100" --jq '.[]' >"$tmp/issues.jsonl"
 gh pr list --state open --limit 200 --json number,body,closingIssuesReferences >"$tmp/prs.json"
 python3 - "$tmp" "$@" <<'PY'
 import json, re, sys
-d = sys.argv[1]
-load = lambda f: json.load(open(f"{d}/{f}.json"))
-issues, prs = load("issues"), load("prs")
-closed = {i["number"] for i in load("closed")}
-taken = set()
+d, args = sys.argv[1], sys.argv[2:]
+issues = [json.loads(l) for l in open(f"{d}/issues.jsonl") if l.strip()]
+issues = [i for i in issues if "pull_request" not in i]
+prs = json.load(open(f"{d}/prs.json"))
+by_num = {i["number"]: i for i in issues}
+closed = {i["number"] for i in issues if i["state"] == "closed"}
+
+def fields(i):
+    out = {}
+    for f in i.get("issue_field_values") or []:
+        opt = f.get("single_select_option")
+        out[f["issue_field_name"].lower()] = (opt or {}).get("name", f.get("value"))
+    return out
+
+PRIO = {"urgent": 0, "high": 1, "medium": 2, "low": 3}
+link = re.compile(r'(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part of)\s+#(\d+)')
+taken, busy_areas = set(), set()
 for p in prs:
-    taken |= {r["number"] for r in p.get("closingIssuesReferences") or []}
-    taken |= {int(n) for n in re.findall(r'(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|implements?)\s+#(\d+)', p.get("body") or "")}
-def prio(i):
-    names = {l["name"] for l in i["labels"]}
-    return next((k for k in range(4) if f"P{k}" in names), 4)
+    nums = {r["number"] for r in p.get("closingIssuesReferences") or []}
+    nums |= {int(n) for n in link.findall(p.get("body") or "")}
+    taken |= nums
+    for n in nums:
+        a = fields(by_num.get(n, {})).get("area")
+        if a:
+            busy_areas.add(str(a).strip().lower())
+
+def claimed(i, f):
+    stage = str(f.get("stage") or "todo").lower()
+    status = ((i.get("status") or {}).get("category") or "").lower()
+    labels = {l["name"] for l in i.get("labels") or []}
+    return stage != "todo" or "in-progress" in labels or status in {"in_progress", "done", "completed"}
+
 ok = []
 for i in issues:
-    names = {l["name"] for l in i["labels"]}
-    if names & {"parked", "in-progress"} or i["number"] in taken:
+    if i["state"] != "open" or (i.get("type") or {}).get("name") != "Idea":
         continue
-    m = re.search(r'(?im)^depends on:(.*)$', i["body"] or "")
+    f = fields(i)
+    if claimed(i, f) or i["number"] in taken:
+        continue
+    if "--overnight" in args and str(f.get("overnight-safe", "")).lower() != "yes":
+        continue
+    if str(f.get("area", "")).strip().lower() in busy_areas:
+        continue
+    m = re.search(r'(?im)^depends on:(.*)$', i.get("body") or "")
     deps = {int(n) for n in re.findall(r'#(\d+)', m.group(1))} if m else set()
     if deps - closed:
         continue
-    ok.append(i)
-ok.sort(key=lambda i: (prio(i), i["number"]))
-if "--all" in sys.argv[2:]:
-    for i in ok:
-        print(f'#{i["number"]}\t{"P%d" % prio(i) if prio(i) < 4 else "-"}\t{i["title"]}')
+    ok.append((PRIO.get(str(f.get("priority", "")).lower(), 4), i["number"], f.get("priority", "-"), i["title"]))
+ok.sort()
+if "--all" in args:
+    for _, n, p, t in ok:
+        print(f"#{n}\t{p}\t{t}")
 elif ok:
-    print(ok[0]["number"])
+    print(ok[0][1])
 PY
