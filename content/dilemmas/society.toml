@@ -1,176 +1,651 @@
-[[dilemma]]
-id = "drought"
-title = "The Dry Summer"
-advisor = "agriculture"
-tags = ["rural", "environment"]
-text = """
-The Varn river is at its lowest in a century. Farmers want emergency irrigation rights, but the cities draw drinking water from the same reservoirs.
-"""
-
-[[dilemma.options]]
-label = "Farmers first"
-effects = { rural = 9, progressives = -5, stability = -2 }
-
-[[dilemma.options]]
-label = "Ration water fairly for everyone"
-effects = { rural = -3, progressives = 2, stability = 1 }
-
-[[dilemma.options]]
-label = "Compensate farmers for lost crops"
-effects = { treasury = -8, rural = 6 }
+# ARC: Power and conscience. A minister's villa, a critical broadcaster,
+# a square full of protesters, a bridge that falls. Flags: wilk_sacked,
+# backed_wilk, muzzled_press, cut_services.
 
 [[dilemma]]
 id = "minister_scandal"
 title = "The Minister's Villa"
 advisor = "chief_of_staff"
-tags = ["scandal"]
-requires = { min_turn = 2 }
+requires = { min_turn = 2, not_flags = ["resigned_agriculture"] }
+weight = 14
+tags = ["scandal", "arc:wilk"]
 text = """
-A newspaper has photographs of your Agriculture Minister's seaside villa — built by a contractor who won three state road tenders last year. Jonas Wilk insists it is all a coincidence.
+A newspaper has photographs of Agriculture Minister Jonas Wilk's new seaside villa — built by a contractor who won three state road tenders last year. Wilk swears it is a coincidence. He is also the only reason the rural provinces voted for you.
 """
+[[dilemma.callbacks]]
+requires = { flags = ["muzzled_press"] }
+text = "Kanal Nord, under its reviewed licence, hasn't touched the story. It broke on a blog instead — which means there is no editor to negotiate with."
 
 [[dilemma.options]]
 label = "Sack him today"
-effects = { rural = -5, progressives = 4, stability = 2 }
+lean = -1
+outcome = "Wilk is gone by lunchtime. He doesn't go quietly: by dinner he is on the phone to every rural mayor in Calder."
+effects = { rural = -7, progressives = 4, press = 4 }
 set_flags = ["wilk_sacked"]
+confidence = { agriculture = -100 }
+[dilemma.options.why]
+rural = "The provinces lose their voice in cabinet."
+progressives = "Zero tolerance for corruption."
+press = "Decisive. The papers like decisive."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "If we wait for proof, we'll be defending this all year."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "Eleven years I've served this party. You'll sack me on the word of a tabloid?"
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "You'll lose the provinces over a villa. Wait for the facts."
 
 [[dilemma.options]]
 label = "Order an independent inquiry"
-effects = { progressives = 1 }
+lean = 0
+outcome = "A retired judge is appointed. Wilk stays in post 'pending the outcome'."
+effects = { press = -2, progressives = -1 }
 followup = "inquiry_report"
 followup_in = 3
+[dilemma.options.why]
+press = "'Kicked into the long grass.'"
+progressives = "Process instead of action."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Due process. If he's guilty, the inquiry will say so."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "Inquiries find things. Not always the things you sent them to find."
 
 [[dilemma.options]]
-label = "Stand by him"
-effects = { rural = 3, progressives = -6, stability = -3 }
+label = "Stand by him publicly"
+lean = 1
+outcome = "You call the story 'a smear'. Wilk, moved, tells you he won't forget it."
+effects = { rural = 5, progressives = -6, press = -6 }
+set_flags = ["backed_wilk"]
+confidence = { agriculture = 15 }
+[dilemma.options.why]
+rural = "Loyalty to their man."
+progressives = "Protecting a crony."
+press = "You've staked your name on a villa you've never seen."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "Stand with me now, and the provinces will stand with you in the election."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "You don't know what else the journalists have."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.55
+text = "The paper publishes part two: the same contractor resurfaced Wilk's brother's farm road, free of charge."
+effects = { press = -8, progressives = -5, rural = -3 }
+
+# ----------------------------------------------------------------------
 
 [[dilemma]]
 id = "inquiry_report"
 title = "The Inquiry Reports"
 advisor = "chief_of_staff"
 followup_only = true
-tags = ["scandal"]
+tags = ["scandal", "arc:wilk"]
 text = """
-The inquiry into the villa is back. It finds 'serious irregularities' — and notes that your own office was copied on two of the contracts. You have the report a day before Parliament.
+The inquiry into Wilk's villa is back. It finds 'serious irregularities' — and notes that your own office was copied on two of the contracts. You have the report a day before Parliament. Aldo Fenn says he never read the emails. He might even be telling the truth.
 """
 
 [[dilemma.options]]
 label = "Publish it in full"
-effects = { progressives = 6, stability = -4, rural = -4 }
+lean = -1
+outcome = "Every page, every name, including yours. Wilk resigns that afternoon."
+effects = { progressives = 6, press = 6, stability = -4, rural = -5 }
+set_flags = ["wilk_sacked"]
+confidence = { agriculture = -100 }
+[dilemma.options.why]
+progressives = "Transparency even when it hurts."
+press = "Respect for publishing your own embarrassment."
+stability = "A government in the dock of its own inquiry."
+rural = "Their minister, gone."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "If your office did nothing wrong, the full report proves it."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "My name is in there. Out of context it'll look like a lot more than it was."
 
 [[dilemma.options]]
 label = "Publish a redacted version"
-effects = { progressives = -4 }
-delayed = [{ in_turns = 3, text = "The unredacted report leaks anyway.", effects = { progressives = -6, stability = -4 } }]
+lean = 1
+outcome = "Black bars cover two pages. Journalists start guessing what's under them."
+effects = { press = -3, progressives = -3 }
+[dilemma.options.why]
+press = "Redactions are an invitation to dig."
+progressives = "What are you hiding?"
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Redact the internal emails; they're irrelevant and they'll be twisted."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "A redacted corruption report is a second scandal."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.65
+text = "The unredacted report leaks. The blacked-out pages were the ones mentioning your office."
+effects = { press = -10, progressives = -6, stability = -3 }
 
-[[dilemma]]
-id = "pension_age"
-title = "Living Longer"
+[[dilemma.options]]
+label = "Make Fenn resign to protect the presidency"
+lean = 0
+outcome = "Fenn reads the statement you drafted for him. He doesn't look at you once."
+effects = { press = 2, stability = -1 }
+confidence = { chief_of_staff = -100, justice = -5 }
+[dilemma.options.why]
+press = "A scalp, at least."
+stability = "Rumours about why he really went."
+[[dilemma.options.advice]]
 advisor = "finance"
-tags = ["economy", "welfare"]
-text = """
-The pension fund will be empty in eleven years. Actuaries say the retirement age must rise from 63 to 66, or contributions must jump by a third.
-"""
-
-[[dilemma.options]]
-label = "Raise the retirement age"
-effects = { treasury = 6, workers = -9, business = 4, stability = -3 }
-
-[[dilemma.options]]
-label = "Raise contributions"
-effects = { treasury = 4, business = -5, workers = -3, economy = -2 }
-
-[[dilemma.options]]
-label = "Leave it for the next government"
-effects = { standing = -2 }
-delayed = [{ in_turns = 8, text = "The pension shortfall becomes a crisis.", effects = { treasury = -10 } }]
-
-[[dilemma]]
-id = "same_sex_marriage"
-title = "A Question of Conscience"
+stance = "for"
+text = "Cut the cord. The presidency is bigger than any one adviser."
+[[dilemma.options.advice]]
 advisor = "chief_of_staff"
-tags = ["rights", "social"]
-text = """
-A cross-party bill to legalise same-sex marriage has the votes to pass, if you whip your party behind it. The rural bishops have promised to preach against it from every pulpit.
-"""
+stance = "against"
+text = "After everything I've cleaned up for you? I keep copies of everything, you know."
 
-[[dilemma.options]]
-label = "Whip the party in favour"
-effects = { progressives = 10, rural = -7, standing = 3 }
-
-[[dilemma.options]]
-label = "Allow a free vote"
-effects = { progressives = 3, rural = -2 }
-
-[[dilemma.options]]
-label = "Quietly kill the bill"
-effects = { progressives = -8, rural = 5 }
+# ----------------------------------------------------------------------
 
 [[dilemma]]
-id = "housing_crisis"
-title = "Nowhere to Live"
-advisor = "labour"
-tags = ["economy", "welfare"]
-text = """
-Rents in the capital have doubled in five years. Nurses and teachers are commuting three hours a day. Activists want rent controls; developers say that would kill new construction.
-"""
-
-[[dilemma.options]]
-label = "Impose rent controls"
-effects = { progressives = 7, workers = 5, business = -8 }
-delayed = [{ in_turns = 6, text = "Construction slows as developers pull out.", effects = { economy = -4 } }]
-
-[[dilemma.options]]
-label = "A public housebuilding programme"
-effects = { treasury = -10, workers = 5, economy = 3, progressives = 3 }
-
-[[dilemma.options]]
-label = "Deregulate planning"
-effects = { business = 6, rural = -5, economy = 3, progressives = -3 }
-
-[[dilemma]]
-id = "pandemic_scare"
-title = "A New Fever"
+id = "wilk_memoir"
+title = "The Tell-All"
 advisor = "chief_of_staff"
-tags = ["health"]
-requires = { min_turn = 5 }
+requires = { flags = ["wilk_sacked"], min_turn = 9 }
+weight = 30
+tags = ["scandal", "rural", "arc:wilk"]
 text = """
-A respiratory virus is spreading in the eastern provinces. Hospitals there are at capacity. The chief medical officer wants a two-week national lockdown; your economists are appalled.
+Jonas Wilk, out of government and running for governor of the Northern Provinces, has a book coming out. His publisher has sent you the chapter about cabinet meetings. It is detailed, mostly accurate, and very unflattering. Wilk's lawyer suggests it could be 'revised' if you endorse his candidacy.
 """
 
 [[dilemma.options]]
-label = "Lock down now"
-effects = { economy = -7, treasury = -4, stability = 2, progressives = 3, business = -5 }
+label = "Endorse Wilk for governor"
+lean = 1
+outcome = "You stand next to Wilk at a rally in Ternby. The chapter is quietly rewritten."
+effects = { rural = 6, progressives = -7, press = -4 }
+[dilemma.options.why]
+rural = "Wilk's provinces welcome you back."
+progressives = "Endorsing the man you sacked for corruption."
+press = "Journalists notice the change of heart."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "It's a governor's race in a province we need. And it kills the book."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "This is a bribe with a microphone. If it's ever reported as such, it's an offence."
 
 [[dilemma.options]]
-label = "Regional restrictions only"
-effects = { economy = -2, rural = -4 }
-delayed = [{ in_turns = 2, text = "The fever reaches the capital.", effects = { stability = -4, economy = -3 } }]
+label = "Let him publish and be damned"
+lean = 0
+outcome = "The book sells out in a week. Your tirade about the bin collection in cabinet becomes a meme."
+effects = { press = -8, rural = -4, stability = -2 }
+[dilemma.options.why]
+press = "A month of excerpts and talk shows."
+rural = "Wilk's version becomes the provinces' version."
+stability = "Cabinet secrets on every breakfast show."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Some humiliations are cheaper than the alternative."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "The chapter on the budget talks will make the markets nervous."
 
 [[dilemma.options]]
-label = "Keep everything open"
-effects = { business = 4, economy = 1 }
-delayed = [{ in_turns = 2, text = "Hospitals overflow. Field morgues appear on the evening news.", effects = { stability = -9, progressives = -6, workers = -4 } }]
+label = "Seek an injunction under cabinet secrecy"
+lean = 2
+outcome = "The court grants a temporary injunction. Pirated copies of the chapter circulate within hours."
+effects = { press = -10, progressives = -5, standing = -2, rural = 2 }
+[dilemma.options.why]
+press = "Suing to stop a book is the worst look in politics."
+progressives = "Censorship, in a democracy."
+standing = "Foreign press freedom groups take note."
+rural = "Wilk's supporters see you scared of him."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Cabinet confidentiality is the law. Enforce it."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "Nothing sells a book like a court trying to ban it."
+
+# ----------------------------------------------------------------------
 
 [[dilemma]]
 id = "press_freedom"
 title = "The Critical Broadcaster"
 advisor = "chief_of_staff"
+weight = 12
 tags = ["rights", "media"]
 text = """
-The independent broadcaster Kanal Nord has run a month of hostile coverage. Your Chief of Staff suggests the state regulator could 'review' its broadcast licence. Nobody would need to know it was your idea.
+Kanal Nord has run a month of hostile coverage — some of it fair, some of it invented. Its owner is a businessman whose port concession you didn't renew. Aldo Fenn suggests the state regulator could 'review' its broadcast licence. Nobody would need to know it was your idea.
 """
+[[dilemma.callbacks]]
+requires = { flags = ["prosecuted_leaker"] }
+text = "Kanal Nord's lead story this week: an hour-long special on Lena Ostrova, the whistleblower you charged with treason."
 
 [[dilemma.options]]
 label = "Leave the broadcaster alone"
-effects = { standing = 2, progressives = 2 }
+lean = -1
+outcome = "Kanal Nord keeps running hostile stories. Some are wrong. You grit your teeth."
+effects = { standing = 2, press = -4, progressives = 2 }
+[dilemma.options.why]
+standing = "Press freedom respected."
+press = "The hostile coverage continues."
+progressives = "A government that tolerates criticism."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "A free press is supposed to annoy you. That's how you know it's free."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "They're inventing stories and we're just going to absorb it until the election?"
 
 [[dilemma.options]]
 label = "Have the regulator review the licence"
-effects = { progressives = -9, standing = -6, stability = 2 }
+lean = 3
+outcome = "Kanal Nord's licence is suspended for 'compliance failures'. It returns under new management with a new tone."
+effects = { press = 6, progressives = -9, standing = -6 }
 set_flags = ["muzzled_press"]
+[dilemma.options.why]
+press = "The loudest critic goes quiet."
+progressives = "A government silencing a broadcaster."
+standing = "International press-freedom rankings will notice."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "We're not shutting them down. We're making them follow the rules they've been ignoring."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "This is how it starts everywhere. Everywhere."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "Our ambassadors will spend a year explaining this."
 
 [[dilemma.options]]
-label = "Grant them a long interview"
-effects = { progressives = 3, business = 1 }
-delayed = [{ in_turns = 1, text = "The interview goes badly. A clip of you losing your temper goes viral.", effects = { progressives = -3, workers = -2 } }]
+label = "Sue for defamation over the false stories"
+lean = 1
+outcome = "Your lawyers file against three specific broadcasts. The case will take two years. Kanal Nord calls it intimidation, live on air."
+effects = { press = -2, treasury = -1, progressives = -2 }
+[dilemma.options.why]
+press = "Suing journalists is never a good look, even when right."
+treasury = "Legal fees."
+progressives = "A President suing reporters."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Use the courts, not the regulator. If they lied, prove it."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "In every international report, this reads 'leader sues broadcaster'. Nobody reads the details."
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "protest_capital"
+title = "The Square Fills Up"
+advisor = "interior"
+requires = { max = { stability = 42 } }
+once = false
+cooldown = 8
+weight = 20
+tags = ["security", "unrest"]
+text = """
+Tens of thousands have occupied Liberty Square. The crowd is peaceful for now — students, pensioners, families — but some are bringing tents, and a few are bringing other things. The police chief wants orders tonight.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["army_selm"] }
+text = "Many carry photographs from the Selm docks: soldiers loading cargo past the picket lines. The banner over the stage reads 'NOT AGAIN'."
+[[dilemma.callbacks]]
+requires = { flags = ["surveillance"] }
+text = "Brand mentions, almost in passing, that the new surveillance powers have already identified the organisers. 'We know who they all are.'"
+
+[[dilemma.options]]
+label = "Clear the square by force"
+lean = 3
+outcome = "Riot police move in at 3am. By sunrise the square is empty and the hospitals are not."
+effects = { stability = 5, progressives = -10, workers = -4, military = 3, standing = -5, press = -6 }
+[dilemma.options.why]
+stability = "Order restored, for now."
+progressives = "Beatings, live-streamed."
+workers = "Some of their own were in that square."
+military = "The security forces see a leader who backs them."
+standing = "Footage plays on every foreign channel."
+press = "Batons and blood, front page."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Every night we wait, the hard core gets stronger and the families go home."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Peaceful assembly is a constitutional right. 'Mostly peaceful' still counts."
+[[dilemma.options.callbacks]]
+requires = { flags = ["surveillance"] }
+text = "Because the surveillance law identified the organisers, the police make dawn arrests at their homes too. It ends the protest — and confirms everything the protesters said."
+effects = { stability = 3, progressives = -6, press = -4 }
+
+[[dilemma.options]]
+label = "Address the crowd yourself"
+lean = -1
+outcome = "You walk into the square with no security detail. You are booed, then listened to, then — mostly — applauded."
+effects = { stability = 6, progressives = 4, press = 3, military = -3 }
+[dilemma.options.why]
+stability = "The crowd thins after you speak."
+progressives = "Respect for facing them."
+press = "An iconic moment."
+military = "The security services are horrified at the risk."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "High risk, high reward. If it works, it's the picture of your presidency."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "I cannot protect you in that crowd. Nobody could."
+[[dilemma.options.delayed]]
+in_turns = 1
+chance = 0.25
+text = "At your square speech, a man breaks through and strikes you with a flagpole. You are unhurt; the footage is not."
+effects = { stability = -4, press = 3, military = 3 }
+
+[[dilemma.options]]
+label = "Wait them out"
+lean = 0
+outcome = "The tents stay. Shops around the square close. The protest becomes a small town."
+effects = { stability = -5, economy = -2, business = -3 }
+[dilemma.options.why]
+stability = "A government that looks paralysed."
+economy = "The city centre stops working."
+business = "Shops and hotels around the square are losing money daily."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "Protests burn out. Crackdowns don't."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "Every day the square is held, it becomes harder to take back."
+
+[[dilemma.options]]
+label = "Call early elections"
+lean = -2
+outcome = "You announce you will let the country decide. The crowd cheers, then wonders if it has been outplayed."
+effects = { stability = 8, press = 2, business = -4, military = -2, treasury = -3 }
+[dilemma.options.why]
+stability = "A democratic way out of the street."
+press = "A bold gamble."
+business = "Uncertainty is the one thing markets hate."
+military = "Seen as capitulation to the mob."
+treasury = "An election costs money."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "When the street and the state disagree, ask the voters."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "You're polling under fifty. This is political suicide with a nice speech attached."
+[[dilemma.options.delayed]]
+in_turns = 2
+text = "The snap campaign is bitter. Your majority shrinks; your coalition partners demand a price for staying."
+effects = { business = -3, workers = -2, progressives = 2 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "same_sex_marriage"
+title = "A Question of Conscience"
+advisor = "justice"
+weight = 10
+tags = ["rights", "social"]
+text = """
+A cross-party bill to legalise same-sex marriage has the votes to pass, if you whip your party behind it. The rural bishops have promised to preach against it from every pulpit. Two of your own MPs say they will resign the whip if you force them to vote for it.
+"""
+
+[[dilemma.options]]
+label = "Whip the party in favour"
+lean = -2
+outcome = "The bill passes. Outside Parliament, couples who have waited thirty years kiss in the rain. Two MPs cross the floor."
+effects = { progressives = 10, rural = -8, standing = 3, stability = -2 }
+[dilemma.options.why]
+progressives = "A generational victory."
+rural = "The churches feel you've declared war on them."
+standing = "Calder joins the bloc's mainstream."
+stability = "A bitter split inside your own party."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Equality before the law isn't something you put to a free vote."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "You'll lose the provinces for a generation, and two of our own MPs today."
+
+[[dilemma.options]]
+label = "Allow a free vote"
+lean = 0
+outcome = "The bill passes by four votes. Both sides say you were a coward."
+effects = { progressives = 3, rural = -2, press = -2 }
+[dilemma.options.why]
+progressives = "It passed — no thanks to you."
+rural = "You let it happen."
+press = "'A President without convictions.'"
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Let Parliament own it. You stay above it."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Neutrality on people's rights is a position, and not a brave one."
+
+[[dilemma.options]]
+label = "Quietly kill the bill in committee"
+lean = 2
+outcome = "The bill dies of 'procedural irregularities'. Nobody believes the procedure."
+effects = { progressives = -9, rural = 5, press = -3 }
+[dilemma.options.why]
+progressives = "Betrayal on a core issue."
+rural = "The churches are grateful."
+press = "A cynical manoeuvre, everyone can see it."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "This isn't the fight to have this term. Survive first."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "You'll be remembered for this long after everything else is forgotten."
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "bridge_collapse"
+title = "The Tarn Bridge"
+advisor = "interior"
+requires = { min_turn = 6 }
+weight = 14
+tags = ["infrastructure", "disaster"]
+text = """
+The Tarn river bridge collapsed in the evening rush hour. Fourteen people are dead, including a school bus driver. An engineers' report warning the bridge was unsafe was sent to the transport ministry two years ago, and filed.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["cut_services"] }
+text = "There is worse. The maintenance budget you cut in your first budget included the Tarn bridge repairs. The opposition already has the spreadsheet."
+
+[[dilemma.options]]
+label = "Accept responsibility personally"
+lean = -1
+outcome = "You stand by the river and say it: 'The state failed these families, and I lead the state.'"
+effects = { press = 4, stability = 3, progressives = 2, business = -1 }
+[dilemma.options.why]
+press = "A leader owning failure is rare enough to respect."
+stability = "Families feel heard."
+progressives = "Honesty, at last."
+business = "Contractors worry about the liability you just admitted."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "It happened on our watch. Say so before someone proves it."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "You'll be quoted saying 'I failed' in every attack ad until the election."
+[[dilemma.options.callbacks]]
+requires = { flags = ["cut_services"] }
+text = "Because you also admit the maintenance cut was yours, the opposition calls a vote of no confidence. It fails — barely."
+effects = { stability = -4, press = -3 }
+
+[[dilemma.options]]
+label = "Blame the previous government"
+lean = 1
+outcome = "The report was filed under your predecessor. You make sure everyone knows it."
+effects = { press = -4, stability = -2 }
+[dilemma.options.why]
+press = "Point-scoring over coffins."
+stability = "The families are disgusted."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "The report is dated before we took office. That's not spin, it's a fact."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "It's been two years. Nobody will accept that this is someone else's fault."
+[[dilemma.options.callbacks]]
+requires = { flags = ["cut_services"] }
+text = "Because the cut maintenance budget was yours, the 'previous government' line collapses within a day."
+effects = { press = -8, stability = -3 }
+
+[[dilemma.options]]
+label = "Fire the transport chiefs"
+lean = 1
+outcome = "Six officials are dismissed. Brand calls it 'a cleansing'. The civil service calls it scapegoating."
+effects = { press = 2, stability = -1, workers = -2 }
+[dilemma.options.why]
+press = "Heads roll; the papers are satisfied for now."
+stability = "Civil servants work to rule."
+workers = "The public-sector unions defend their members."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Somebody filed that report and went home. They should not have a job tomorrow."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "They were told there was no money for repairs. You're firing them for following the budget."
+
+[[dilemma.options]]
+label = "Launch an emergency bridge-repair fund"
+lean = -2
+outcome = "Every bridge in Calder will be inspected within a year. Moravec calculates the bill and goes pale."
+effects = { treasury = -11, economy = 2, workers = 3, stability = 3 }
+[dilemma.options.why]
+treasury = "Four hundred bridges, all inspected and many repaired."
+economy = "Construction jobs everywhere."
+workers = "Good public-works jobs."
+stability = "People feel the state is finally taking it seriously."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "Fix them all. Never again."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "There's no money for four hundred bridges. There wasn't two years ago either; that's why this happened."
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "drought"
+title = "The Dry Summer"
+advisor = "agriculture"
+weight = 12
+tags = ["rural", "environment"]
+text = """
+The Varn river is at its lowest in a century. Farmers want emergency irrigation rights, but the capital draws its drinking water from the same reservoirs. Without water, the harvest fails. With it, the city may face rationing by August.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["backed_wilk"] }
+text = "Jonas Wilk, who owes you for standing by him over the villa, has already promised the farmers their water. He assures you it will be 'fine'."
+
+[[dilemma.options]]
+label = "Farmers first"
+lean = 1
+outcome = "The sluices open for the fields. In August, the capital's taps run dry for four hours a day."
+effects = { rural = 9, progressives = -5, stability = -3, economy = 2 }
+[dilemma.options.why]
+rural = "The harvest is saved."
+progressives = "The city pays for the countryside."
+stability = "Taps running dry in the capital."
+economy = "Food prices stay down."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "You can ration a city for a month. You can't un-fail a harvest."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "Hospitals without water in a heatwave. I won't be responsible for that."
+
+[[dilemma.options]]
+label = "Ration water fairly for everyone"
+lean = -1
+outcome = "Everyone gets less. Nobody is happy, which Fenn says is the sign of a fair decision."
+effects = { rural = -4, progressives = 2, stability = 1, economy = -2 }
+[dilemma.options.why]
+rural = "Half a harvest."
+progressives = "Shared sacrifice."
+stability = "No one's taps run dry."
+economy = "Food prices rise."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "Everyone gets enough to drink. Some crops fail. That's the right order."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "'Fair' means half the farms in the Varn valley go bankrupt."
+[[dilemma.options.callbacks]]
+requires = { flags = ["backed_wilk"] }
+text = "Because Wilk had already promised the farmers their water, he is humiliated — and lets them know it was your decision."
+effects = { rural = -4 }
+
+[[dilemma.options]]
+label = "Compensate farmers for lost crops"
+lean = -1
+outcome = "Farmers let their fields go dry and collect cheques. The city keeps its water."
+effects = { treasury = -8, rural = 5, business = -1 }
+[dilemma.options.why]
+treasury = "Compensation for a whole season's harvest."
+rural = "Paid, if not proud."
+business = "Food importers profit; domestic processors suffer."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Money solves this one. It's the only option where nobody's taps run dry and nobody goes bust."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "And next summer? And the one after? Droughts are the new normal."

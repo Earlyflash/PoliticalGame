@@ -1,7 +1,9 @@
 //! The turn engine. Pure and deterministic: given content + seed + the same
 //! sequence of choices, it always produces the same game. No I/O here.
 
-use crate::content::{Choice, Content, Dilemma, Effects, MeterRef, Requirements};
+use crate::content::{
+    Callback, Choice, Content, Delayed, Dilemma, Effects, MeterRef, Requirements, Stance,
+};
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -13,6 +15,8 @@ pub enum Ending {
     Collapse { meter: String, text: String },
     /// Voted out at the end of a term.
     LostElection { term: u32, share: f32 },
+    /// Too many ministers resigned.
+    CabinetCollapse { resigned: Vec<String> },
     /// Served every term. The "win".
     Retired { terms: u32 },
 }
@@ -27,6 +31,7 @@ impl Ending {
         match self {
             Ending::Collapse { meter, .. } => format!("collapse:{meter}"),
             Ending::LostElection { term, .. } => format!("lost_election:term{term}"),
+            Ending::CabinetCollapse { .. } => "cabinet_collapse".into(),
             Ending::Retired { .. } => "retired".into(),
         }
     }
@@ -41,11 +46,20 @@ pub struct ElectionResult {
     pub breakdown: BTreeMap<String, i32>,
 }
 
+/// A past decision, as the player would recognise it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Origin {
+    pub turn: u32,
+    pub dilemma: String,
+    pub title: String,
+    pub choice: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Scheduled {
     due: u32,
-    text: String,
-    effects: Effects,
+    delayed: Delayed,
+    origin: Origin,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -53,15 +67,40 @@ pub struct LogEntry {
     pub turn: u32,
     pub text: String,
     pub changes: Effects,
+    /// Set when this entry is an echo of an earlier decision.
+    #[serde(default)]
+    pub origin: Option<Origin>,
+}
+
+/// One explained consequence: what moved and why.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Consequence {
+    pub meter: String,
+    pub delta: i32,
+    pub why: String,
+}
+
+/// How a minister took your decision.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CabinetReaction {
+    pub advisor: String,
+    pub delta: i32,
+    pub resigned: bool,
 }
 
 /// Everything that happened as a result of one choice, for the UI to show.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct TurnReport {
     pub outcome: String,
-    /// Net change per meter caused directly by the choice.
+    /// Net change per meter caused directly by the choice (incl. callbacks).
     pub changes: Effects,
-    /// Things that happened while the clock advanced (delayed effects, drift...).
+    /// The direct consequences of the choice, each with its reason.
+    pub consequences: Vec<Consequence>,
+    /// Extra consequences triggered because of earlier decisions.
+    pub callbacks: Vec<LogEntry>,
+    /// Ministers' confidence changes, and resignations.
+    pub cabinet: Vec<CabinetReaction>,
+    /// Things that happened while the clock advanced (delayed effects...).
     pub events: Vec<LogEntry>,
     pub election: Option<ElectionResult>,
     pub ending: Option<Ending>,
@@ -92,6 +131,12 @@ pub struct GameState {
     /// 0-based turn counter.
     pub turn: u32,
     pub values: BTreeMap<String, i32>,
+    /// advisor id -> confidence in you (0-100)
+    pub confidence: BTreeMap<String, i32>,
+    /// advisors who have resigned, in order
+    pub resigned: Vec<String>,
+    /// Sum of the `lean` of every decision taken.
+    pub lean_total: i32,
     pub flags: BTreeSet<String>,
     /// dilemma id -> turn it last fired
     pub seen: BTreeMap<String, u32>,
@@ -99,6 +144,8 @@ pub struct GameState {
     pub elections: Vec<ElectionResult>,
     pub ending: Option<Ending>,
     pub log: Vec<LogEntry>,
+    /// Every decision taken, in order.
+    pub history: Vec<Origin>,
     scheduled: Vec<Scheduled>,
     /// (due turn, dilemma id)
     queued: Vec<(u32, String)>,
@@ -113,17 +160,27 @@ pub struct Game {
 impl Game {
     pub fn new(content: Arc<Content>, seed: u64) -> Self {
         let values = content.meters().map(|m| (m.id.clone(), m.start)).collect();
+        let confidence = content
+            .world
+            .advisors
+            .iter()
+            .map(|a| (a.id.clone(), a.confidence))
+            .collect();
         let mut game = Self {
             content,
             state: GameState {
                 turn: 0,
                 values,
+                confidence,
+                resigned: Vec::new(),
+                lean_total: 0,
                 flags: BTreeSet::new(),
                 seen: BTreeMap::new(),
                 current: None,
                 elections: Vec::new(),
                 ending: None,
                 log: Vec::new(),
+                history: Vec::new(),
                 scheduled: Vec::new(),
                 queued: Vec::new(),
                 rng: Rng::new(seed),
@@ -141,6 +198,35 @@ impl Game {
         self.state.values.get(id).copied().unwrap_or(0)
     }
 
+    pub fn confidence(&self, advisor: &str) -> i32 {
+        self.state.confidence.get(advisor).copied().unwrap_or(0)
+    }
+
+    pub fn in_cabinet(&self, advisor: &str) -> bool {
+        !self.state.resigned.iter().any(|r| r == advisor)
+    }
+
+    /// Average political lean so far: negative = left, positive = right.
+    pub fn lean(&self) -> f32 {
+        let n = self.state.history.len();
+        if n == 0 {
+            0.0
+        } else {
+            self.state.lean_total as f32 / n as f32
+        }
+    }
+
+    /// Human label for the current lean.
+    pub fn lean_label(&self) -> &'static str {
+        match self.lean() {
+            l if l <= -1.5 => "Left",
+            l if l <= -0.5 => "Centre-left",
+            l if l < 0.5 => "Centrist",
+            l if l < 1.5 => "Centre-right",
+            _ => "Right",
+        }
+    }
+
     /// 1-based term number.
     pub fn term(&self) -> u32 {
         self.state.turn / self.content.world.game.turns_per_term + 1
@@ -156,6 +242,22 @@ impl Game {
             .current
             .as_deref()
             .and_then(|id| self.content.dilemma(id))
+    }
+
+    /// The current dilemma's briefing: its text plus any paragraphs that
+    /// only appear because of earlier decisions.
+    pub fn briefing(&self) -> Vec<String> {
+        let Some(d) = self.current_dilemma() else {
+            return Vec::new();
+        };
+        let mut out = vec![d.text.trim().to_string()];
+        out.extend(
+            d.callbacks
+                .iter()
+                .filter(|c| self.meets(&c.requires))
+                .map(|c| c.text.trim().to_string()),
+        );
+        out
     }
 
     /// Options the player may pick right now, with their original indices.
@@ -177,6 +279,25 @@ impl Game {
         }
     }
 
+    /// Advice on an option from ministers still in the cabinet.
+    pub fn advice<'a>(
+        &'a self,
+        choice: &'a Choice,
+    ) -> impl Iterator<Item = &'a crate::content::Advice> + 'a {
+        choice.advice.iter().filter(|a| self.in_cabinet(&a.advisor))
+    }
+
+    /// Callbacks on this option that would trigger if chosen now.
+    pub fn active_callbacks<'a>(
+        &'a self,
+        choice: &'a Choice,
+    ) -> impl Iterator<Item = &'a Callback> {
+        choice
+            .callbacks
+            .iter()
+            .filter(move |c| self.meets(&c.requires))
+    }
+
     /// Projected vote share if an election were held now (no noise).
     pub fn projected_vote(&self) -> f32 {
         let factions = &self.content.world.factions;
@@ -191,6 +312,38 @@ impl Game {
             / total
     }
 
+    /// Confidence change each minister would feel if `option` were chosen.
+    pub fn cabinet_deltas(&self, dilemma: &Dilemma, option: usize) -> BTreeMap<String, i32> {
+        let cfg = &self.content.world.cabinet;
+        let mut out: BTreeMap<String, i32> = BTreeMap::new();
+        let chosen = &dilemma.options[option];
+        for a in self.advice(chosen) {
+            let d = match a.stance {
+                Stance::For => cfg.heeded,
+                Stance::Against => -cfg.overruled,
+            };
+            *out.entry(a.advisor.clone()).or_default() += d;
+        }
+        // Backed something else and got ignored.
+        for (i, o) in dilemma.options.iter().enumerate() {
+            if i == option {
+                continue;
+            }
+            for a in self.advice(o) {
+                if a.stance == Stance::For && !out.contains_key(&a.advisor) {
+                    out.insert(a.advisor.clone(), -cfg.sidelined);
+                }
+            }
+        }
+        for (adv, d) in &chosen.confidence {
+            if self.in_cabinet(adv) {
+                *out.entry(adv.clone()).or_default() += d;
+            }
+        }
+        out.retain(|_, v| *v != 0);
+        out
+    }
+
     pub fn choose(&mut self, option: usize) -> Result<TurnReport, GameError> {
         if self.is_over() {
             return Err(GameError::GameOver);
@@ -203,45 +356,126 @@ impl Game {
         }
         let choice = &dilemma.options[option];
         let turn = self.state.turn;
+        let origin = Origin {
+            turn,
+            dilemma: dilemma.id.clone(),
+            title: dilemma.title.clone(),
+            choice: choice.label.clone(),
+        };
+        let outcome = if choice.outcome.trim().is_empty() {
+            choice.label.clone()
+        } else {
+            choice.outcome.trim().to_string()
+        };
 
-        let changes = self.apply(&choice.effects);
+        // Callbacks and cabinet reactions are judged against the past,
+        // before this choice changes anything.
+        let triggered: Vec<&Callback> = choice
+            .callbacks
+            .iter()
+            .filter(|c| self.meets(&c.requires))
+            .collect();
+        let cabinet = self.cabinet_deltas(dilemma, option);
+
+        let direct = self.apply(&choice.effects);
+        let consequences = direct
+            .iter()
+            .map(|(k, v)| Consequence {
+                meter: k.clone(),
+                delta: *v,
+                why: choice.why.get(k).cloned().unwrap_or_default(),
+            })
+            .collect();
+        let mut changes = direct;
         for f in &choice.set_flags {
             self.state.flags.insert(f.clone());
         }
         for f in &choice.clear_flags {
             self.state.flags.remove(f);
         }
-        for d in &choice.delayed {
-            self.state.scheduled.push(Scheduled {
-                due: turn + d.in_turns,
-                text: d.text.clone(),
-                effects: d.effects.clone(),
+        self.schedule(&choice.delayed, &origin);
+
+        let mut callbacks = Vec::new();
+        for cb in triggered {
+            let c = self.apply(&cb.effects);
+            for (k, v) in &c {
+                *changes.entry(k.clone()).or_default() += v;
+            }
+            for f in &cb.set_flags {
+                self.state.flags.insert(f.clone());
+            }
+            self.schedule(&cb.delayed, &origin);
+            callbacks.push(LogEntry {
+                turn,
+                text: cb.text.trim().to_string(),
+                changes: c,
+                origin: None,
             });
         }
+
         if let Some(next) = &choice.followup {
             self.state
                 .queued
                 .push((turn + choice.followup_in.max(1), next.clone()));
         }
-        let outcome = if choice.outcome.is_empty() {
-            choice.label.clone()
-        } else {
-            choice.outcome.clone()
-        };
         self.state.log.push(LogEntry {
             turn,
-            text: format!("{}: {}", dilemma.title, outcome),
+            text: format!("{}: {}", dilemma.title, choice.label),
             changes: changes.clone(),
+            origin: None,
         });
+        self.state.log.extend(callbacks.iter().cloned());
+        self.state.history.push(origin);
+        self.state.lean_total += choice.lean;
         self.state.current = None;
 
         let mut report = TurnReport {
             outcome,
             changes,
+            consequences,
+            callbacks,
             ..Default::default()
         };
+        self.apply_cabinet(cabinet, &mut report);
         self.advance(&mut report);
         Ok(report)
+    }
+
+    fn apply_cabinet(&mut self, deltas: BTreeMap<String, i32>, report: &mut TurnReport) {
+        let cfg = self.content.world.cabinet.clone();
+        for (advisor, delta) in deltas {
+            let Some(c) = self.state.confidence.get_mut(&advisor) else {
+                continue;
+            };
+            *c = (*c + delta).clamp(0, 100);
+            let resigned = *c <= cfg.resign_below;
+            report.cabinet.push(CabinetReaction {
+                advisor: advisor.clone(),
+                delta,
+                resigned,
+            });
+            if resigned {
+                self.state.resigned.push(advisor.clone());
+                self.state.flags.insert(format!("resigned_{advisor}"));
+                let changes = self.apply(&cfg.resignation_effects);
+                let def = self.content.advisor(&advisor);
+                let name = def.map(|a| a.name.as_str()).unwrap_or(&advisor);
+                let text = match def.map(|a| a.resign_text.trim()) {
+                    Some(t) if !t.is_empty() => t.to_string(),
+                    _ => {
+                        format!("{name} resigns from the cabinet and briefs the press against you.")
+                    }
+                };
+                let entry = LogEntry {
+                    turn: self.state.turn,
+                    text,
+                    changes,
+                    origin: None,
+                };
+                self.state.log.push(entry.clone());
+                report.events.push(entry);
+            }
+        }
     }
 
     fn advance(&mut self, report: &mut TurnReport) {
@@ -266,17 +500,28 @@ impl Game {
                 self.apply(&drift);
             }
 
+            self.press_bias(turn, report);
+
             // Delayed consequences.
             let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.state.scheduled)
                 .into_iter()
                 .partition(|s| s.due <= turn);
             self.state.scheduled = later;
             for s in due {
-                let changes = self.apply(&s.effects);
+                // Always roll, so the RNG stream doesn't depend on state.
+                let roll = self.state.rng.unit() as f32;
+                if roll >= s.delayed.chance || !self.meets(&s.delayed.requires) {
+                    continue;
+                }
+                let changes = self.apply(&s.delayed.effects);
+                for f in &s.delayed.set_flags {
+                    self.state.flags.insert(f.clone());
+                }
                 let entry = LogEntry {
                     turn,
-                    text: s.text,
+                    text: s.delayed.text.trim().to_string(),
                     changes,
+                    origin: Some(s.origin),
                 };
                 self.state.log.push(entry.clone());
                 report.events.push(entry);
@@ -322,6 +567,52 @@ impl Game {
         }
     }
 
+    /// The press treats governments differently depending on their lean.
+    fn press_bias(&mut self, turn: u32, report: &mut TurnReport) {
+        let p = self.content.world.politics.clone();
+        if !turn.is_multiple_of(p.bias_every.max(1))
+            || (self.state.history.len() as u32) < p.min_decisions
+            || self.content.meter("press").is_none()
+        {
+            return;
+        }
+        let lean = self.lean();
+        let (hit, text) = if lean < 0.0 {
+            ((-lean * p.press_bias_left).round() as i32, p.bias_text_left)
+        } else {
+            (
+                (lean * p.press_bias_right).round() as i32,
+                p.bias_text_right,
+            )
+        };
+        if hit <= 0 {
+            return;
+        }
+        let mut fx = Effects::new();
+        fx.insert("press".into(), -hit);
+        let changes = self.apply(&fx);
+        if !changes.is_empty() {
+            let entry = LogEntry {
+                turn,
+                text,
+                changes,
+                origin: None,
+            };
+            self.state.log.push(entry.clone());
+            report.events.push(entry);
+        }
+    }
+
+    fn schedule(&mut self, delayed: &[Delayed], origin: &Origin) {
+        for d in delayed {
+            self.state.scheduled.push(Scheduled {
+                due: origin.turn + d.in_turns.max(1),
+                delayed: d.clone(),
+                origin: origin.clone(),
+            });
+        }
+    }
+
     fn end(&mut self, ending: Ending, report: &mut TurnReport) {
         self.state.ending = Some(ending.clone());
         self.state.current = None;
@@ -329,6 +620,14 @@ impl Game {
     }
 
     fn check_collapse(&mut self, report: &mut TurnReport) -> bool {
+        let max = self.content.world.cabinet.max_resignations;
+        if max > 0 && self.state.resigned.len() as u32 >= max {
+            let ending = Ending::CabinetCollapse {
+                resigned: self.state.resigned.clone(),
+            };
+            self.end(ending, report);
+            return true;
+        }
         let hit = self.content.meters().find(|m| {
             let v = self.value(&m.id);
             m.fail_below.is_some_and(|t| v <= t) || m.fail_above.is_some_and(|t| v >= t)
@@ -421,6 +720,7 @@ impl Game {
                     self.content.world.game.turn_label.to_lowercase()
                 ),
                 changes: Effects::new(),
+                origin: None,
             };
             self.state.log.push(entry.clone());
             events.push(entry);
@@ -439,11 +739,6 @@ impl Game {
         self.state.seen.insert(id.clone(), turn);
         self.state.current = Some(id);
         true
-    }
-
-    /// Effects of a choice that are visible up-front (immediate only).
-    pub fn preview(&self, choice: &Choice) -> Effects {
-        choice.effects.clone()
     }
 
     pub fn meter_kind(&self, id: &str) -> Option<MeterRef> {

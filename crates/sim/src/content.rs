@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 
 /// A map of meter id -> change. Meter ids are stat or faction ids.
 pub type Effects = BTreeMap<String, i32>;
+/// A map of meter id -> the in-world reason that meter moved.
+pub type Reasons = BTreeMap<String, String>;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -86,6 +88,66 @@ pub struct AdvisorDef {
     pub role: String,
     #[serde(default)]
     pub faction: Option<String>,
+    /// Starting confidence in your leadership (0-100).
+    #[serde(default = "default_confidence")]
+    pub confidence: i32,
+    /// Shown when this minister resigns.
+    #[serde(default)]
+    pub resign_text: String,
+}
+
+fn default_confidence() -> i32 {
+    60
+}
+
+/// How ministers react to being heeded or overruled.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct CabinetConfig {
+    /// Confidence gained when you pick an option a minister argued for.
+    pub heeded: i32,
+    /// Confidence lost when you pick an option a minister argued against.
+    pub overruled: i32,
+    /// Lost when a minister backed a different option and you ignored them.
+    pub sidelined: i32,
+    /// A minister resigns when confidence falls to or below this.
+    pub resign_below: i32,
+    /// Applied to meters each time a minister resigns.
+    pub resignation_effects: Effects,
+    /// This many resignations and the government falls.
+    pub max_resignations: u32,
+    pub collapse_text: String,
+}
+
+impl Default for CabinetConfig {
+    fn default() -> Self {
+        Self {
+            heeded: 4,
+            overruled: 7,
+            sidelined: 2,
+            resign_below: 15,
+            resignation_effects: Effects::new(),
+            max_resignations: 3,
+            collapse_text: "Your cabinet has walked out. You no longer command a government."
+                .into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Stance {
+    For,
+    Against,
+}
+
+/// A minister's position on one option, in their own words.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Advice {
+    pub advisor: String,
+    pub stance: Stance,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -98,6 +160,44 @@ pub struct World {
     pub factions: Vec<MeterDef>,
     #[serde(default)]
     pub advisors: Vec<AdvisorDef>,
+    #[serde(default)]
+    pub cabinet: CabinetConfig,
+    #[serde(default)]
+    pub politics: PoliticsConfig,
+}
+
+/// Left/right lean tracking and the press's reaction to it.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct PoliticsConfig {
+    /// Press points lost per point of average left lean, each time it is
+    /// applied. 0 disables the bias entirely. (Design experiment: the press
+    /// is harsher on left-leaning governments.)
+    pub press_bias_left: f32,
+    /// Same for right-leaning governments (normally 0).
+    pub press_bias_right: f32,
+    /// Apply the bias every N turns.
+    pub bias_every: u32,
+    /// Ignore the bias until this many decisions have been made.
+    pub min_decisions: u32,
+    pub bias_text_left: String,
+    pub bias_text_right: String,
+}
+
+impl Default for PoliticsConfig {
+    fn default() -> Self {
+        Self {
+            press_bias_left: 0.0,
+            press_bias_right: 0.0,
+            bias_every: 2,
+            min_decisions: 4,
+            bias_text_left:
+                "The editorials grow sharper. Your government is 'naive', 'spendthrift', 'soft'."
+                    .into(),
+            bias_text_right:
+                "The editorials grow sharper. Your government is 'heartless', 'reckless'.".into(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
@@ -130,6 +230,8 @@ impl Requirements {
     }
 }
 
+/// A consequence that lands later. It may not happen at all (`chance`), and
+/// may depend on the state of the country when it comes due (`requires`).
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Delayed {
@@ -138,6 +240,34 @@ pub struct Delayed {
     pub text: String,
     #[serde(default)]
     pub effects: Effects,
+    /// Probability (0-1] that this happens at all.
+    #[serde(default = "one_f")]
+    pub chance: f32,
+    /// Checked when due, not when scheduled.
+    #[serde(default)]
+    pub requires: Requirements,
+    #[serde(default)]
+    pub set_flags: Vec<String>,
+}
+
+fn one_f() -> f32 {
+    1.0
+}
+
+/// Something that only happens because of an earlier decision.
+/// On a dilemma: extra briefing text. On an option: extra consequences.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Callback {
+    #[serde(default)]
+    pub requires: Requirements,
+    pub text: String,
+    #[serde(default)]
+    pub effects: Effects,
+    #[serde(default)]
+    pub set_flags: Vec<String>,
+    #[serde(default)]
+    pub delayed: Vec<Delayed>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -151,12 +281,27 @@ pub struct Choice {
     pub outcome: String,
     #[serde(default)]
     pub effects: Effects,
+    /// Why each effect happened, shown to the player after choosing.
+    #[serde(default)]
+    pub why: Reasons,
+    /// What the cabinet says about this option before you choose.
+    #[serde(default)]
+    pub advice: Vec<Advice>,
+    /// Direct hits to ministers' confidence (e.g. blaming one publicly).
+    #[serde(default)]
+    pub confidence: Effects,
+    /// Hidden political lean of this choice: -3 (left) .. +3 (right).
+    #[serde(default)]
+    pub lean: i32,
     #[serde(default)]
     pub set_flags: Vec<String>,
     #[serde(default)]
     pub clear_flags: Vec<String>,
     #[serde(default)]
     pub delayed: Vec<Delayed>,
+    /// Extra consequences that apply only if earlier decisions match.
+    #[serde(default)]
+    pub callbacks: Vec<Callback>,
     /// Dilemma id to queue up after this choice.
     #[serde(default)]
     pub followup: Option<String>,
@@ -194,6 +339,9 @@ pub struct Dilemma {
     pub followup_only: bool,
     #[serde(default)]
     pub requires: Requirements,
+    /// Briefing paragraphs that appear only if earlier decisions match.
+    #[serde(default)]
+    pub callbacks: Vec<Callback>,
     pub options: Vec<Choice>,
     /// Filled in by the loader, not authored.
     #[serde(skip)]

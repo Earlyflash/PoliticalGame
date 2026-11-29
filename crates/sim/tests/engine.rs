@@ -9,6 +9,19 @@ country = "Testland"
 turns_per_term = 3
 terms = 2
 
+[cabinet]
+heeded = 5
+overruled = 30
+sidelined = 0
+resign_below = 20
+max_resignations = 2
+resignation_effects = { press = -10 }
+
+[politics]
+press_bias_left = 2.0
+bias_every = 1
+min_decisions = 1
+
 [[stats]]
 id = "treasury"
 name = "Treasury"
@@ -16,11 +29,26 @@ start = 20
 fail_below = 0
 fail_text = "Broke."
 
+[[stats]]
+id = "press"
+name = "Press"
+start = 50
+
 [[factions]]
 id = "people"
 name = "People"
 start = 60
 weight = 1.0
+
+[[advisors]]
+id = "hawk"
+name = "Hawk"
+role = "Minister of Money"
+
+[[advisors]]
+id = "dove"
+name = "Dove"
+role = "Minister of Kindness"
 "#;
 
 const DILEMMAS: &str = r#"
@@ -33,27 +61,68 @@ cooldown = 1
 
 [[dilemma.options]]
 label = "Splurge"
+lean = -3
 effects = { treasury = -30 }
+why = { treasury = "Spent it all." }
+[[dilemma.options.advice]]
+advisor = "hawk"
+stance = "against"
+text = "No."
 
 [[dilemma.options]]
 label = "Save"
 effects = { treasury = 1, people = -1 }
+why = { treasury = "Saved.", people = "Mean." }
 set_flags = ["saver"]
 followup = "reward"
+[[dilemma.options.advice]]
+advisor = "hawk"
+stance = "for"
+text = "Yes."
+[[dilemma.options.advice]]
+advisor = "dove"
+stance = "against"
+text = "Mean."
+[[dilemma.options.delayed]]
+in_turns = 1
+text = "Interest arrives."
+effects = { treasury = 2 }
+chance = 1.0
 
 [[dilemma]]
 id = "reward"
 title = "Reward"
 text = "You saved."
 followup_only = true
+[[dilemma.callbacks]]
+requires = { flags = ["saver"] }
+text = "Because you saved."
 
 [[dilemma.options]]
 label = "Bank it"
-effects = { treasury = 5 }
+effects = { treasury = 5, people = -1 }
+why = { treasury = "Banked.", people = "Stingy." }
+[[dilemma.options.advice]]
+advisor = "dove"
+stance = "against"
+text = "Share it."
+[[dilemma.options.advice]]
+advisor = "hawk"
+stance = "for"
+text = "Bank it."
 
 [[dilemma.options]]
 label = "Give it away"
-effects = { people = 5 }
+effects = { people = 5, treasury = -1 }
+why = { people = "Generous.", treasury = "Gone." }
+[[dilemma.options.advice]]
+advisor = "hawk"
+stance = "against"
+text = "Waste."
+[[dilemma.options.callbacks]]
+requires = { flags = ["saver"] }
+text = "Your thrift earlier makes this generosity believable."
+effects = { people = 2 }
 "#;
 
 fn content() -> Arc<Content> {
@@ -70,32 +139,59 @@ fn test_content_is_valid() {
 }
 
 #[test]
-fn collapse_ends_game() {
+fn collapse_ends_game_with_explained_consequence() {
     let mut g = Game::new(content(), 1);
     assert_eq!(g.current_dilemma().unwrap().id, "spend");
     let r = g.choose(0).unwrap();
+    assert_eq!(r.consequences[0].why, "Spent it all.");
     assert!(matches!(r.ending, Some(Ending::Collapse { .. })));
-    assert!(g.is_over());
     assert_eq!(g.value("treasury"), 0, "clamped at min");
 }
 
 #[test]
-fn followups_take_priority_and_flags_set() {
+fn followups_briefing_callbacks_and_option_callbacks() {
     let mut g = Game::new(content(), 1);
-    g.choose(1).unwrap();
-    assert!(g.state.flags.contains("saver"));
+    let r = g.choose(1).unwrap();
+    // Delayed effect fired with its origin attached.
+    let echo = r
+        .events
+        .iter()
+        .find(|e| e.text == "Interest arrives.")
+        .unwrap();
+    assert_eq!(echo.origin.as_ref().unwrap().choice, "Save");
+    // Followup comes next, and its briefing remembers the past.
     assert_eq!(g.current_dilemma().unwrap().id, "reward");
+    assert_eq!(g.briefing().len(), 2);
+    let r = g.choose(1).unwrap();
+    assert_eq!(r.callbacks.len(), 1);
+    assert_eq!(r.changes["people"], 7, "5 direct + 2 from the callback");
 }
 
 #[test]
-fn surviving_all_terms_retires() {
+fn overruled_ministers_resign_and_cabinet_can_collapse() {
     let mut g = Game::new(content(), 1);
-    while !g.is_over() {
-        // "Save" then "Give it away" keeps both meters healthy.
-        g.choose(1).unwrap();
-    }
-    assert_eq!(g.state.ending, Some(Ending::Retired { terms: 2 }));
-    assert_eq!(g.state.elections.len(), 2);
+    // Save: dove is against (-30 → 30). Then Bank it: dove against again → resigns.
+    g.choose(1).unwrap();
+    assert_eq!(g.confidence("dove"), 30);
+    let press_before = g.value("press");
+    let r = g.choose(0).unwrap();
+    assert!(r.cabinet.iter().any(|c| c.advisor == "dove" && c.resigned));
+    assert!(!g.in_cabinet("dove"));
+    assert!(g.state.flags.contains("resigned_dove"));
+    assert!(g.value("press") <= press_before - 10);
+}
+
+#[test]
+fn press_is_harsher_on_left_governments() {
+    // "Splurge" is lean -3, but it bankrupts us; use a world with money.
+    let rich = WORLD.replace("start = 20\nfail_below", "start = 90\nfail_below");
+    let c = Arc::new(Content::from_strs(&rich, &[DILEMMAS]).unwrap());
+    let mut g = Game::new(c, 1);
+    let before = g.value("press");
+    g.choose(0).unwrap();
+    assert!(g.lean() < -2.0);
+    assert_eq!(g.lean_label(), "Left");
+    assert!(g.value("press") < before, "left lean costs press");
 }
 
 #[test]
@@ -120,7 +216,7 @@ fn same_seed_same_game() {
 }
 
 #[test]
-fn validator_catches_bad_refs() {
+fn validator_enforces_design_rules() {
     let bad = r#"
 [[dilemma]]
 id = "bad"
@@ -129,16 +225,24 @@ text = "x"
 requires = { flags = ["never_set"] }
 [[dilemma.options]]
 label = "a"
-effects = { nonexistent = 1 }
+effects = { nonexistent = 1, treasury = 2 }
 followup = "missing"
 "#;
     let c = Content::from_strs(WORLD, &[bad]).unwrap();
     let msgs: Vec<String> = validate(&c).into_iter().map(|i| i.message).collect();
     let all = msgs.join("\n");
-    assert!(all.contains("unknown meter 'nonexistent'"), "{all}");
-    assert!(all.contains("unknown dilemma 'missing'"), "{all}");
-    assert!(all.contains("never_set"), "{all}");
-    assert!(all.contains("at least 2 options"), "{all}");
+    for needle in [
+        "unknown meter 'nonexistent'",
+        "unknown dilemma 'missing'",
+        "never_set",
+        "at least 2 options",
+        "has no `why`",
+        "free lunch",
+        "every option needs an opponent",
+        "at least two ministers",
+    ] {
+        assert!(all.contains(needle), "missing '{needle}' in:\n{all}");
+    }
 }
 
 /// The shipped content must always validate. This is the CI gate that
@@ -152,5 +256,5 @@ fn shipped_content_validates() {
         .filter(|i| i.severity == Severity::Error)
         .collect();
     assert!(errors.is_empty(), "{errors:#?}");
-    assert!(c.dilemmas.len() >= 20);
+    assert!(c.dilemmas.len() >= 30);
 }

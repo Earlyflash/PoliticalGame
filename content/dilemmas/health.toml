@@ -1,0 +1,296 @@
+# ARC: The fever. A new virus forces choices about whose life and whose
+# livelihood comes first. Flags: fever_lockdown, fever_wave.
+
+[[dilemma]]
+id = "fever"
+title = "A New Fever"
+advisor = "health"
+requires = { min_turn = 3 }
+weight = 14
+tags = ["health", "arc:fever"]
+text = """
+A respiratory virus is spreading in the eastern provinces. Hospitals there are at capacity. Oskar Lind wants a two-week national lockdown starting tomorrow. Ines Moravec says two weeks will become two months, and that a lockdown kills too — just more slowly, and off camera.
+"""
+
+[[dilemma.options]]
+label = "National lockdown, starting tomorrow"
+lean = -2
+outcome = "The streets empty overnight. The hospitals hold. The shops do not."
+effects = { economy = -8, treasury = -5, business = -6, stability = 2, progressives = 2 }
+set_flags = ["fever_lockdown"]
+[dilemma.options.why]
+economy = "Two months of a frozen economy."
+treasury = "Furlough payments for a million workers."
+business = "Small firms go under by the thousand."
+stability = "A country that pulled together."
+progressives = "Science-led government."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "Every day we wait doubles the number of people we'll bury."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "Lockdowns kill too: bankruptcies, missed cancer screenings, despair. They just do it off camera."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.6
+text = "A report finds child mental-health referrals doubled during the lockdown. School results have collapsed in the poorest districts."
+effects = { workers = -3, progressives = -2 }
+
+[[dilemma.options]]
+label = "Restrictions in the east only"
+lean = 0
+outcome = "Checkpoints go up on the eastern highways. Most people go around them."
+effects = { economy = -2, rural = -5 }
+[dilemma.options.why]
+economy = "Some disruption, contained."
+rural = "The east feels sacrificed for the capital."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "So the eastern farms close and the capital's bars stay open? They'll never forgive it."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Proportionate. Targeted. Defensible either way."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.6
+text = "The fever reaches the capital anyway. Regional restrictions came too late."
+effects = { stability = -5, economy = -3, press = -3 }
+set_flags = ["fever_wave"]
+
+[[dilemma.options]]
+label = "Keep everything open; protect the vulnerable"
+lean = 2
+outcome = "Care homes are sealed. Everything else stays open. The economy barely notices — for now."
+effects = { business = 5, economy = 2, progressives = -4 }
+[dilemma.options.why]
+business = "Open for business."
+economy = "No lost output."
+progressives = "Gambling with lives."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "Shield the old, let everyone else live their lives. It's how we'd treat any other bad flu."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "This isn't a bad flu. In three weeks you'll have the pictures of the corridors to prove it."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.8
+text = "Hospitals overflow. Field morgues appear on the evening news."
+effects = { stability = -8, progressives = -6, workers = -4, press = -6 }
+set_flags = ["fever_wave"]
+
+[[dilemma.options]]
+label = "Close the Durmark border"
+lean = 2
+outcome = "Border crossings shut. Durmark protests. The virus, already inside, does not notice."
+effects = { standing = -5, rural = 3, military = 3, economy = -3 }
+[dilemma.options.why]
+standing = "Durmark and the bloc protest unilateral closure."
+rural = "Feels like doing something."
+military = "The army controls the crossings."
+economy = "Cross-border trade halts."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Visible, decisive, and the public will back it."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "The virus is already here. Closing the border is theatre."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "Durmark will retaliate on trade, and the bloc will say we broke the rules."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.7
+text = "Cases keep rising despite the closed border. The fever spreads through the capital."
+effects = { stability = -5, press = -4 }
+set_flags = ["fever_wave"]
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "triage"
+title = "Forty Ventilators"
+advisor = "health"
+requires = { flags = ["fever_wave"] }
+weight = 45
+tags = ["health", "arc:fever"]
+text = """
+St. Aurel's hospital has forty ventilators and ninety patients who need one. The doctors are asking the government — asking you — for guidance on who gets them. Whatever you decide will be applied in every hospital in Calder by tonight.
+"""
+
+[[dilemma.options]]
+label = "Prioritise by chance of survival"
+lean = 0
+outcome = "Doctors score every patient. The old and the frail score lowest. Families are told."
+effects = { stability = -3, rural = -4, press = -3 }
+[dilemma.options.why]
+stability = "A system, at least — but a brutal one."
+rural = "The provinces are older; their grandparents are on the wrong side of the line."
+press = "'Death panels', says one front page."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "It's what doctors do in a disaster. It saves the most lives."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "It's an age cut-off in all but name. That's discrimination with a medical vocabulary."
+
+[[dilemma.options]]
+label = "First come, first served"
+lean = 0
+outcome = "The ventilators go to whoever arrives first. Doctors watch younger patients die waiting."
+effects = { stability = -5, progressives = -3 }
+confidence = { health = -10 }
+[dilemma.options.why]
+stability = "More deaths overall, and everybody can see it."
+progressives = "Fairness that kills more people."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "The state doesn't get to decide whose life is worth more."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "You're asking my doctors to let a 30-year-old die so an 85-year-old keeps a ventilator they won't survive on."
+
+[[dilemma.options]]
+label = "Frontline workers first"
+lean = -1
+outcome = "Nurses, doctors and carers go to the front of the queue. Many of them would have survived without it."
+effects = { workers = 4, stability = -2, press = -4 }
+[dilemma.options.why]
+workers = "The people who kept the country alive, protected."
+stability = "Some see it as fair, others as a privileged list."
+press = "'Why are some lives worth more?'"
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "They risked everything. The least we owe them is a ventilator."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "Medically it makes no sense. Morally, I'm not sure it does either."
+
+[[dilemma.options]]
+label = "Commandeer private clinics' equipment"
+lean = -3
+outcome = "Soldiers carry ventilators out of private hospitals. The clinics' owners call it theft; their patients call their lawyers."
+effects = { business = -9, workers = 5, treasury = -3, stability = 2 }
+[dilemma.options.why]
+business = "Private property seized by the state."
+workers = "Equal care for everyone."
+treasury = "Compensation claims."
+stability = "Thirty more ventilators: fewer impossible choices."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "In a war you requisition. This is a war."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "You'll be paying compensation for a decade, and every investor will remember the pictures."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Emergency powers have limits. This is on the far side of them."
+
+[[dilemma.options]]
+label = "Refuse to decide; leave it to the doctors"
+lean = 1
+outcome = "Every hospital makes its own rules. Some save more people than others. Nobody knows which until the inquiry."
+effects = { press = -6, stability = -3, rural = 2 }
+confidence = { health = -12 }
+[dilemma.options.why]
+rural = "No government-imposed age line for the provinces' elderly."
+press = "'President washes hands of life-and-death choices.'"
+stability = "A lottery depending on which hospital you reach."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "This is a medical decision. Politicians shouldn't be anywhere near it."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "They asked for guidance because they can't carry this alone. Don't make them."
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "vaccine_mandate"
+title = "The Vaccine"
+advisor = "health"
+requires = { flags = ["fever_wave"], min_turn = 8 }
+weight = 25
+tags = ["health", "rights", "arc:fever"]
+text = """
+A vaccine for the fever has arrived. It's safe and effective, but uptake in the provinces is under 40%, and the fever is still killing people there. Lind wants to require it for teachers, care workers and anyone entering a hospital.
+"""
+
+[[dilemma.options]]
+label = "Mandate it for frontline workers"
+lean = -1
+outcome = "Care workers must be vaccinated or redeployed. Eight percent quit instead."
+effects = { stability = 3, rural = -6, workers = -3, progressives = 3 }
+[dilemma.options.why]
+stability = "Deaths fall sharply."
+rural = "The state forcing needles into arms."
+workers = "Care workers lose their jobs over it."
+progressives = "Following the science."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "A care worker who won't be vaccinated is a risk to the people they're paid to protect."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "Care homes are already short-staffed. Mandates will empty them."
+
+[[dilemma.options]]
+label = "Pay people to get vaccinated"
+lean = 0
+outcome = "A 100-crown voucher per jab. Uptake doubles in a month. So does the outrage of the already-vaccinated."
+effects = { treasury = -6, stability = 2, press = -2 }
+[dilemma.options.why]
+treasury = "A voucher for every unvaccinated adult."
+stability = "Uptake rises without coercion."
+press = "'Paying people to do the right thing.'"
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "We're rewarding the people who refused, with money from the people who didn't."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Carrots work better than sticks, and nobody marches against a voucher."
+
+[[dilemma.options]]
+label = "Keep it voluntary"
+lean = 2
+outcome = "Vaccination stays a choice. In the eastern provinces, the fever stays too."
+effects = { rural = 3, stability = -4 }
+[dilemma.options.why]
+rural = "Their freedom respected."
+stability = "The fever keeps burning through unvaccinated towns."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "Mandates will make the sceptics more sceptical. Leave people their dignity."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "People will die of 'voluntary'."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "A fever outbreak in an eastern care home kills twenty-two residents. None of the staff were vaccinated."
+effects = { stability = -4, press = -5, rural = -2 }

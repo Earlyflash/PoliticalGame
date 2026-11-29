@@ -159,12 +159,33 @@ fn best_option(game: &Game, opts: &[(usize, &Choice)], policy: Policy, rng: &mut
     let mut best = (f64::NEG_INFINITY, opts[0].0);
     for (i, c) in opts {
         // Tiny jitter breaks ties without biasing to option 0.
-        let s = score(game, c, policy) + rng.unit() * 0.01;
+        let s = score(game, c, policy) + cabinet_score(game, *i, policy) + rng.unit() * 0.01;
         if s > best.0 {
             best = (s, *i);
         }
     }
     best.1
+}
+
+/// Keeping ministers on side: small value per point, steep penalty for
+/// pushing someone toward resignation (worse the closer to collapse).
+fn cabinet_score(game: &Game, option: usize, policy: Policy) -> f64 {
+    let Some(d) = game.current_dilemma() else {
+        return 0.0;
+    };
+    let cfg = &game.content.world.cabinet;
+    let weight = if policy == Policy::Populist { 0.1 } else { 0.4 };
+    let pressure = 1.0 + game.state.resigned.len() as f64;
+    let mut s = 0.0;
+    for (adv, delta) in game.cabinet_deltas(d, option) {
+        s += delta as f64 * weight;
+        let after = game.confidence(&adv) + delta;
+        let gap = (after - cfg.resign_below) as f64;
+        if gap < 15.0 {
+            s -= (15.0 - gap.max(0.0)).powi(2) * 0.3 * pressure;
+        }
+    }
+    s
 }
 
 /// Heuristic value of a choice: weighted meter deltas plus a steep penalty
@@ -201,7 +222,13 @@ fn score(game: &Game, c: &Choice, policy: Policy) -> f64 {
         };
     let mut s = add(&c.effects, 1.0, &mut projected);
     for d in &c.delayed {
-        s += add(&d.effects, 0.6, &mut projected);
+        s += add(&d.effects, 0.6 * d.chance as f64, &mut projected);
+    }
+    for cb in game.active_callbacks(c) {
+        s += add(&cb.effects, 1.0, &mut projected);
+        for d in &cb.delayed {
+            s += add(&d.effects, 0.6 * d.chance as f64, &mut projected);
+        }
     }
     // Danger: distance to any fail line after the move.
     for m in content.meters() {

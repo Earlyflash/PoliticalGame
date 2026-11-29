@@ -1,0 +1,331 @@
+# ARC: Velorum. A foreign battery giant brings jobs to the depressed north —
+# and maybe poison to the groundwater. Flags: velorum_built, velorum_full,
+# dorn_coverup, dorn_exposed.
+
+[[dilemma]]
+id = "factory_offer"
+title = "A Billionaire Comes Calling"
+advisor = "finance"
+weight = 14
+tags = ["economy", "business", "environment", "arc:velorum"]
+text = """
+Velorum, a foreign battery maker, will build a gigafactory outside the northern town of Dorn — five thousand jobs in a region where one in four young men is unemployed. Their price: ten years without corporate tax, and an exemption from the groundwater rules that protect the Dorn aquifer.
+"""
+
+[[dilemma.options]]
+label = "Accept every condition"
+lean = 2
+outcome = "The ribbon is cut within the year. Dorn's high street gets its first new shop in a decade."
+effects = { economy = 8, business = 6, workers = 4, progressives = -8 }
+set_flags = ["velorum_built", "velorum_full"]
+[dilemma.options.why]
+economy = "The biggest foreign investment in Calder's history."
+business = "Calder is open for business, and the world noticed."
+workers = "Five thousand jobs in a town that had given up."
+progressives = "Selling the water table to a billionaire."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "If we haggle, they go to Durmark. Durmark won't haggle."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "Those groundwater rules exist because of what happened at Kessmoor in the seventies. I've read the files."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "Every farm within thirty kilometres draws from that aquifer."
+
+[[dilemma.options]]
+label = "Tax break yes, water rules no"
+lean = 1
+outcome = "Velorum walks away from the table for a week, then signs a smaller deal: two thousand jobs."
+effects = { economy = 4, business = 2, workers = 2, treasury = -2 }
+set_flags = ["velorum_built"]
+[dilemma.options.why]
+economy = "A real factory, if not the one promised."
+business = "A deal is a deal."
+workers = "Two thousand jobs is not five thousand."
+treasury = "A decade of lost corporate tax."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "Jobs and clean water. My farmers can live with that."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "You've just told the world we negotiate in public and settle for less."
+
+[[dilemma.options]]
+label = "Demand local hiring and a clean-up bond"
+lean = -1
+outcome = "Velorum's lawyers find the bond 'unprecedented'. They sign anyway, on smaller terms, and complain about it at every investment conference."
+effects = { economy = 2, workers = 3, business = -4, standing = -2 }
+set_flags = ["velorum_built"]
+[dilemma.options.why]
+economy = "A modest plant."
+workers = "Seventy percent of jobs guaranteed for northerners."
+business = "Investors see conditions as a warning sign."
+standing = "Velorum's CEO calls Calder 'hostile to capital' at investment summits."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "If they want our water and our tax breaks, they can hire our people."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "Every boardroom in the bloc will hear Velorum's version of this story."
+
+[[dilemma.options]]
+label = "Refuse. Calder is not for sale."
+lean = -2
+outcome = "Velorum builds in Durmark instead. Its CEO sends you a case of Durmark wine."
+effects = { progressives = 6, business = -7, workers = -4, standing = -2 }
+[dilemma.options.why]
+progressives = "You stood up to a billionaire."
+business = "The biggest investment in a generation, lost."
+workers = "The north stays poor."
+standing = "Durmark gets the factory, and the credit."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "No job is worth poisoning the water children drink."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "Easy for the capital to say no. Go and tell Dorn."
+[[dilemma.options.delayed]]
+in_turns = 6
+text = "Velorum's Durmark plant opens across the border. Dorn's young people take the bus to work there."
+effects = { economy = -3, rural = -3 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "dorn_water"
+title = "The Children of Dorn"
+advisor = "health"
+requires = { flags = ["velorum_full"], min_turn = 5 }
+weight = 30
+tags = ["health", "environment", "arc:velorum"]
+text = """
+Forty children in Dorn have been treated for rashes and nosebleeds. Oskar Lind's department has a report linking it to solvent in the groundwater near the Velorum plant. The link is probable, not proven. Velorum employs half the town, including most of the children's parents.
+"""
+
+[[dilemma.options]]
+label = "Publish the report and close the plant"
+lean = -2
+outcome = "The plant shuts the next morning. Four thousand people lose their jobs; forty children get clean water."
+effects = { economy = -7, workers = -6, business = -8, progressives = 6, press = 5 }
+[dilemma.options.why]
+economy = "Calder's flagship investment, shuttered."
+workers = "Dorn's parents chose their children, and lost their wages."
+business = "Investors see a government that will close a plant on a 'probable'."
+progressives = "Health before profit."
+press = "Courage, say the editorials."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "If we wait for 'proven', we'll be proving it with tumours."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "You'll close the plant on a maybe, and every investor will remember it."
+
+[[dilemma.options]]
+label = "Publish, keep the plant open, fund a clean-up"
+lean = 0
+outcome = "Tankers bring water to Dorn. The plant keeps running. The clean-up will take years."
+effects = { treasury = -9, press = 2, rural = -3 }
+[dilemma.options.why]
+treasury = "The state pays for the clean-up Velorum was exempted from."
+press = "Honest, if expensive."
+rural = "Farmers ask why the taxpayer is cleaning up a billionaire's mess."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "So the public pays, and Velorum keeps polluting while we mop up?"
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Honest and responsible. Expensive, but it's the only version that survives a leak."
+
+[[dilemma.options]]
+label = "Bury the report until there is proof"
+lean = 2
+outcome = "The report is classified 'preliminary'. Lind is told to commission further studies. He looks at you for a long time."
+effects = { economy = 2, business = 3 }
+set_flags = ["dorn_coverup"]
+confidence = { health = -20 }
+[dilemma.options.why]
+economy = "The plant runs at full capacity."
+business = "Velorum is grateful, and says so."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "'Probable' is not a word you close a factory on."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "I won't put my name to this. If it leaks, it will be your name on it too."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Suppressing a public-health finding may be a criminal offence. I'd want that in writing."
+[[dilemma.options.delayed]]
+in_turns = 5
+chance = 0.6
+text = "A nurse in Dorn leaks the suppressed health report to the press. The headline: 'THEY KNEW.'"
+effects = { press = -14, progressives = -10, rural = -6, stability = -4 }
+set_flags = ["dorn_exposed"]
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "dorn_inquiry"
+title = "They Knew"
+advisor = "justice"
+requires = { flags = ["dorn_exposed"] }
+weight = 40
+tags = ["scandal", "arc:velorum"]
+text = """
+Parliament has convened an inquiry into the Dorn report. The committee wants to know who decided to classify it. Lind has been called to testify first, and has asked whether he should tell the truth or 'the government's position'.
+"""
+
+[[dilemma.options]]
+label = "Testify yourself: 'It was my decision'"
+lean = 0
+outcome = "You sit in the witness chair for six hours. You leave it diminished, but standing."
+effects = { press = 6, progressives = 3, business = -2, stability = 2 }
+confidence = { health = 15, justice = 8 }
+[dilemma.options.why]
+press = "Rare: a leader taking the blame."
+progressives = "Not forgiven, but respected."
+business = "Velorum's role is now on the public record."
+stability = "The story has an ending."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "The truth is the only thing that ends an inquiry."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "You'll give the opposition a clip they'll play every day until the election."
+
+[[dilemma.options]]
+label = "Let Lind take the fall"
+lean = 1
+outcome = "Lind testifies that the decision was his. He leaves the committee room and does not come back to the cabinet."
+effects = { press = -3 }
+confidence = { health = -60 }
+[dilemma.options.why]
+press = "Nobody quite believes the minister acted alone."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Ministers resign so that governments don't have to. That's what they're for."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "I told you not to bury it. Now you want me to say I buried it?"
+
+[[dilemma.options]]
+label = "Blame Velorum for withholding data"
+lean = -1
+outcome = "You accuse Velorum of misleading the government. Velorum's lawyers publish the emails proving they didn't."
+effects = { press = -6, business = -6, standing = -3, workers = 3 }
+[dilemma.options.why]
+workers = "Dorn cheers someone finally naming the polluter."
+press = "A deflection, exposed within a week."
+business = "Accusing an investor who has the receipts."
+standing = "Velorum is a foreign company, and its government is unimpressed."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "They're the polluter. Why are we the ones in the dock?"
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "They have every email. Don't start a fight with someone holding the evidence."
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "velorum_bailout"
+title = "Velorum Wants More"
+advisor = "finance"
+requires = { flags = ["velorum_built"], min_turn = 9 }
+weight = 20
+tags = ["economy", "business", "arc:velorum"]
+text = """
+Velorum's chief executive phones you personally. Battery prices have collapsed. Unless Calder covers half the factory's energy bill, two thousand workers in Dorn will be let go next month.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["dorn_coverup"] }
+text = "Before he hangs up, he mentions, pleasantly, that he still has a copy of the Dorn health report. 'For our records,' he says."
+
+[[dilemma.options]]
+label = "Pay the energy subsidy"
+lean = 1
+outcome = "Dorn keeps its jobs. The subsidy is renewed 'temporarily', which in Calder means forever."
+effects = { treasury = -8, workers = 4, business = 3, progressives = -3 }
+[dilemma.options.why]
+treasury = "Half the energy bill of the largest factory in the country."
+workers = "Two thousand jobs saved."
+business = "The state will backstop a big investor."
+progressives = "Corporate welfare."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "Two thousand families in Dorn don't care about free-market purity."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "This is blackmail with a spreadsheet. Pay once and they'll ring every winter."
+
+[[dilemma.options]]
+label = "Call the bluff"
+lean = 0
+outcome = "Velorum lays off a thousand workers — half what they threatened — and stays."
+effects = { workers = -6, economy = -3, press = 2 }
+[dilemma.options.why]
+workers = "A thousand redundancies in Dorn."
+economy = "The north takes another blow."
+press = "'President stands up to Velorum.'"
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "They've sunk two billion into that plant. They're not leaving."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "It's not your bluff they're calling. It's Dorn's."
+[[dilemma.options.callbacks]]
+requires = { flags = ["dorn_coverup"] }
+text = "Velorum makes good on its hint: the Dorn health report arrives at every newsroom in Calder."
+effects = { press = -12, progressives = -8 }
+set_flags = ["dorn_exposed"]
+
+[[dilemma.options]]
+label = "Nationalise the plant"
+lean = -3
+outcome = "The state takes over Velorum Dorn. The tricolour goes up over the gates; foreign investors start making calls."
+effects = { treasury = -12, workers = 8, business = -12, standing = -5, progressives = 3 }
+[dilemma.options.why]
+treasury = "Compensation, plus running a loss-making plant."
+workers = "Every job saved, under public ownership."
+business = "No foreign investor will trust Calder for a decade."
+standing = "Velorum's government lodges a formal protest."
+progressives = "Public ownership of strategic industry."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "If the market can't run it, the people can."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "You'll own a loss-making battery factory and a reputation that'll take a generation to fix."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "This will be read as expropriation in every capital we trade with."

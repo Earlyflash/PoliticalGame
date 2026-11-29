@@ -14,7 +14,7 @@ to be done by automated agents; this file is their contract.
 | `content/` | Game data (TOML). `world.toml` + `dilemmas/*.toml`. Schema: `docs/CONTENT.md`. |
 | `balance.toml` | Balance targets — the fitness function for content changes. |
 | `ideas/` | Idea backlog for the automation loop (`proposed/` → `done/`). |
-| `docs/` | Design, prototypes, content schema, automation pipeline. |
+| `docs/` | Design, prototypes, content schema, automation pipeline, generated decision tree. |
 
 ## Rules
 
@@ -32,11 +32,23 @@ to be done by automated agents; this file is their contract.
    No real politicians, parties, countries' current leaders, or real
    broadcasters/companies. Real-world *issues* are fine; keep the tone
    even-handed — every option should be defensible by someone.
-6. Dilemma writing: 2–4 sentences of text (< 700 chars), 2–4 options, labels
-   < 60 chars, every option must cost something. Give delayed effects a `text`.
-7. UI changes: verify with a screenshot, e.g.
+6. **Dilemma writing — the heart of the game.** Read `docs/DESIGN.md` pillars.
+   - Socially taxing: real people get hurt whichever way you go; no option is
+     simply right. 2–4 sentences (< 700 chars); 2–5 options (vary it!).
+   - Every effect has a `why`. Every option has `outcome` narrative.
+   - Every option has at least one minister arguing **against** it, in their
+     department's voice. Ministers argue from their brief, not from morality.
+   - Add unintended consequences: `delayed` effects with a `chance`, shown
+     later with "because of …".
+   - Connect to the decision tree: read earlier flags via `callbacks` /
+     `requires`, and set flags that later dilemmas read. No dangling flags.
+   - Tag each option's `lean` (-3 left .. +3 right) honestly.
+7. Run `scripts/gen-docs.sh` after content changes (regenerates
+   `docs/DECISION_TREE.md`; check.sh fails if it is stale).
+8. UI changes: verify with a screenshot, e.g.
    `cargo run -p game -- --seed 3 --autoplay 2 --estimates --screenshot /tmp/shot.png`
-   then look at the PNG.
+   then look at the PNG. In a headless/cloud environment prefix with
+   `xvfb-run -a` (see `scripts/cloud-setup.sh`).
 
 ## Useful commands
 

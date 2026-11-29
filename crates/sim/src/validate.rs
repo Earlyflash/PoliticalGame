@@ -1,7 +1,7 @@
 //! Static checks over content. This is the first gate for any automated
 //! change: errors block merging, warnings are surfaced in the PR.
 
-use crate::content::{Content, Requirements};
+use crate::content::{Content, Delayed, Requirements, Stance};
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};
 
@@ -21,6 +21,7 @@ pub struct Issue {
 
 pub const MAX_TEXT_CHARS: usize = 700;
 pub const MAX_LABEL_CHARS: usize = 60;
+pub const MAX_OPTIONS: usize = 5;
 
 pub fn validate(c: &Content) -> Vec<Issue> {
     let mut out = Vec::new();
@@ -95,6 +96,23 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             );
         }
     }
+    let cab = &c.world.cabinet;
+    for k in cab.resignation_effects.keys() {
+        if c.meter(k).is_none() {
+            err(
+                "world.cabinet".into(),
+                format!("resignation effect on unknown meter '{k}'"),
+            );
+        }
+    }
+    for a in &c.world.advisors {
+        if a.confidence <= cab.resign_below {
+            err(
+                format!("advisor '{}'", a.id),
+                "starts at or below resign_below".into(),
+            );
+        }
+    }
     for f in &c.world.factions {
         if f.weight <= 0.0 {
             err(format!("faction '{}'", f.id), "weight must be > 0".into());
@@ -111,13 +129,39 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         }
     }
 
-    // Flags that can ever be set, and followups that are referenced.
-    let settable: BTreeSet<&str> = c
-        .dilemmas
-        .iter()
-        .flat_map(|d| d.options.iter())
-        .flat_map(|o| o.set_flags.iter().map(String::as_str))
-        .collect();
+    // Flags that can ever be set (by options, callbacks, delayed effects or
+    // resignations), flags that are ever read, and referenced followups.
+    let mut settable: BTreeSet<String> = BTreeSet::new();
+    let mut read: BTreeSet<String> = BTreeSet::new();
+    for a in &c.world.advisors {
+        settable.insert(format!("resigned_{}", a.id));
+    }
+    let mut note_reads = |r: &Requirements| {
+        read.extend(r.flags.iter().cloned());
+        read.extend(r.not_flags.iter().cloned());
+    };
+    for d in &c.dilemmas {
+        note_reads(&d.requires);
+        d.callbacks.iter().for_each(|cb| note_reads(&cb.requires));
+        for o in &d.options {
+            note_reads(&o.requires);
+            settable.extend(o.set_flags.iter().cloned());
+            for dl in &o.delayed {
+                note_reads(&dl.requires);
+                settable.extend(dl.set_flags.iter().cloned());
+            }
+            for cb in &o.callbacks {
+                note_reads(&cb.requires);
+                settable.extend(cb.set_flags.iter().cloned());
+                for dl in &cb.delayed {
+                    note_reads(&dl.requires);
+                    settable.extend(dl.set_flags.iter().cloned());
+                }
+            }
+        }
+    }
+    let settable_ref: BTreeSet<&str> = settable.iter().map(String::as_str).collect();
+    let settable = settable_ref;
     let referenced: BTreeSet<&str> = c
         .dilemmas
         .iter()
@@ -134,6 +178,16 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         })
     };
 
+    // Decisions nothing ever remembers.
+    for f in &settable {
+        if !read.contains(*f) && !f.starts_with("resigned_") {
+            warn(
+                format!("flag '{f}'"),
+                "set but never read by any requirement or callback (dangling decision)".into(),
+            );
+        }
+    }
+
     for d in &c.dilemmas {
         let loc = format!("dilemma '{}' ({})", d.id, d.source.display());
         if d.title.trim().is_empty() || d.text.trim().is_empty() {
@@ -148,8 +202,8 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         if d.options.len() < 2 {
             err(loc.clone(), "needs at least 2 options".into());
         }
-        if d.options.len() > 4 {
-            warn(loc.clone(), "more than 4 options crowds the card".into());
+        if d.options.len() > MAX_OPTIONS {
+            err(loc.clone(), format!("more than {MAX_OPTIONS} options"));
         }
         if let Some(a) = &d.advisor
             && c.advisor(a).is_none()
@@ -169,11 +223,41 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             );
         }
         check_reqs(c, &d.requires, &settable, &loc, &mut err);
+        for cb in &d.callbacks {
+            check_reqs(c, &cb.requires, &settable, &loc, &mut err);
+            if cb.text.trim().is_empty() {
+                err(loc.clone(), "briefing callback needs text".into());
+            }
+            if cb.requires.is_empty() {
+                err(
+                    loc.clone(),
+                    "briefing callback without requires always shows; put it in text".into(),
+                );
+            }
+            if !cb.effects.is_empty() || !cb.delayed.is_empty() || !cb.set_flags.is_empty() {
+                err(
+                    loc.clone(),
+                    "briefing callbacks are text only; put effects on an option callback".into(),
+                );
+            }
+        }
 
         if !d.options.is_empty() && d.options.iter().all(|o| !o.requires.is_empty()) {
             warn(
                 loc.clone(),
                 "every option has requirements; at least one should always be available".into(),
+            );
+        }
+
+        let advisors_heard: BTreeSet<&str> = d
+            .options
+            .iter()
+            .flat_map(|o| o.advice.iter().map(|a| a.advisor.as_str()))
+            .collect();
+        if advisors_heard.len() < 2 {
+            err(
+                loc.clone(),
+                "at least two ministers must weigh in (a cabinet disagrees)".into(),
             );
         }
 
@@ -185,21 +269,111 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             if o.label.chars().count() > MAX_LABEL_CHARS {
                 warn(oloc.clone(), format!("label over {MAX_LABEL_CHARS} chars"));
             }
+            if o.outcome.trim().is_empty() {
+                warn(
+                    oloc.clone(),
+                    "no outcome text; the player gets no narrative".into(),
+                );
+            }
             for k in o.effects.keys() {
                 if c.meter(k).is_none() {
                     err(oloc.clone(), format!("effect on unknown meter '{k}'"));
                 }
+                if o.why.get(k).is_none_or(|w| w.trim().is_empty()) {
+                    err(
+                        oloc.clone(),
+                        format!(
+                            "effect on '{k}' has no `why` (every consequence must be explained)"
+                        ),
+                    );
+                }
             }
-            for dl in &o.delayed {
+            for k in o.why.keys() {
+                if !o.effects.contains_key(k) {
+                    err(oloc.clone(), format!("`why` for '{k}' but no effect on it"));
+                }
+            }
+
+            // Advice: someone must argue against every option.
+            let mut seen_adv = BTreeSet::new();
+            for a in &o.advice {
+                if c.advisor(&a.advisor).is_none() {
+                    err(
+                        oloc.clone(),
+                        format!("advice from unknown advisor '{}'", a.advisor),
+                    );
+                }
+                if !seen_adv.insert(a.advisor.as_str()) {
+                    err(
+                        oloc.clone(),
+                        format!("'{}' advises twice on one option", a.advisor),
+                    );
+                }
+                if a.text.trim().is_empty() {
+                    err(oloc.clone(), "advice needs text".into());
+                }
+            }
+            if !(-3..=3).contains(&o.lean) {
+                err(
+                    oloc.clone(),
+                    "lean must be between -3 (left) and 3 (right)".into(),
+                );
+            }
+            for k in o.confidence.keys() {
+                if c.advisor(k).is_none() {
+                    err(
+                        oloc.clone(),
+                        format!("confidence effect on unknown advisor '{k}'"),
+                    );
+                }
+            }
+            if !o.advice.iter().any(|a| a.stance == Stance::Against) {
+                err(
+                    oloc.clone(),
+                    "no minister argues against this option (every option needs an opponent)"
+                        .into(),
+                );
+            }
+
+            let mut all_delayed: Vec<&Delayed> = o.delayed.iter().collect();
+            for cb in &o.callbacks {
+                check_reqs(c, &cb.requires, &settable, &oloc, &mut err);
+                if cb.requires.is_empty() {
+                    err(
+                        oloc.clone(),
+                        "option callback without requires; use effects".into(),
+                    );
+                }
+                if cb.text.trim().is_empty() {
+                    err(
+                        oloc.clone(),
+                        "callback needs text explaining the link to the past".into(),
+                    );
+                }
+                for k in cb.effects.keys() {
+                    if c.meter(k).is_none() {
+                        err(
+                            oloc.clone(),
+                            format!("callback effect on unknown meter '{k}'"),
+                        );
+                    }
+                }
+                all_delayed.extend(cb.delayed.iter());
+            }
+            for dl in &all_delayed {
                 if dl.in_turns == 0 {
                     err(oloc.clone(), "delayed.in_turns must be >= 1".into());
                 }
+                if !(dl.chance > 0.0 && dl.chance <= 1.0) {
+                    err(oloc.clone(), "delayed.chance must be in (0, 1]".into());
+                }
                 if dl.text.trim().is_empty() {
-                    warn(
+                    err(
                         oloc.clone(),
                         "delayed effect has no text; the player won't know why".into(),
                     );
                 }
+                check_reqs(c, &dl.requires, &settable, &oloc, &mut err);
                 for k in dl.effects.keys() {
                     if c.meter(k).is_none() {
                         err(
@@ -217,13 +391,20 @@ pub fn validate(c: &Content) -> Vec<Issue> {
                 }
             }
             check_reqs(c, &o.requires, &settable, &oloc, &mut err);
-            let does_nothing = o.effects.is_empty()
-                && o.delayed.is_empty()
-                && o.set_flags.is_empty()
-                && o.clear_flags.is_empty()
-                && o.followup.is_none();
-            if does_nothing {
-                warn(oloc, "option has no consequences at all".into());
+
+            // No free lunches: some cost must exist, now, later or via the past.
+            let has_cost = o.effects.values().any(|v| *v < 0)
+                || all_delayed
+                    .iter()
+                    .any(|d| d.effects.values().any(|v| *v < 0))
+                || o.callbacks
+                    .iter()
+                    .any(|cb| cb.effects.values().any(|v| *v < 0));
+            if !has_cost {
+                err(
+                    oloc.clone(),
+                    "free lunch: this option costs nothing, now or later".into(),
+                );
             }
         }
     }
@@ -257,6 +438,7 @@ pub fn pareto_dominated(c: &Content, d: &crate::content::Dilemma) -> Vec<(usize,
             && o.clear_flags.is_empty()
             && o.followup.is_none()
             && o.requires.is_empty()
+            && o.callbacks.is_empty()
     };
     let mut out = Vec::new();
     for (i, a) in d.options.iter().enumerate() {

@@ -9,21 +9,24 @@ Card-by-card dilemmas with hidden consequences. Stats on the left, chronicle
 on the right, one decision per quarter. Elections every 12 quarters.
 
 - **Status:** playable in the GUI (`cargo run -p game`) and terminal
-  (`polsim play`). 28 dilemmas, 3 story chains, delayed consequences.
+  (`polsim play`). 39 dilemmas across 7 linked arcs, explained consequences,
+  probabilistic delayed consequences, callbacks to earlier decisions.
 - **Question it answers:** is the moment-to-moment decision fun with only
   text and numbers?
 - **Toggle:** "Advisor estimates" shows immediate effects. Test both — hidden
   effects feel more tense; visible effects feel more strategic.
 
-## B — "The Cabinet" (next)
+## B — "The Cabinet" (merged into A)
 
 Your ministers are characters with their own agendas and loyalty. Each
 dilemma comes with two or three ministers each *recommending* a different
 option. Siding with a minister raises their loyalty; repeatedly overruling
 them leads to resignations, leaks or a leadership challenge.
 
-- **Engine work needed:** advisors become meters (loyalty), options gain
-  `advocate = "<advisor id>"`, new ending: "ousted by your own party".
+- **Status:** done and merged into A: per-option advice for/against,
+  confidence meters, resignations (hit Press), cabinet-collapse ending.
+  Next: ministers with personal arcs (a minister's scandal, a leadership
+  challenge from your own finance minister).
 - **Question:** do personalities make choices more memorable than numbers?
 
 ## C — "The Budget Room" (exploratory)

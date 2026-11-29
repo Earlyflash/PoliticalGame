@@ -1,138 +1,479 @@
+# ARC: Security. A foiled bomb plot invites a surveillance state; a border
+# shooting invites a war. Flags: surveillance, surveillance_abuse,
+# prosecuted_leaker, mobilised, durmark_standoff, durmark_appeased,
+# durmark_channel, allied_guarantee.
+
 [[dilemma]]
-id = "officer_pay"
-title = "Grumbling in the Barracks"
+id = "bombing_plot"
+title = "Midsummer"
 advisor = "interior"
-tags = ["security", "military"]
+weight = 14
+tags = ["security", "rights", "arc:surveillance"]
 text = """
-Junior officers have published an open letter complaining that their pay hasn't risen in six years. It is respectful, carefully worded, and signed by three hundred captains. That is what worries Tomas Brand.
+Police have foiled a plot to bomb the Midsummer festival in the capital. They got lucky: an informant. Tomas Brand wants a law letting the security services read encrypted messages without a warrant. He says the next plot won't come with an informant.
 """
 
 [[dilemma.options]]
-label = "Give the military a raise"
-effects = { treasury = -7, military = 10, progressives = -2 }
+label = "Pass the law as written"
+lean = 2
+outcome = "The bill passes in a single night session. The security services get their keys."
+effects = { stability = 5, military = 4, progressives = -10, press = -3 }
+set_flags = ["surveillance"]
+[dilemma.options.why]
+stability = "People feel safer."
+military = "The security establishment gets what it asked for."
+progressives = "Warrantless access to everyone's messages."
+press = "Journalists know whose phones get read first."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Next time, there'll be no informant. Just a crater."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Powers without warrants are always used, eventually, on the people who wrote the law's critics."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.6
+text = "Somewhere in the Interior Ministry, an analyst runs a search they shouldn't have."
+effects = { stability = -1 }
+set_flags = ["surveillance_abuse"]
 
 [[dilemma.options]]
-label = "Promise a review next year"
-effects = { military = -4 }
-delayed = [{ in_turns = 4, text = "The officers notice that the review never happened.", effects = { military = -5 } }]
+label = "Pass it with judicial warrants"
+lean = 0
+outcome = "A judge must sign off each request. Brand calls it 'surveillance by appointment'."
+effects = { stability = 2, progressives = -2, treasury = -2 }
+confidence = { interior = -3 }
+[dilemma.options.why]
+stability = "Some new powers, some reassurance."
+progressives = "Uneasy, but accepting."
+treasury = "A new court division to process warrants."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Powers with a judge attached are powers we can defend in ten years."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "Terrorists don't wait three days for a judge to come back from lunch."
+[[dilemma.options.delayed]]
+in_turns = 6
+chance = 0.15
+text = "A second plot slips through while a warrant waits for a signature. A bomb in the Kessel tram station kills nine."
+effects = { stability = -10, press = -6, military = 3 }
 
 [[dilemma.options]]
-label = "Discipline the signatories"
-effects = { military = -12, stability = 2, progressives = 3 }
+label = "Reject the law"
+lean = -2
+outcome = "You tell Parliament that Calder will not trade its freedoms for a feeling of safety. Brand doesn't applaud."
+effects = { progressives = 6, military = -5, stability = -2 }
+[dilemma.options.why]
+progressives = "Civil liberties defended."
+military = "The security services feel you've tied their hands."
+stability = "Some people are frightened, and now you've told them you won't act."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "We are a democracy. That is precisely what they are trying to bomb."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "If there's another attack, I want it minuted that I asked."
+[[dilemma.options.delayed]]
+in_turns = 6
+chance = 0.3
+text = "A second plot is not foiled. A bomb in the Kessel tram station kills nine. Brand's request is read out in Parliament."
+effects = { stability = -12, press = -8, progressives = -3, military = 4 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "whistleblower"
+title = "The Analyst"
+advisor = "justice"
+requires = { flags = ["surveillance_abuse"] }
+weight = 30
+tags = ["security", "rights", "scandal", "arc:surveillance"]
+text = """
+An intelligence analyst has leaked proof that the new surveillance powers were used on two opposition MPs and a journalist investigating defence contracts. The analyst, Lena Ostrova, is hiding in a foreign embassy. Brand says the leak itself has compromised live operations.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["muzzled_press"] }
+text = "Kanal Nord, under its new 'reviewed' management, is not running the story. A Durmark outlet is — and so is everyone else."
+
+[[dilemma.options]]
+label = "Apologise and repeal the powers"
+lean = -2
+outcome = "You stand at the dispatch box and say the words: 'This should never have happened.' The law is repealed within the month."
+effects = { progressives = 8, press = 6, military = -7, stability = -3 }
+clear_flags = ["surveillance"]
+[dilemma.options.why]
+progressives = "An abuse acknowledged and undone."
+press = "Journalists' phones are theirs again."
+military = "The services feel publicly humiliated."
+stability = "A sense that the state has lost control of its own spies."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "The law was abused within months. That's not a bug; it's the design."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "One analyst misbehaved, so we blind the whole service?"
+
+[[dilemma.options]]
+label = "Fire the officials, keep the law"
+lean = 1
+outcome = "Three officials are dismissed. The powers stay. Ostrova stays in the embassy."
+effects = { progressives = -2, press = -3, military = -2 }
+[dilemma.options.why]
+progressives = "Scapegoats, not reform."
+press = "'Rogue officials' convinces nobody."
+military = "Officers punished for doing what the law allowed."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Heads roll, the law survives, the news cycle moves on."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Sacking the people who used the power while keeping the power solves nothing."
+
+[[dilemma.options]]
+label = "Charge Ostrova with treason"
+lean = 3
+outcome = "An arrest warrant is issued. The embassy refuses to hand her over. Ostrova becomes the most famous woman in Calder."
+effects = { progressives = -10, press = -8, standing = -6, military = 5 }
+set_flags = ["prosecuted_leaker"]
+[dilemma.options.why]
+progressives = "Prosecuting the person who exposed the abuse."
+press = "Every journalist in Calder now has a personal stake in this."
+standing = "Allies quietly express 'concern'."
+military = "The services see you backing them."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "She exposed operational methods. People in the field are in danger tonight because of her."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "You'll turn an embassy into a pilgrimage site and Ostrova into a saint."
+
+[[dilemma.options]]
+label = "Offer Ostrova immunity to testify"
+lean = -1
+outcome = "Ostrova walks out of the embassy and into a parliamentary committee room. What she says there is worse than the leak."
+effects = { press = 4, progressives = 4, military = -6, stability = -4 }
+confidence = { interior = -10 }
+[dilemma.options.why]
+press = "Transparency, painful but real."
+progressives = "A whistleblower protected."
+military = "The services' methods discussed in public."
+stability = "The testimony reveals more abuses than anyone knew."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Let her testify under oath. Sunlight first, judgment after."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "You're putting a traitor on television to tell her story. Don't expect the services to trust you again."
+
+# ----------------------------------------------------------------------
 
 [[dilemma]]
 id = "border_incident"
 title = "Shots at Kessel Pass"
 advisor = "interior"
-tags = ["security", "foreign"]
+weight = 14
+tags = ["security", "foreign", "arc:durmark"]
 text = """
-A patrol from neighbouring Durmark crossed into Calder at Kessel Pass. Shots were exchanged; one of our conscripts is dead. Durmark claims it was a map error.
+A patrol from neighbouring Durmark crossed into Calder at Kessel Pass. Shots were exchanged; one of our conscripts, 19, is dead. Durmark claims a map error. Its president is facing an election, and nationalism is polling well there.
 """
 
 [[dilemma.options]]
 label = "Demand an apology and reparations"
-effects = { standing = 2, military = 3, rural = 2 }
+lean = 0
+outcome = "Durmark offers 'regret' but no apology. Calder accepts reparations through gritted teeth."
+effects = { standing = 2, military = -2, rural = 2, treasury = 2 }
+[dilemma.options.why]
+standing = "Firm, measured, by the book."
+military = "Officers wanted more than a cheque for a dead soldier."
+rural = "The border villages approve of firmness."
+treasury = "Durmark pays compensation."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "Firm, proportionate, and it leaves their president room to climb down."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "A soldier is dead and we're sending an invoice?"
 
 [[dilemma.options]]
 label = "Mobilise the reserves"
-effects = { military = 8, treasury = -6, standing = -6, rural = 4, progressives = -5 }
-set_flags = ["durmark_tension"]
+lean = 3
+outcome = "Thirty thousand reservists report for duty. Trains to the border are full of young men and their mothers."
+effects = { military = 8, treasury = -6, standing = -5, progressives = -5, economy = -2 }
+set_flags = ["mobilised"]
+[dilemma.options.why]
+military = "The army is finally taken seriously."
+treasury = "Mobilisation costs a fortune per week."
+standing = "Allies urge restraint."
+progressives = "Marching toward a war over a map error."
+economy = "Thirty thousand workers pulled out of their jobs."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Weakness invites the next patrol. Strength prevents it."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "Their president needs an enemy before his election. Don't audition for the part."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "Mobilisation costs more per week than the entire border budget per year."
 
 [[dilemma.options]]
 label = "Accept the explanation quietly"
-effects = { military = -8, standing = 3, rural = -3 }
+lean = -1
+outcome = "The conscript is buried with honours. The incident is closed. In Durmark, the president tells rallies that Calder 'knew its place'."
+effects = { military = -9, standing = 2, rural = -4 }
+set_flags = ["durmark_appeased"]
+[dilemma.options.why]
+military = "A dead soldier, and no answer."
+standing = "Calm heads are noticed abroad."
+rural = "Border villages feel abandoned."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "Durmark is our second-largest trading partner. Grief is not a foreign policy."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "If we let this go, the next patrol won't make a 'map error'. It'll make a point."
+
+[[dilemma.options]]
+label = "Open a secret back channel"
+lean = 0
+outcome = "Mira Castell flies to a neutral capital with no press. What she brings back is not an apology, but it is a phone number."
+effects = { military = -4, standing = 3, press = -2 }
+set_flags = ["durmark_channel"]
+[dilemma.options.why]
+military = "Officers hear nothing and assume the worst."
+standing = "Quiet diplomacy builds trust."
+press = "'Why is the government silent?'"
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "Give me a week and no cameras. Wars start in public and end in private."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "A soldier is dead and the public sees us doing nothing. Secret diplomacy looks like cowardice until it works."
+
+# ----------------------------------------------------------------------
 
 [[dilemma]]
 id = "durmark_ultimatum"
 title = "Durmark Doubles Down"
 advisor = "foreign"
-requires = { flags = ["durmark_tension"] }
-tags = ["security", "foreign"]
-weight = 20
+requires = { flags = ["mobilised"] }
+weight = 35
+tags = ["security", "foreign", "arc:durmark"]
 text = """
-Durmark has answered your mobilisation with its own. Its foreign minister calls Calder's reserves 'a provocation' and demands they stand down within the week.
+Durmark has answered your mobilisation with its own. Its foreign minister calls Calder's reservists 'a provocation' and demands they stand down within the week. Tanks are on the roads on both sides of Kessel Pass.
 """
 
 [[dilemma.options]]
 label = "Stand down, with face-saving talks"
-effects = { military = -6, standing = 4 }
-clear_flags = ["durmark_tension"]
+lean = -1
+outcome = "Both sides pull back five kilometres. Nobody won; nobody died."
+effects = { military = -7, standing = 4, economy = 2 }
+clear_flags = ["mobilised"]
+[dilemma.options.why]
+military = "Marched up the hill, marched down again."
+standing = "De-escalation praised by allies."
+economy = "Reservists return to their jobs."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "Mutual withdrawal. They blink, we blink, no one dies."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "We mobilised to show we were serious. Standing down shows we weren't."
 
 [[dilemma.options]]
 label = "Hold the line"
-effects = { military = 5, economy = -4, stability = -3, standing = -3 }
-
-[[dilemma.options]]
-label = "Ask our allies for a security guarantee"
-effects = { standing = -2, military = 2, progressives = 2 }
-clear_flags = ["durmark_tension"]
-
-[[dilemma]]
-id = "surveillance_bill"
-title = "Eyes Everywhere"
+lean = 3
+outcome = "The standoff hardens into a frozen front. Shops near the border board their windows."
+effects = { military = 6, economy = -5, stability = -3, standing = -4, treasury = -4 }
+set_flags = ["durmark_standoff"]
+[dilemma.options.why]
+military = "The army stands its ground."
+economy = "Trade with Durmark collapses."
+stability = "The country holds its breath."
+standing = "Allies call it reckless."
+treasury = "The reserves stay mobilised."
+[[dilemma.options.advice]]
 advisor = "interior"
-tags = ["security", "rights"]
+stance = "for"
+text = "They're bluffing. Their army is worse than ours, and their generals know it."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "A frozen front costs as much as a war, without even the illusion of ending."
+
+[[dilemma.options]]
+label = "Ask allies for a security guarantee"
+lean = 1
+outcome = "The bloc grants the guarantee — with conditions on Calder's defence spending and foreign policy."
+effects = { standing = -2, military = 2, progressives = -2, treasury = -3 }
+clear_flags = ["mobilised"]
+set_flags = ["allied_guarantee"]
+[dilemma.options.why]
+standing = "Calder now does what it's told abroad."
+military = "Real deterrence at last."
+progressives = "Signing away sovereignty."
+treasury = "Defence spending commitments."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "A small country survives by choosing its friends well."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "We'll be asked to vote their way in every forum for twenty years."
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "kessel_villages"
+title = "The Frozen Front"
+advisor = "agriculture"
+requires = { flags = ["durmark_standoff"], min_turn = 3 }
+weight = 30
+tags = ["security", "rural", "arc:durmark"]
 text = """
-After a foiled bombing plot, the Interior Ministry wants powers to read encrypted messages without a warrant. Brand says it would have caught the plotters months earlier.
+Durmark artillery has begun 'exercises' within earshot of six Calder border villages. A shell landed in an orchard outside Ternby last night. Nobody was hurt. The villagers want to be evacuated, or protected, or at least told what is happening.
 """
 
 [[dilemma.options]]
-label = "Pass the bill"
-effects = { stability = 5, military = 4, progressives = -10 }
-set_flags = ["surveillance_state"]
+label = "Evacuate the border villages"
+lean = 0
+outcome = "Buses take four thousand people to the capital's sports halls. Many will never go back."
+effects = { treasury = -6, rural = -4, stability = 2, military = -3 }
+[dilemma.options.why]
+treasury = "Housing and feeding four thousand evacuees."
+rural = "Farmers leave their land, maybe for good."
+stability = "Nobody dies in Ternby."
+military = "Officers see it as ceding ground."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "We don't wait for a dead child to act."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "Those families have farmed that land for three hundred years. Move them now and Durmark has won without firing a shot at anyone."
 
 [[dilemma.options]]
-label = "Pass it with judicial oversight"
-effects = { stability = 2, progressives = -2 }
-
-[[dilemma.options]]
-label = "Reject it"
-effects = { progressives = 6, military = -4, stability = -2 }
-
-[[dilemma]]
-id = "surveillance_leak"
-title = "The Whistleblower"
-advisor = "chief_of_staff"
-requires = { flags = ["surveillance_state"], min_turn = 4 }
-tags = ["security", "rights", "scandal"]
-text = """
-An intelligence analyst has leaked proof that the new surveillance powers were used on opposition MPs and two journalists. The analyst is hiding in a foreign embassy.
-"""
-
-[[dilemma.options]]
-label = "Apologise and repeal the powers"
-effects = { progressives = 8, stability = -3, military = -5 }
-clear_flags = ["surveillance_state"]
-
-[[dilemma.options]]
-label = "Blame rogue officials and fire them"
-effects = { progressives = 2, military = -3 }
-
-[[dilemma.options]]
-label = "Charge the leaker with treason"
-effects = { progressives = -10, military = 4, standing = -6 }
-
-[[dilemma]]
-id = "protest_capital"
-title = "The Square Fills Up"
+label = "Station troops in the villages"
+lean = 2
+outcome = "Soldiers dig in among the orchards. The villages become fortresses, and targets."
+effects = { military = 5, rural = 3, treasury = -4, standing = -3 }
+[dilemma.options.why]
+military = "The army defends Calder soil."
+rural = "Villagers feel protected."
+treasury = "Garrisoning the border."
+standing = "Allies see escalation."
+[[dilemma.options.advice]]
 advisor = "interior"
-requires = { max = { stability = 40 } }
-once = false
-cooldown = 6
-weight = 18
-tags = ["security", "unrest"]
+stance = "for"
+text = "Calder defends every metre of Calder."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "Soldiers in villages turn villages into military targets under the laws of war."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.35
+text = "A Durmark shell hits a barn in Ternby used as a barracks. Three soldiers and a farmer's daughter are killed."
+effects = { stability = -6, rural = -5, press = -5, military = 2 }
+
+[[dilemma.options]]
+label = "Offer Durmark a ceasefire line"
+lean = -2
+outcome = "Castell proposes a demilitarised strip five kilometres wide — all of it on Calder's side."
+effects = { standing = 4, military = -8, rural = -6, stability = 3 }
+clear_flags = ["durmark_standoff"]
+[dilemma.options.why]
+standing = "Peace-making is respected abroad."
+military = "Giving up ground without a fight."
+rural = "Six villages become a buffer zone."
+stability = "The shelling stops."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "Five kilometres of orchards for an end to the shelling. Take it."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "The army will never forgive you for giving away land it was ready to defend."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "They're not 'kilometres'. They're people's farms."
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "durmark_provocation"
+title = "The Border Posts Move"
+advisor = "interior"
+requires = { flags = ["durmark_appeased"], min_turn = 5 }
+weight = 30
+tags = ["security", "foreign", "arc:durmark"]
 text = """
-Tens of thousands have occupied Liberty Square. The crowd is peaceful for now, but some are bringing tents and the police chief wants orders tonight.
+Overnight, Durmark border guards moved four boundary posts two hundred metres into Calder's Kessel valley. Durmark's president, re-elected on a wave of nationalism, says the old map was 'a historical error'. Calder's farmers woke up as foreigners on their own fields.
 """
 
 [[dilemma.options]]
-label = "Clear the square by force"
-effects = { stability = 4, progressives = -10, workers = -4, military = 3, standing = -4 }
+label = "Remove the posts by force"
+lean = 3
+outcome = "Calder troops uproot the posts at dawn. Durmark troops watch. Nobody fires. This time."
+effects = { military = 8, rural = 6, standing = -4, stability = -3 }
+[dilemma.options.why]
+military = "The army finally gets to answer."
+rural = "Calder's land, defended."
+standing = "Allies urge both sides to calm down."
+stability = "A week of war fever."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "This is what accepting their 'map error' bought us. No more."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "This is exactly the confrontation their president wants. Don't hand it to him."
 
 [[dilemma.options]]
-label = "Address the crowd yourself"
-effects = { stability = 6, progressives = 4, military = -2 }
-
-[[dilemma.options]]
-label = "Wait them out"
-effects = { stability = -4, economy = -2 }
+label = "Take it to the international court"
+lean = -1
+outcome = "Calder files suit. The case will take four years. The posts stay where they are."
+effects = { standing = 4, rural = -6, military = -5 }
+[dilemma.options.why]
+standing = "The law-abiding small nation."
+rural = "Farmers lose access to their fields for years."
+military = "Lawyers, again, where soldiers were needed."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "We have the maps and the treaties. Let a court say it."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "Four years. These farmers will have lost their harvests, and probably their farms, by then."

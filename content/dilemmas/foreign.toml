@@ -1,129 +1,614 @@
+# ARC: Calder and the world. Boats on the horizon, a trade bloc, an arms
+# deal, a gas deal with an old enemy. Flags: welcomed_refugees,
+# refugee_camps, drowning, in_trade_bloc, arms_to_regime.
+
 [[dilemma]]
 id = "refugee_boats"
 title = "Boats on the Horizon"
 advisor = "foreign"
-tags = ["foreign", "migration"]
+weight = 14
+tags = ["foreign", "migration", "arc:refugees"]
 text = """
-Three thousand people fleeing civil war have arrived on Calder's southern beaches in a week. The coastal towns are overwhelmed and the allied bloc is watching how you respond.
+Three thousand people fleeing a civil war across the sea have landed on Calder's southern beaches in a week. More are coming. The coastal towns are overwhelmed, the bloc is watching how you respond, and a fishing village has started patrolling its own beach at night.
 """
+[[dilemma.callbacks]]
+requires = { flags = ["arms_to_regime"] }
+text = "Several of the refugees tell reporters what they fled: armoured vehicles in their streets. Calder-made ones, from the Halle works."
 
 [[dilemma.options]]
 label = "Welcome them and resettle nationally"
-effects = { standing = 7, progressives = 6, rural = -6, treasury = -5 }
+lean = -3
+outcome = "Refugees are dispersed to towns across Calder. Some towns hold welcome dinners. Others hold meetings."
+effects = { standing = 7, progressives = 6, rural = -7, treasury = -5 }
+set_flags = ["welcomed_refugees"]
+[dilemma.options.why]
+standing = "Calder praised across the bloc."
+progressives = "Humanity first."
+rural = "Small towns told to take strangers without being asked."
+treasury = "Housing, language classes, healthcare."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "They are fleeing a war. There is no version of history where turning them away looks good."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "You're asking towns that lost their own young people to the cities to absorb thousands of strangers overnight."
 
 [[dilemma.options]]
 label = "Process them in camps on the coast"
+lean = 0
+outcome = "Tents go up behind fences at Port Arn. Applications will be processed 'within six months'."
 effects = { treasury = -3, standing = -2, rural = 2 }
+set_flags = ["refugee_camps"]
+[dilemma.options.why]
+treasury = "Running the camps."
+standing = "Camps behind fences make bad photographs."
+rural = "Contained, and somewhere else."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Order first. We need to know who these people are."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "'Six months' in a tent becomes two years. I've seen these camps elsewhere."
 
 [[dilemma.options]]
 label = "Turn the boats back"
+lean = 3
+outcome = "Coastguard vessels escort the boats back out to sea. The landings stop. The bloc summons your ambassador."
 effects = { standing = -10, rural = 6, progressives = -9, military = 2 }
+[dilemma.options.why]
+standing = "A breach of international law, in public."
+rural = "The government protected its borders."
+progressives = "Shameful."
+military = "The coastguard follows orders."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "If we don't stop them now, next month it's thirty thousand."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "That's refoulement. It's illegal, and the bloc will make an example of us."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Someone will drown. Then the coastguard captain will ask who gave the order."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.55
+text = "A boat turned back by the Calder coastguard capsizes in a storm. Thirty-one people drown, eleven of them children."
+effects = { standing = -8, progressives = -8, press = -8 }
+set_flags = ["drowning"]
+
+[[dilemma.options]]
+label = "Pay Durmark to take them"
+lean = 1
+outcome = "Durmark agrees to host the refugees — for a price, and a favour to be named later."
+effects = { treasury = -7, standing = -4, rural = 4, progressives = -5 }
+[dilemma.options.why]
+treasury = "Durmark's price is steep."
+standing = "Outsourcing your obligations to a hostile neighbour."
+rural = "Out of sight."
+progressives = "Paying an autocrat to warehouse people."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "Cheaper than camps, quieter than boats."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "We'd be handing Durmark a lever over us and a humanitarian scandal to pull it with."
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "camp_fire"
+title = "Fire at Port Arn"
+advisor = "justice"
+requires = { flags = ["refugee_camps"], min_turn = 4 }
+weight = 35
+tags = ["migration", "disaster", "arc:refugees"]
+text = """
+A fire swept through the Port Arn camp overnight. Four children died. The camp was built for 800 and housed 2,600. The fire service report says the fire exits were padlocked 'to prevent absconding'.
+"""
+
+[[dilemma.options]]
+label = "Close the camp and resettle everyone"
+lean = -2
+outcome = "Buses take the survivors to towns across Calder. The camp is bulldozed."
+effects = { standing = 5, progressives = 5, rural = -6, treasury = -5 }
+[dilemma.options.why]
+standing = "Doing the right thing, late."
+progressives = "Ending a shameful policy."
+rural = "The resettlement you avoided the first time."
+treasury = "Housing two and a half thousand people."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "We put children behind padlocks. There's no fixing that; only ending it."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "Close it, and every smuggler on the far shore will hear that fire gets you a house."
+
+[[dilemma.options]]
+label = "Rebuild the camp, properly this time"
+lean = 1
+outcome = "A new camp: brick buildings, no padlocks, a school. Still a camp."
+effects = { treasury = -6, standing = -2, progressives = -3 }
+[dilemma.options.why]
+treasury = "Permanent buildings cost money."
+standing = "A camp is a camp, however it's built."
+progressives = "Making detention comfortable rather than ending it."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "The policy wasn't the problem; the overcrowding was. Fix that."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "You're building a better cage and calling it reform."
+
+[[dilemma.options]]
+label = "Prosecute the camp contractor"
+lean = 0
+outcome = "The private security firm running Port Arn is charged with manslaughter. Its directors point at the government contract that told them to lock the doors."
+effects = { press = 2, business = -4, progressives = 2 }
+[dilemma.options.why]
+press = "Accountability, of a kind."
+business = "Government contractors worry they'll be next."
+progressives = "Someone pays."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "They locked the exits. Not us."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "The contract we signed specified 'secure perimeter'. Their lawyers will read it aloud in court."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.6
+text = "At the contractor's trial, the defence reads out a ministry email: 'Whatever it takes to stop absconding.'"
+effects = { press = -8, progressives = -4 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "coastguard_trial"
+title = "Captain Rell"
+advisor = "justice"
+requires = { flags = ["drowning"] }
+weight = 40
+tags = ["migration", "military", "justice", "arc:refugees"]
+text = """
+Prosecutors want to charge Captain Joran Rell, the coastguard officer who turned back the boat that capsized. Rell says he followed your government's orders to the letter. The officer corps has made clear what it thinks of politicians who prosecute soldiers for obeying them.
+"""
+
+[[dilemma.options]]
+label = "Let the prosecution proceed"
+lean = -2
+outcome = "Rell is charged. On the steps of the court he says: 'Ask the President who wrote my orders.'"
+effects = { standing = 5, progressives = 4, military = -12, press = -4 }
+[dilemma.options.why]
+standing = "Calder shows it takes international law seriously."
+progressives = "Accountability for thirty-one deaths."
+military = "An officer prosecuted for following orders."
+press = "Rell's words lead every bulletin."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Unlawful orders are not a defence. That's been settled law for eighty years."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "If you prosecute Rell, no officer will ever follow a hard order from you again."
+
+[[dilemma.options]]
+label = "Pardon Rell and take responsibility"
+lean = 1
+outcome = "You pardon Rell before trial. 'The order was mine,' you say. The bloc opens infringement proceedings against Calder."
+effects = { military = 6, standing = -8, progressives = -6, press = -2 }
+[dilemma.options.why]
+military = "You protected one of their own."
+standing = "Pardoning a man over thirty-one deaths."
+progressives = "Impunity."
+press = "Brave or shameless, depending on the paper."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "He did what we asked. Loyalty runs both ways."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "A pardon before trial means no one ever learns what happened. The families deserve to."
+
+[[dilemma.options]]
+label = "Commission an independent inquiry first"
+lean = 0
+outcome = "A judge-led inquiry is set up. It will report in two years. Both the families and the officers call it a delay."
+effects = { press = -3, military = -3, progressives = -3 }
+[dilemma.options.why]
+press = "'Kicking the boat down the road.'"
+military = "Rell lives under suspicion for two years."
+progressives = "Justice delayed."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Two years takes it past the election."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "The bloc won't wait two years. They'll start their own proceedings."
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "refugee_doctors"
+title = "The Surgeon From Across the Sea"
+advisor = "health"
+requires = { flags = ["welcomed_refugees"], min_turn = 6 }
+weight = 25
+tags = ["health", "migration", "arc:refugees"]
+text = """
+Among the refugees you resettled are 140 doctors and 300 nurses. Rural hospitals are desperate for them. The Medical Association says their qualifications must be re-examined first — a process that takes four years. One refugee surgeon is driving a delivery van in Ternby.
+"""
+
+[[dilemma.options]]
+label = "Fast-track their licences"
+lean = -2
+outcome = "Within months, refugee doctors staff a dozen rural clinics. Waiting lists in the provinces fall by a third."
+effects = { rural = 5, progressives = 3, stability = 2 }
+[dilemma.options.why]
+rural = "The provinces get doctors they haven't had in years."
+progressives = "Integration that works."
+stability = "Public services improve where it matters."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "We have a surgeon driving a van while patients wait a year for operations. That's insanity."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "If one fast-tracked doctor makes a fatal mistake, it'll sink the whole resettlement policy."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.2
+text = "A fast-tracked doctor misdiagnoses a child in a rural clinic. The child survives, but the story goes national."
+effects = { press = -6, rural = -4 }
+
+[[dilemma.options]]
+label = "Fund an accelerated one-year exam"
+lean = -1
+outcome = "A special programme: one year of supervised practice, then full licences."
+effects = { treasury = -4, rural = 2, progressives = 1 }
+[dilemma.options.why]
+treasury = "Training places and supervisors."
+rural = "Doctors, eventually."
+progressives = "A sensible compromise."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Rigorous enough for the Medical Association, fast enough for the clinics."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "A bespoke programme for 440 people? The four-year route already exists and is free to us."
+
+[[dilemma.options]]
+label = "Let the Medical Association decide"
+lean = 1
+outcome = "The four-year process stands. Some of the refugee doctors move on to Durmark, which licenses them in six months."
+effects = { rural = -3, standing = -2 }
+[dilemma.options.why]
+rural = "Clinics stay empty."
+standing = "Durmark gets the doctors."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Professional standards exist for a reason. It isn't the government's job to override them."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "Durmark will license them in six months. We'll have trained them in patience for our rivals."
+
+# ----------------------------------------------------------------------
 
 [[dilemma]]
 id = "trade_bloc"
 title = "Join the Bloc?"
 advisor = "foreign"
+weight = 12
 tags = ["foreign", "economy"]
 text = """
-The Northern Trade Bloc has invited Calder to join. Tariff-free access to a vast market, but bloc rules would open our farms to cheap imports and limit state aid to industry.
+The Northern Trade Bloc has invited Calder to join. Tariff-free access to a market of two hundred million people. But bloc rules would open Calder's farms to cheap imports and ban the state aid that props up half the northern industry.
 """
+[[dilemma.callbacks]]
+requires = { flags = ["allied_guarantee"] }
+text = "Castell notes that the security guarantee Calder accepted during the Durmark crisis came with an expectation: that Calder would say yes to this."
 
 [[dilemma.options]]
 label = "Sign the treaty"
+lean = 1
+outcome = "The treaty is signed in a gilded hall abroad. In Calder, the tractors start their engines."
 effects = { economy = 6, business = 7, standing = 6, rural = -9, workers = -3 }
 set_flags = ["in_trade_bloc"]
+[dilemma.options.why]
+economy = "Access to a vast market."
+business = "Exporters celebrate."
+standing = "Calder at the top table."
+rural = "Farmers exposed to industrial agriculture."
+workers = "State-aided factories face cuts."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "Small countries outside blocs end up as other people's markets."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "You'll be signing the death warrant of every family farm in the Varn valley."
 
 [[dilemma.options]]
 label = "Hold a referendum"
-effects = { stability = -3, progressives = 2 }
-followup = "bloc_referendum"
-followup_in = 2
+lean = -1
+outcome = "The campaign is ugly. It passes 50.6% to 49.4%. Nobody accepts the result."
+effects = { stability = -5, economy = 3, business = 3, rural = -6 }
+set_flags = ["in_trade_bloc"]
+[dilemma.options.why]
+stability = "A country split down the middle."
+economy = "Membership, eventually."
+business = "Relief."
+rural = "The provinces voted no and lost."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "A decision this big should belong to the people, not the cabinet."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "Referendums don't settle questions. They create tribes."
 
 [[dilemma.options]]
 label = "Decline politely"
-effects = { standing = -3, rural = 4, business = -5 }
+lean = -1
+outcome = "Calder stays out. The bloc moves on without you."
+effects = { standing = -4, rural = 4, business = -6, economy = -2 }
+[dilemma.options.why]
+standing = "Calder left out of the room."
+rural = "Farms protected."
+business = "Exporters face tariffs."
+economy = "Investment flows to bloc members instead."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "Our farms, our rules."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "Durmark is applying next year. If they get in and we don't, our exporters are finished."
+[[dilemma.options.callbacks]]
+requires = { flags = ["allied_guarantee"] }
+text = "Because Calder took the bloc's security guarantee and then refused its trade treaty, the bloc's patience runs out."
+effects = { standing = -5, military = -3 }
+
+# ----------------------------------------------------------------------
 
 [[dilemma]]
-id = "bloc_referendum"
-title = "The People Have Spoken"
-advisor = "chief_of_staff"
-followup_only = true
-tags = ["foreign", "economy"]
-text = """
-The referendum on joining the Northern Trade Bloc passed by the narrowest of margins: 50.6%. Rural provinces voted overwhelmingly against. Their governors want you to delay the treaty.
-"""
-
-[[dilemma.options]]
-label = "Sign at once: a mandate is a mandate"
-effects = { economy = 5, business = 5, standing = 5, rural = -10 }
-set_flags = ["in_trade_bloc"]
-
-[[dilemma.options]]
-label = "Sign with farm protections"
-effects = { economy = 3, standing = 2, rural = -3, treasury = -3 }
-set_flags = ["in_trade_bloc"]
-
-[[dilemma]]
-id = "bloc_farm_imports"
+id = "cheap_grain"
 title = "Cheap Grain"
 advisor = "agriculture"
 requires = { flags = ["in_trade_bloc"], min_turn = 6 }
+weight = 30
 tags = ["foreign", "rural"]
 text = """
-Grain from the bloc's mega-farms is undercutting Calder's farmers by a third. Tractors are blocking the ring road around the capital.
+Grain from the bloc's mega-farms is undercutting Calder's farmers by a third. Tractors are blocking the ring road around the capital, and a farmer in the Varn valley has taken his own life. His family has asked that you not attend the funeral.
 """
 
 [[dilemma.options]]
 label = "Subsidise our farmers"
-effects = { treasury = -8, rural = 8, standing = -2 }
+lean = -1
+outcome = "Payments go out within a month. The bloc warns that this breaches state-aid rules."
+effects = { treasury = -8, rural = 8, standing = -3 }
+[dilemma.options.why]
+treasury = "Propping up a whole sector."
+rural = "Farms survive another year."
+standing = "Breaking bloc rules within a year of joining."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "A farm that closes doesn't reopen. Pay now or lose them forever."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "We signed the rules. Breaking them in the first year tells every member what we're worth."
 
 [[dilemma.options]]
 label = "Invoke the bloc's emergency safeguard"
+lean = 0
+outcome = "Calder triggers the safeguard clause. Imports are capped for two years, and the bloc remembers."
 effects = { standing = -5, rural = 5, business = -3 }
+[dilemma.options.why]
+standing = "Using the emergency clause marks you as a troublemaker."
+rural = "Relief, for now."
+business = "Exporters fear retaliation."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "It's in the treaty. It's precisely what the clause is for."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "The bloc will find a way to make our exporters pay for this."
 
 [[dilemma.options]]
-label = "Tell farmers to modernise"
-effects = { rural = -10, business = 3, economy = 2, stability = -3 }
+label = "Tell farmers to modernise or sell"
+lean = 3
+outcome = "You say what economists have said for years. The tractors stay on the ring road for a month."
+effects = { rural = -12, business = 4, economy = 3, stability = -4 }
+[dilemma.options.why]
+rural = "Contempt, as the provinces hear it."
+business = "Efficiency."
+economy = "Cheaper food, more productive land."
+stability = "Blockades and protests across the provinces."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "Small farms can't compete. Paying them to keep losing doesn't save them."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "Say that in Ternby and you'll need an armed escort to leave."
+
+# ----------------------------------------------------------------------
 
 [[dilemma]]
 id = "arms_deal"
 title = "An Awkward Customer"
 advisor = "foreign"
+weight = 12
 tags = ["foreign", "military", "economy"]
 text = """
-A Gulf monarchy wants to buy two hundred armoured vehicles from Calder's state arms works. It would secure thousands of jobs. It would also put Calder-made vehicles on the streets of a regime that shoots protesters.
+A wealthy autocracy wants to buy two hundred armoured vehicles from Calder's state arms works in Halle. It would secure three thousand jobs for a decade. It would also put Calder-made vehicles on the streets of a regime that fired on protesters last spring.
 """
 
 [[dilemma.options]]
 label = "Approve the sale"
-effects = { treasury = 9, workers = 3, military = 3, progressives = -8, standing = -4 }
+lean = 2
+outcome = "Halle's order book is full for a decade. The vehicles ship within the year."
+effects = { treasury = 9, workers = 4, military = 3, progressives = -8, standing = -3 }
+set_flags = ["arms_to_regime"]
+[dilemma.options.why]
+treasury = "A huge export contract."
+workers = "Three thousand jobs secured in Halle."
+military = "The defence industry thrives."
+progressives = "Arming a regime that shoots protesters."
+standing = "Human rights groups take note."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "Three thousand families in Halle. If we don't sell them, someone else will, and Halle closes."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "If those vehicles are used on civilians, Calder is complicit. It's that simple."
+[[dilemma.options.delayed]]
+in_turns = 5
+chance = 0.5
+text = "Footage emerges of Calder-built armoured vehicles firing on protesters in the buyer's capital. The Halle factory logo is clearly visible."
+effects = { standing = -8, progressives = -6, press = -6 }
 
 [[dilemma.options]]
 label = "Approve with end-use monitoring"
-effects = { treasury = 5, progressives = -3, standing = -1 }
+lean = 0
+outcome = "The deal is signed with inspection rights that both sides know will never be used."
+effects = { treasury = 5, workers = 2, progressives = -3, standing = -1 }
+set_flags = ["arms_to_regime"]
+[dilemma.options.why]
+treasury = "A smaller contract; the buyer haggles over the conditions."
+workers = "Most of the jobs."
+progressives = "A fig leaf."
+standing = "Few are fooled."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "Conditions give us leverage. No sale gives us nothing."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Monitoring clauses in arms deals are decoration. Everyone in this room knows it."
+[[dilemma.options.delayed]]
+in_turns = 5
+chance = 0.35
+text = "Calder-made vehicles appear in footage of a crackdown. The 'monitoring' never happened."
+effects = { standing = -6, progressives = -5, press = -6 }
 
 [[dilemma.options]]
 label = "Block it"
-effects = { progressives = 5, workers = -4, military = -3, standing = 2 }
+lean = -2
+outcome = "The sale is refused. The buyer goes to Durmark's arms makers instead. Halle announces 1,200 redundancies."
+effects = { progressives = 5, workers = -6, military = -3, standing = 2 }
+[dilemma.options.why]
+progressives = "Principle over profit."
+workers = "Halle's jobs are gone."
+military = "The defence industry loses its biggest contract."
+standing = "A principled small nation."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Some money you don't take."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "Go to Halle and explain to the welders that their jobs were too immoral to keep."
+
+# ----------------------------------------------------------------------
 
 [[dilemma]]
-id = "summit_invite"
-title = "The Big Table"
+id = "durmark_gas"
+title = "An Offer From Durmark"
 advisor = "foreign"
-tags = ["foreign"]
-requires = { min = { standing = 55 } }
+requires = { flags = ["durmark_channel"], min_turn = 7 }
+weight = 30
+tags = ["foreign", "economy", "arc:durmark"]
 text = """
-Calder has been invited to host next year's regional summit. It is a rare honour for a country our size, and an expensive one.
+Castell's back channel has borne fruit. Durmark offers a fifteen-year gas contract at a third below market price — enough to cut every household's heating bill. The price: Calder must recognise Durmark's claim to the high pastures of the Kessel valley, where the border shooting happened.
 """
 
 [[dilemma.options]]
-label = "Host a lavish summit"
-effects = { treasury = -7, standing = 8, business = 3, progressives = -2 }
+label = "Accept: cheap heat for a few pastures"
+lean = 1
+outcome = "The deal is signed. Heating bills fall in November. The family of the conscript killed at Kessel Pass returns his medal."
+effects = { economy = 7, workers = 5, military = -10, rural = -6, standing = 2 }
+[dilemma.options.why]
+economy = "Cheap energy for industry and homes."
+workers = "Lower heating bills for everyone."
+military = "Trading land where a soldier died."
+rural = "The Kessel farmers lose their summer pastures."
+standing = "A dispute resolved peacefully."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "We trade disputed grazing land for peace and cheap heat. Most countries would bite our hand off."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "A soldier died on that ground. Sell it and the army will never trust you again."
 
 [[dilemma.options]]
-label = "Host a modest one"
-effects = { treasury = -3, standing = 4 }
+label = "Take the gas, refuse the land"
+lean = 0
+outcome = "Castell counters. Durmark withdraws the offer — and the back channel goes quiet."
+effects = { standing = -2, military = 2 }
+[dilemma.options.why]
+standing = "A failed negotiation."
+military = "You held the line on Calder soil."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Calder's land is not a bargaining chip."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "This channel took a year to open. It'll take ten to reopen."
 
 [[dilemma.options]]
-label = "Decline; we have problems at home"
-effects = { standing = -4, workers = 2 }
+label = "Put it to a vote in the Kessel valley"
+lean = -1
+outcome = "The valley votes no, 71%. The rest of Calder grumbles about its heating bills."
+effects = { rural = 4, workers = -3, economy = -2, standing = -1 }
+[dilemma.options.why]
+rural = "The valley got to decide its own fate."
+workers = "No cheaper heating."
+economy = "Expensive energy stays expensive."
+standing = "Durmark is insulted."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "It's their land. Let them say."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "You'll let eleven thousand people veto cheaper heating for four million?"

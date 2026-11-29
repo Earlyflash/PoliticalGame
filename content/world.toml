@@ -8,8 +8,29 @@ leader_title = "President"
 turn_label = "Quarter"
 turns_per_term = 12   # quarters: a 3-year term
 terms = 2
-win_threshold = 50.0
+win_threshold = 48.0   # a plurality governs in a coalition system
 election_noise = 3.0
+
+# How ministers react to being heeded or overruled. Every dilemma comes with
+# ministers arguing for and against options from their department's view.
+[cabinet]
+heeded = 5
+overruled = 8
+sidelined = 2
+resign_below = 20
+max_resignations = 3
+resignation_effects = { press = -10, stability = -3 }
+collapse_text = "A third minister walks out, and this time the others follow. By evening the coalition partners have withdrawn support; by morning Parliament has passed a motion of no confidence. Your government is over."
+
+# Every option carries a hidden lean (-3 left .. +3 right). This models a
+# press that is structurally harsher on left-leaning governments: being
+# 'nice' slowly costs you Press. DESIGN EXPERIMENT — set press_bias_left = 0
+# to switch it off.
+[politics]
+press_bias_left = 0.75
+press_bias_right = 0.0
+bias_every = 2
+min_decisions = 4
 
 # ---------------------------------------------------------------- stats ---
 
@@ -19,7 +40,6 @@ name = "Treasury"
 description = "Money the state can actually spend."
 start = 40
 per_turn = -1
-drift_every = 3
 fail_below = 0
 fail_text = "Calder misses a bond payment. Markets panic, the cabinet resigns, and a technocratic caretaker government is sworn in over your objections."
 
@@ -43,6 +63,12 @@ name = "Standing"
 description = "Calder's reputation and leverage abroad."
 start = 50
 
+[[stats]]
+id = "press"
+name = "Press"
+description = "How the newspapers and broadcasters treat you. Resignations, scandals and cover-ups land here."
+start = 50
+
 # ------------------------------------------------------------- factions ---
 # weight = share of the electorate. Vote share = weighted mean approval.
 
@@ -52,8 +78,8 @@ name = "Workers"
 description = "Unions, factory towns and the service economy."
 start = 54
 weight = 3.0
-per_turn = -1   # incumbency fatigue: -1 every 3 quarters
-drift_every = 3
+per_turn = -1   # incumbency fatigue: -1 every 5 quarters
+drift_every = 5
 
 [[factions]]
 id = "business"
@@ -62,7 +88,7 @@ description = "Employers, investors and the chambers of commerce."
 start = 52
 weight = 2.0
 per_turn = -1
-drift_every = 3
+drift_every = 5
 
 [[factions]]
 id = "rural"
@@ -71,7 +97,7 @@ description = "Farmers, small towns and the provinces."
 start = 52
 weight = 2.0
 per_turn = -1
-drift_every = 3
+drift_every = 5
 
 [[factions]]
 id = "progressives"
@@ -80,7 +106,7 @@ description = "Young, urban and impatient for change."
 start = 54
 weight = 2.0
 per_turn = -1
-drift_every = 3
+drift_every = 5
 
 [[factions]]
 id = "military"
@@ -89,42 +115,61 @@ description = "The officer corps. Few votes, long memories."
 start = 55
 weight = 1.0
 per_turn = -1
-drift_every = 3
+drift_every = 5
 fail_below = 10
 fail_text = "Armoured cars ring the presidential palace at dawn. The generals announce a 'temporary council of national salvation'."
 
-# ------------------------------------------------------------- advisors ---
+# --------------------------------------------------------------- cabinet ---
+# Each minister argues from their department. None of them is simply right.
 
 [[advisors]]
 id = "finance"
 name = "Ines Moravec"
 role = "Minister of Finance"
 faction = "business"
+resign_text = "Ines Moravec resigns, telling reporters she 'can no longer vouch for the public finances of this government'. The bond markets take note."
 
 [[advisors]]
 id = "interior"
 name = "Tomas Brand"
 role = "Minister of the Interior"
 faction = "military"
+resign_text = "Tomas Brand resigns 'to protect the integrity of the security services'. Within a day, unattributed briefings about your 'naivety' fill the papers."
 
 [[advisors]]
 id = "labour"
 name = "Petra Halloran"
 role = "Minister of Labour"
 faction = "workers"
+resign_text = "Petra Halloran resigns in a speech to the union congress. 'I did not come into government to manage decline,' she says, to a standing ovation."
 
 [[advisors]]
 id = "foreign"
 name = "Mira Castell"
 role = "Foreign Minister"
+resign_text = "Mira Castell resigns, citing 'irreconcilable differences on Calder's place in the world'. Three ambassadors cancel meetings that week."
+
+[[advisors]]
+id = "health"
+name = "Dr. Oskar Lind"
+role = "Minister of Health"
+resign_text = "Dr. Oskar Lind resigns and returns to the wards. 'I will not lend a doctor's name to decisions doctors would not make,' he tells the cameras."
+
+[[advisors]]
+id = "agriculture"
+name = "Jonas Wilk"
+role = "Minister of Agriculture and the Regions"
+faction = "rural"
+resign_text = "Jonas Wilk leaves the cabinet and drives home to the provinces. By the weekend he is addressing farmers' rallies — against you."
+
+[[advisors]]
+id = "justice"
+name = "Amara Vos"
+role = "Minister of Justice"
+resign_text = "Amara Vos resigns, publishing her resignation letter in full. It uses the phrase 'the rule of law' eleven times."
 
 [[advisors]]
 id = "chief_of_staff"
 name = "Aldo Fenn"
 role = "Chief of Staff"
-
-[[advisors]]
-id = "agriculture"
-name = "Jonas Wilk"
-role = "Minister of Agriculture"
-faction = "rural"
+resign_text = "Aldo Fenn clears his desk. He has kept every memo, and every journalist in the capital knows it."

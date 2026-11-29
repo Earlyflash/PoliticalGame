@@ -62,6 +62,8 @@ enum Cmd {
     },
     /// List all dilemmas.
     List,
+    /// Print the decision tree (followups + flag links) as Mermaid.
+    Graph,
 }
 
 fn main() -> ExitCode {
@@ -92,6 +94,7 @@ fn main() -> ExitCode {
             targets,
         } => cmd_balance(content, runs, seed, &policies, json, check, &targets),
         Cmd::Play { seed, reveal } => cmd_play(content, seed, reveal),
+        Cmd::Graph => cmd_graph(&content),
         Cmd::List => {
             for d in &content.dilemmas {
                 let kind = if d.followup_only { " (followup)" } else { "" };
@@ -319,6 +322,12 @@ fn cmd_play(content: Arc<Content>, seed: u64, reveal: bool) -> ExitCode {
     );
     let stdin = std::io::stdin();
     let mut lines = stdin.lock().lines();
+    let name = |id: &str| {
+        content
+            .advisor(id)
+            .map(|a| a.name.clone())
+            .unwrap_or_else(|| id.to_string())
+    };
     while !game.is_over() {
         let Some(d) = game.current_dilemma() else {
             break;
@@ -334,12 +343,23 @@ fn cmd_play(content: Arc<Content>, seed: u64, reveal: bool) -> ExitCode {
             .meters()
             .map(|m| format!("{} {}", m.name, game.value(&m.id)))
             .collect();
-        println!("{}\n", meters.join(" | "));
+        println!("{}", meters.join(" | "));
+        let cabinet: Vec<String> = content
+            .world
+            .advisors
+            .iter()
+            .filter(|a| game.in_cabinet(&a.id))
+            .map(|a| format!("{} {}", a.name, game.confidence(&a.id)))
+            .collect();
+        println!("Cabinet confidence: {}\n", cabinet.join(" | "));
         println!("## {}", d.title);
         if let Some(a) = d.advisor.as_deref().and_then(|a| content.advisor(a)) {
-            println!("   — {}, {}", a.name, a.role);
+            println!("   — briefed by {}, {}", a.name, a.role);
         }
-        println!("\n{}\n", d.text.trim());
+        for para in game.briefing() {
+            println!("\n{para}");
+        }
+        println!();
         let opts = game.available_options();
         for (n, (_, c)) in opts.iter().enumerate() {
             let fx = if reveal {
@@ -348,6 +368,13 @@ fn cmd_play(content: Arc<Content>, seed: u64, reveal: bool) -> ExitCode {
                 String::new()
             };
             println!("  [{}] {}{}", n + 1, c.label, fx);
+            for a in game.advice(c) {
+                let mark = match a.stance {
+                    sim::content::Stance::For => "✔",
+                    sim::content::Stance::Against => "✘",
+                };
+                println!("       {mark} {}: \"{}\"", name(&a.advisor), a.text);
+            }
         }
         let pick = loop {
             print!("> ");
@@ -366,13 +393,36 @@ fn cmd_play(content: Arc<Content>, seed: u64, reveal: bool) -> ExitCode {
             println!("pick 1-{} (q to quit)", opts.len());
         };
         let report = game.choose(pick).expect("valid option");
-        println!(
-            "\n→ {}  {}",
-            report.outcome,
-            fmt_fx(&content, &report.changes)
-        );
+        println!("\n→ {}", report.outcome);
+        for c in &report.consequences {
+            let m = content
+                .meter(&c.meter)
+                .map(|m| m.name.as_str())
+                .unwrap_or(&c.meter);
+            println!("   {m} {:+}: {}", c.delta, c.why);
+        }
+        for cb in &report.callbacks {
+            println!("  ↩ {}  {}", cb.text, fmt_fx(&content, &cb.changes));
+        }
+        for r in &report.cabinet {
+            let verb = if r.delta >= 0 {
+                "approves"
+            } else {
+                "is unhappy"
+            };
+            println!(
+                "   ◆ {} {verb} ({:+} confidence)",
+                name(&r.advisor),
+                r.delta
+            );
+        }
         for e in &report.events {
-            println!("  • {}  {}", e.text, fmt_fx(&content, &e.changes));
+            let from = e
+                .origin
+                .as_ref()
+                .map(|o| format!("  [because of: {} — \"{}\"]", o.title, o.choice))
+                .unwrap_or_default();
+            println!("  • {}  {}{from}", e.text, fmt_fx(&content, &e.changes));
         }
         if let Some(el) = &report.election {
             println!(
@@ -388,11 +438,79 @@ fn cmd_play(content: Arc<Content>, seed: u64, reveal: bool) -> ExitCode {
         Some(sim::Ending::LostElection { share, .. }) => {
             println!("GAME OVER\nThe voters have spoken: {share:.1}%. You concede at midnight.")
         }
+        Some(sim::Ending::CabinetCollapse { .. }) => {
+            println!("GAME OVER\n{}", content.world.cabinet.collapse_text)
+        }
         Some(sim::Ending::Retired { terms }) => {
             println!("You leave office after {terms} terms. History will judge.")
         }
         None => {}
     }
+    ExitCode::SUCCESS
+}
+
+/// Mermaid diagram of the decision tree: followups (solid) and flag links
+/// (dashed: an option sets a flag that another dilemma reads).
+fn cmd_graph(content: &Content) -> ExitCode {
+    use std::collections::{BTreeMap, BTreeSet};
+    let mut setters: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for d in &content.dilemmas {
+        for o in &d.options {
+            let mut flags: Vec<&str> = o.set_flags.iter().map(String::as_str).collect();
+            for dl in &o.delayed {
+                flags.extend(dl.set_flags.iter().map(String::as_str));
+            }
+            for cb in &o.callbacks {
+                flags.extend(cb.set_flags.iter().map(String::as_str));
+            }
+            for f in flags {
+                setters.entry(f).or_default().insert(d.id.as_str());
+            }
+        }
+    }
+    println!("```mermaid\nflowchart LR");
+    for d in &content.dilemmas {
+        let shape = if d.followup_only {
+            format!("{}([\"{}\"])", d.id, d.title.replace('"', "'"))
+        } else {
+            format!("{}[\"{}\"]", d.id, d.title.replace('"', "'"))
+        };
+        println!("  {shape}");
+    }
+    let mut edges = BTreeSet::new();
+    for d in &content.dilemmas {
+        for o in &d.options {
+            if let Some(f) = &o.followup {
+                edges.insert(format!(
+                    "  {} -->|{}| {}",
+                    d.id,
+                    o.label.replace('"', "'"),
+                    f
+                ));
+            }
+        }
+        let mut reads: BTreeSet<&str> = BTreeSet::new();
+        reads.extend(d.requires.flags.iter().map(String::as_str));
+        for cb in &d.callbacks {
+            reads.extend(cb.requires.flags.iter().map(String::as_str));
+        }
+        for o in &d.options {
+            for cb in &o.callbacks {
+                reads.extend(cb.requires.flags.iter().map(String::as_str));
+            }
+        }
+        for f in reads {
+            for src in setters.get(f).into_iter().flatten() {
+                if *src != d.id {
+                    edges.insert(format!("  {src} -.->|{f}| {}", d.id));
+                }
+            }
+        }
+    }
+    for e in edges {
+        println!("{e}");
+    }
+    println!("```");
     ExitCode::SUCCESS
 }
 

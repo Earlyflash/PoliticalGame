@@ -43,51 +43,107 @@ faction = "business"            # optional
 approval (+ noise). Below `win_threshold` → game over. Surviving all terms is
 the win condition ("retired").
 
+## `world.toml` — cabinet & politics
+
+```toml
+[cabinet]
+heeded = 5            # confidence gained when you pick an option a minister backed
+overruled = 8         # lost when you pick an option they argued against
+sidelined = 2         # lost when they backed a different option and you ignored it
+resign_below = 20     # resigns at or below this
+max_resignations = 3  # this many resignations = government falls (game over)
+resignation_effects = { press = -10, stability = -3 }
+collapse_text = "..."
+
+[politics]            # DESIGN EXPERIMENT: press bias against left governments
+press_bias_left = 0.75   # press lost per point of average left lean; 0 = off
+press_bias_right = 0.0
+bias_every = 2
+min_decisions = 4
+
+[[advisors]]          # the cabinet
+id = "finance"
+name = "Ines Moravec"
+role = "Minister of Finance"
+confidence = 60       # starting confidence (default 60)
+resign_text = "Shown when they resign."
+```
+
 ## `dilemmas/*.toml`
 
-Any number of files, any sub-folders. Group by theme.
+Any number of files, any sub-folders. One file per story arc. Long text and
+per-meter reasons read best as TOML sub-tables:
 
 ```toml
 [[dilemma]]
 id = "port_strike"
 title = "The Docks Fall Silent"
-advisor = "labour"              # optional, must exist in world.toml
-tags = ["economy", "labour"]
+advisor = "labour"              # who briefs you (optional)
+tags = ["economy", "arc:selm"]
 weight = 10                     # relative draw chance (default 10)
 once = true                     # default true; false = repeatable
 cooldown = 4                    # min turns between repeats (repeatable only)
 followup_only = false           # true = only reachable via `followup`
-text = """2-4 sentences."""
-requires = { min_turn = 3, max_turn = 20, flags = ["x"], not_flags = ["y"],
-             min = { stability = 20 }, max = { treasury = 25 } }
+text = """2-4 sentences. A real dilemma: people on both sides have a point."""
+requires = { min_turn = 3, flags = ["x"], not_flags = ["y"], min = { stability = 20 } }
 
-[[dilemma.options]]             # 2-4 options
+[[dilemma.callbacks]]           # briefing text that only appears if...
+requires = { flags = ["caved_selm"] }
+text = "The nurses' leader reminds everyone you paid the dockers."
+
+[[dilemma.options]]             # 2-5 options
 label = "Meet their demands"
-description = "Optional small print under the button"
-outcome = "Shown after choosing (defaults to label)"
+lean = -2                       # hidden: -3 left .. +3 right
+outcome = "Narrative shown after choosing."
 effects = { treasury = -8, workers = 10 }
-set_flags = ["caved_to_unions"]
+set_flags = ["caved_selm"]      # remember this decision
 clear_flags = []
-delayed = [{ in_turns = 4, text = "Why this happened", effects = { economy = -3 } }]
+confidence = { finance = -10 }  # direct hit to a minister (e.g. blaming them)
 followup = "port_strike_return" # queue another dilemma...
 followup_in = 4                 # ...this many turns later (default 1)
 requires = { ... }              # option hidden unless met
+[dilemma.options.why]           # REQUIRED: a reason for every effect
+treasury = "The state guarantees wages while cranes sit idle."
+workers = "Every union watched the dockers win."
+[[dilemma.options.advice]]      # REQUIRED: >= 1 minister against each option
+advisor = "finance"
+stance = "against"              # "for" | "against"
+text = "Pay this and every union will be at my door by spring."
+[[dilemma.options.delayed]]     # unintended consequences
+in_turns = 5
+chance = 0.7                    # may not happen at all (default 1.0)
+requires = { max = { economy = 40 } }  # checked when due, not when chosen
+text = "Shown with 'because of: <this decision>'"
+effects = { economy = -4 }
+set_flags = []
+[[dilemma.options.callbacks]]   # extra consequences only if the past matches
+requires = { flags = ["dorn_coverup"] }
+text = "Because you buried the Dorn report, Velorum leaks it."
+effects = { press = -12 }
 ```
 
 ### Mechanics notes
 
-- Effects are clamped to `[min, max]`; the UI shows the *actual* change.
+- Effects are clamped to `[min, max]`; the UI shows the *actual* change, each
+  with its `why`.
+- Ministers' reactions: backing an option they argued **for** → `heeded`;
+  **against** → `overruled`; they backed another option → `sidelined`.
+  Resigned ministers stop advising and set flag `resigned_<id>`.
+- Delayed effects and their origin are shown together ("↩ because of …"),
+  so consequences are surprising *before* and legible *after*.
+- Callbacks are evaluated against the state *before* the current choice.
 - Followups take priority over random draws when due.
-- Flags are the way to build story chains and remember past choices.
-- If no dilemma is eligible, the turn passes quietly — `polsim balance`
-  will show this as shorter-than-expected games, so add content.
 
 ## Validator checks (`polsim validate`)
 
 Errors: duplicate/invalid ids, unknown meters/advisors/followups, flags that
-are required but never set, < 2 options, start outside bounds or past a fail
-line, empty text, bad turn ranges.
+are required but never set, < 2 or > 5 options, start outside bounds or past
+a fail line, empty text, bad turn ranges, **an effect without a `why`**,
+**an option no minister argues against**, **fewer than two ministers on a
+dilemma**, **free lunches** (an option with no cost now, later or via the
+past), lean outside -3..3, chance outside (0, 1].
 
-Warnings: overlong text/labels, > 4 options, options with no consequence,
-unreachable followups, every option gated, **Pareto-dominated options**
-(one option is at least as good on every meter — not a real dilemma).
+Warnings: overlong text/labels, missing outcome text, unreachable followups,
+every option gated, **dangling decisions** (a flag set but never read — every
+remembered decision should matter later), **Pareto-dominated options** (one
+option is at least as good on every meter — not a real dilemma).

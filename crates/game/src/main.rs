@@ -4,7 +4,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use eframe::egui::{self, Color32, RichText, Vec2};
-use sim::content::{Effects, MeterRef};
+use sim::content::{Effects, MeterRef, Stance};
 use sim::{Content, Ending, Game, TurnReport};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -51,6 +51,7 @@ const ACCENT: Color32 = Color32::from_rgb(214, 170, 92);
 const GOOD: Color32 = Color32::from_rgb(110, 190, 120);
 const BAD: Color32 = Color32::from_rgb(220, 100, 90);
 const MUTED: Color32 = Color32::from_rgb(150, 150, 160);
+const ECHO: Color32 = Color32::from_rgb(150, 170, 220);
 const CARD: Color32 = Color32::from_rgb(34, 36, 44);
 
 fn main() -> eframe::Result {
@@ -313,7 +314,7 @@ impl LeaderApp {
         });
 
         egui::Panel::left("meters")
-            .exact_size(280.0)
+            .exact_size(300.0)
             .show(ui, |ui| meters_panel(ui, game));
 
         egui::Panel::right("log")
@@ -333,7 +334,7 @@ impl LeaderApp {
                         }
                     }
                     Screen::Report(report) => {
-                        if report_card(ui, &content, report) {
+                        if report_card(ui, game, report) {
                             next = Some(if game.is_over() {
                                 Screen::Over
                             } else {
@@ -356,34 +357,87 @@ impl LeaderApp {
 
 fn meters_panel(ui: &mut egui::Ui, game: &Game) {
     let content = &game.content;
-    ui.add_space(10.0);
-    ui.label(RichText::new("THE NATION").color(MUTED).strong());
-    ui.add_space(4.0);
-    for m in &content.world.stats {
-        meter_bar(
-            ui,
-            &m.name,
-            game.value(&m.id),
-            m.max,
-            m.fail_below,
-            &m.description,
+    egui::ScrollArea::vertical().show(ui, |ui| {
+        ui.add_space(10.0);
+        section(ui, "THE NATION");
+        for m in &content.world.stats {
+            meter_bar(
+                ui,
+                &m.name,
+                game.value(&m.id),
+                m.max,
+                m.fail_below,
+                &m.description,
+            );
+        }
+        ui.add_space(12.0);
+        section(ui, "FACTION APPROVAL");
+        let total: f32 = content.world.factions.iter().map(|f| f.weight).sum();
+        for f in &content.world.factions {
+            let name = format!("{}  ({:.0}% of voters)", f.name, f.weight / total * 100.0);
+            meter_bar(
+                ui,
+                &name,
+                game.value(&f.id),
+                f.max,
+                f.fail_below,
+                &f.description,
+            );
+        }
+        ui.add_space(12.0);
+        section(ui, "CABINET CONFIDENCE");
+        let cab = &content.world.cabinet;
+        for a in &content.world.advisors {
+            if game.in_cabinet(&a.id) {
+                meter_bar(
+                    ui,
+                    &format!("{} · {}", a.name, short_role(&a.role)),
+                    game.confidence(&a.id),
+                    100,
+                    Some(cab.resign_below),
+                    &a.role,
+                );
+            } else {
+                ui.label(
+                    RichText::new(format!("{} — resigned", a.name))
+                        .strikethrough()
+                        .color(MUTED),
+                );
+                ui.add_space(4.0);
+            }
+        }
+        ui.label(
+            RichText::new(format!(
+                "{} of {} resignations brings the government down",
+                game.state.resigned.len(),
+                cab.max_resignations
+            ))
+            .small()
+            .color(if game.state.resigned.is_empty() {
+                MUTED
+            } else {
+                BAD
+            }),
         );
-    }
-    ui.add_space(16.0);
-    ui.label(RichText::new("FACTION APPROVAL").color(MUTED).strong());
+        if !game.state.history.is_empty() {
+            ui.add_space(12.0);
+            section(ui, "YOUR RECORD");
+            ui.label(format!("Seen as: {}", game.lean_label())).on_hover_text(
+                "How commentators read your decisions so far. The press is not neutral about it.",
+            );
+        }
+    });
+}
+
+fn section(ui: &mut egui::Ui, title: &str) {
+    ui.label(RichText::new(title).color(MUTED).strong());
     ui.add_space(4.0);
-    let total: f32 = content.world.factions.iter().map(|f| f.weight).sum();
-    for f in &content.world.factions {
-        let name = format!("{}  ({:.0}% of voters)", f.name, f.weight / total * 100.0);
-        meter_bar(
-            ui,
-            &name,
-            game.value(&f.id),
-            f.max,
-            f.fail_below,
-            &f.description,
-        );
-    }
+}
+
+fn short_role(role: &str) -> &str {
+    role.strip_prefix("Minister of the ")
+        .or_else(|| role.strip_prefix("Minister of "))
+        .unwrap_or(role)
 }
 
 fn meter_bar(ui: &mut egui::Ui, name: &str, value: i32, max: i32, fail: Option<i32>, desc: &str) {
@@ -401,29 +455,47 @@ fn meter_bar(ui: &mut egui::Ui, name: &str, value: i32, max: i32, fail: Option<i
         egui::ProgressBar::new(frac)
             .text(value.to_string())
             .fill(color.gamma_multiply(0.8))
-            .desired_height(14.0),
+            .desired_height(12.0),
     )
     .on_hover_text(desc);
-    ui.add_space(4.0);
+    ui.add_space(3.0);
+}
+
+fn when(game: &Game, turn: u32) -> String {
+    let tpt = game.content.world.game.turns_per_term;
+    format!("T{} Q{}", turn / tpt + 1, turn % tpt + 1)
 }
 
 fn log_panel(ui: &mut egui::Ui, game: &Game) {
     ui.add_space(10.0);
-    ui.label(RichText::new("CHRONICLE").color(MUTED).strong());
-    ui.add_space(4.0);
-    let tpt = game.content.world.game.turns_per_term;
+    section(ui, "CHRONICLE");
     egui::ScrollArea::vertical().show(ui, |ui| {
         for e in game.state.log.iter().rev() {
-            ui.label(
-                RichText::new(format!("T{} Q{}", e.turn / tpt + 1, e.turn % tpt + 1))
-                    .small()
-                    .color(MUTED),
-            );
+            ui.label(RichText::new(when(game, e.turn)).small().color(MUTED));
             ui.label(&e.text);
+            if let Some(o) = &e.origin {
+                ui.label(
+                    RichText::new(format!(
+                        "↩ because of: {} ({})",
+                        o.title,
+                        when(game, o.turn)
+                    ))
+                    .small()
+                    .italics()
+                    .color(ECHO),
+                );
+            }
             changes_row(ui, &game.content, &e.changes);
             ui.add_space(6.0);
         }
     });
+}
+
+fn advisor_name<'a>(content: &'a Content, id: &'a str) -> (&'a str, &'a str) {
+    content
+        .advisor(id)
+        .map(|a| (a.name.as_str(), short_role(&a.role)))
+        .unwrap_or((id, ""))
 }
 
 /// Returns the chosen option index, if one was clicked.
@@ -435,17 +507,24 @@ fn dilemma_card(ui: &mut egui::Ui, game: &Game, estimates: bool) -> Option<usize
         ui.label(RichText::new(&d.title).size(30.0).color(ACCENT));
         if let Some(a) = d.advisor.as_deref().and_then(|a| content.advisor(a)) {
             ui.label(
-                RichText::new(format!("{} · {}", a.name, a.role))
+                RichText::new(format!("Briefing from {} · {}", a.name, a.role))
                     .italics()
                     .color(MUTED),
             );
         }
         ui.add_space(12.0);
-        ui.label(RichText::new(d.text.trim()).size(17.0));
+        for (i, para) in game.briefing().iter().enumerate() {
+            if i == 0 {
+                ui.label(RichText::new(para).size(17.0));
+            } else {
+                ui.add_space(6.0);
+                ui.label(RichText::new(para).size(16.0).italics().color(ECHO));
+            }
+        }
         ui.add_space(20.0);
         for (i, c) in game.available_options() {
             let resp = ui.add_sized(
-                Vec2::new(ui.available_width(), 44.0),
+                Vec2::new(ui.available_width(), 42.0),
                 egui::Button::new(RichText::new(&c.label).size(17.0)),
             );
             if estimates {
@@ -454,27 +533,92 @@ fn dilemma_card(ui: &mut egui::Ui, game: &Game, estimates: bool) -> Option<usize
             if !c.description.is_empty() {
                 ui.label(RichText::new(&c.description).small().color(MUTED));
             }
+            for a in game.advice(c) {
+                let (name, role) = advisor_name(content, &a.advisor);
+                let (mark, color) = match a.stance {
+                    Stance::For => ("✔", GOOD),
+                    Stance::Against => ("✘", BAD),
+                };
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    ui.label(RichText::new(mark).color(color));
+                    ui.label(
+                        RichText::new(format!("{name} ({role}):"))
+                            .color(color)
+                            .strong(),
+                    );
+                    ui.label(RichText::new(format!("“{}”", a.text)).italics());
+                });
+            }
             if resp.clicked() {
                 picked = Some(i);
             }
-            ui.add_space(6.0);
+            ui.add_space(12.0);
         }
     });
     picked
 }
 
 /// Returns true when the player clicks Continue.
-fn report_card(ui: &mut egui::Ui, content: &Content, r: &TurnReport) -> bool {
+fn report_card(ui: &mut egui::Ui, game: &Game, r: &TurnReport) -> bool {
+    let content = &game.content;
     let mut cont = false;
     card(ui, |ui| {
-        ui.label(RichText::new(&r.outcome).size(22.0));
-        ui.add_space(6.0);
-        changes_row(ui, content, &r.changes);
+        ui.label(RichText::new(&r.outcome).size(21.0));
+        if !r.consequences.is_empty() {
+            ui.add_space(14.0);
+            section(ui, "CONSEQUENCES");
+            for c in &r.consequences {
+                consequence_line(ui, content, &c.meter, c.delta, &c.why);
+            }
+        }
+        if !r.callbacks.is_empty() {
+            ui.add_space(14.0);
+            section(ui, "BECAUSE OF WHAT YOU DID BEFORE");
+            for cb in &r.callbacks {
+                ui.label(
+                    RichText::new(format!("↩ {}", cb.text))
+                        .italics()
+                        .color(ECHO),
+                );
+                changes_row(ui, content, &cb.changes);
+            }
+        }
+        if !r.cabinet.is_empty() {
+            ui.add_space(14.0);
+            section(ui, "THE CABINET");
+            for c in &r.cabinet {
+                let (name, role) = advisor_name(content, &c.advisor);
+                let (verb, color) = if c.resigned {
+                    ("has resigned".to_string(), BAD)
+                } else if c.delta >= 0 {
+                    (format!("felt heard ({:+} confidence)", c.delta), GOOD)
+                } else if c.delta == -content.world.cabinet.sidelined {
+                    (format!("was passed over ({:+} confidence)", c.delta), MUTED)
+                } else {
+                    (format!("feels overruled ({:+} confidence)", c.delta), BAD)
+                };
+                ui.label(RichText::new(format!("{name} ({role}) {verb}")).color(color));
+            }
+        }
         if !r.events.is_empty() {
             ui.add_space(14.0);
-            ui.label(RichText::new("Meanwhile…").color(MUTED).strong());
+            section(ui, "MEANWHILE…");
             for e in &r.events {
                 ui.label(format!("• {}", e.text));
+                if let Some(o) = &e.origin {
+                    ui.label(
+                        RichText::new(format!(
+                            "   ↩ A consequence of “{}” — you chose “{}” ({})",
+                            o.title,
+                            o.choice,
+                            when(game, o.turn)
+                        ))
+                        .small()
+                        .italics()
+                        .color(ECHO),
+                    );
+                }
                 changes_row(ui, content, &e.changes);
             }
         }
@@ -504,9 +648,28 @@ fn report_card(ui: &mut egui::Ui, content: &Content, r: &TurnReport) -> bool {
     cont
 }
 
+fn consequence_line(ui: &mut egui::Ui, content: &Content, meter: &str, delta: i32, why: &str) {
+    let name = content
+        .meter(meter)
+        .map(|m| m.name.as_str())
+        .unwrap_or(meter);
+    let color = if delta >= 0 { GOOD } else { BAD };
+    ui.horizontal_wrapped(|ui| {
+        ui.label(
+            RichText::new(format!("{name} {delta:+}"))
+                .color(color)
+                .strong(),
+        );
+        if !why.is_empty() {
+            ui.label(RichText::new(format!("— {why}")).color(MUTED));
+        }
+    });
+}
+
 fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
     let mut back = false;
-    let cfg = &game.content.world.game;
+    let content = &game.content;
+    let cfg = &content.world.game;
     card(ui, |ui| {
         let (title, body) = match &game.state.ending {
             Some(Ending::Retired { terms }) => (
@@ -522,6 +685,20 @@ fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
                     "At the end of term {term} you won just {share:.1}% of the vote. You concede shortly after midnight."
                 ),
             ),
+            Some(Ending::CabinetCollapse { resigned }) => {
+                let names: Vec<&str> = resigned
+                    .iter()
+                    .map(|r| advisor_name(content, r).0)
+                    .collect();
+                (
+                    "Your cabinet has abandoned you".to_string(),
+                    format!(
+                        "{}\n\nResigned: {}.",
+                        content.world.cabinet.collapse_text,
+                        names.join(", ")
+                    ),
+                )
+            }
             Some(Ending::Collapse { text, .. }) => {
                 ("Your government has fallen".to_string(), text.clone())
             }
@@ -531,7 +708,14 @@ fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
         ui.add_space(10.0);
         ui.label(RichText::new(body).size(17.0));
         ui.add_space(16.0);
-        ui.label(RichText::new(format!("Quarters served: {}", game.state.turn)).color(MUTED));
+        ui.label(
+            RichText::new(format!(
+                "Quarters served: {} · Remembered as: {}",
+                game.state.turn,
+                game.lean_label()
+            ))
+            .color(MUTED),
+        );
         for el in &game.state.elections {
             ui.label(
                 RichText::new(format!(
@@ -541,6 +725,19 @@ fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
                     if el.won { "✔" } else { "✘" }
                 ))
                 .color(MUTED),
+            );
+        }
+        ui.add_space(14.0);
+        section(ui, "THE DECISIONS THAT DEFINED YOU");
+        for o in &game.state.history {
+            ui.label(
+                RichText::new(format!(
+                    "{}  {} — {}",
+                    when(game, o.turn),
+                    o.title,
+                    o.choice
+                ))
+                .small(),
             );
         }
         ui.add_space(20.0);

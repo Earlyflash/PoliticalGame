@@ -7,8 +7,8 @@
 max_never_fired = 0
 # An option a competent bot picks ~always means the dilemma isn't a dilemma.
 # RATCHET: this is the current baseline. Lower it whenever content improves;
-# never raise it. Long-term target: 3.
-max_dominant_options = 16
+# never raise it. Long-term target: 2.
+max_dominant_options = 6
 
 [policy.random]
 # Mashing buttons should usually lose.
@@ -20,8 +20,9 @@ min_win_rate = 0.30
 max_win_rate = 0.85
 # Games shouldn't end in the first few quarters for a careful player.
 min_mean_turns = 12.0
-# No single way to lose should dominate.
-max_single_cause = 0.45
+# No single way to lose should dominate. Losing the second election is the
+# natural main failure of a political career, so it gets a little headroom.
+max_single_cause = 0.55
 
 [policy.populist]
 # Chasing votes while ignoring the books should be risky.
