@@ -61,19 +61,18 @@ Content-only, all in `content/dilemmas/labour.toml`.
   Emil Varga, setting `selm_martyr`. That makes `selm_memorial` reachable
   from two choices, and its "The order was mine" option still reads true.
 
-Greedy, 3000 runs (before → after):
+Greedy, 3000 runs, measured after rebasing onto main at 4657b39 (before → after):
 
 | | before | after |
 |---|---|---|
-| port_strike top-option share | 0.938 (compromise) | 0.837 (compromise); meet 0.107 |
-| rail_strike fired | 15 | 244 |
-| selm_memorial fired | 2 | 42 |
-| port_strike_return fired | 2383 | 2120 |
-| win rate | 45.7% | 42.1% |
-| lost_election:term2 | 50.0% | 52.9% (max 55%) |
-| dominant options | 6 | 4 |
+| port_strike top-option share | 0.913 (compromise) | 0.806 (compromise); meet 0.126 |
+| rail_strike fired | 32 | 208 |
+| selm_memorial fired | 2 | 37 |
+| port_strike_return fired | 2161 | 1908 |
+| win rate | 43.3% | 40.9% |
+| lost_election:term2 | 51.3% | 53.2% (max 55%) |
+| dominant options | 1 | 1 |
 
-`max_dominant_options` was tightened from 6 to 5 (populist still has 5).
 A careful player now pays for Selm whichever way they go, so the greedy win
-rate dropped about 3.6 points, and term-2 election losses moved closer to
+rate dropped about 2.4 points, and term-2 election losses moved closer to
 their cap. Reducing the compromise's vote-faction hits kept the drop small.
