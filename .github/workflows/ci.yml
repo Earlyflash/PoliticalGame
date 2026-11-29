@@ -1,18 +1,29 @@
-name: CI
+name: Build and test
 
+# Every PR and every push to main. The two "gates (...)" jobs are the checks
+# the main ruleset requires, so their names must stay exactly
+# "gates (ubuntu-latest)" and "gates (windows-latest)". Rename them only
+# together with the ruleset's required checks.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
-# A new push to a PR cancels its older, still-running checks.
+# A new push to a PR cancels its older, still-running checks. Runs on main
+# are never cancelled: they save the build cache every PR restores from, and
+# they produce the tester builds.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
+  # CI never runs a debugger: skipping debug info makes builds and the cache
+  # noticeably smaller and faster. Release builds are unaffected.
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
 
 # Read-only token: these jobs never write to the repo.
 permissions:
@@ -23,14 +34,15 @@ jobs:
   # balance ratchet and the decision tree to the release PR, so parallel PRs
   # don't conflict. Warn (not fail) when a PR edits them anyway.
   hot-files:
-    name: shared files untouched
+    name: Shared files untouched (changelog, balance.toml, decision tree)
     if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'chore/release-')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out code
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Check
+      - name: Warn if this PR edits release-only files
         shell: bash
         run: |
           base="${{ github.event.pull_request.base.sha }}"
@@ -46,6 +58,8 @@ jobs:
             fi
           done
 
+  # The quality gate: format, clippy -D warnings, tests, content validation
+  # and the 3,000-game balance simulation (scripts/check.sh), on both OSes.
   check:
     name: gates (${{ matrix.os }})
     strategy:
@@ -54,13 +68,14 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out code
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       # PRs that only touch ideas/, docs/ or Markdown skip the build but still
       # report success under the same (required) check names. Changelog
       # fragments and anything under content/ always get the full gate.
-      - name: Detect code changes
+      - name: Skip the build if this PR only changes docs or ideas
         id: changes
         shell: bash
         run: |
@@ -74,36 +89,69 @@ jobs:
             fi
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Rust (stable, with rustfmt and clippy)
         if: steps.changes.outputs.code == 'true'
+        uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      # Only main saves the cache; PRs restore main's. PR caches can't be
+      # shared between PRs anyway, and would evict main's from the 10 GB quota.
+      - name: Restore Rust build cache
         if: steps.changes.outputs.code == 'true'
-      - name: Linux GUI build deps
+        uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install Linux GUI libraries
         if: runner.os == 'Linux' && steps.changes.outputs.code == 'true'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev
-      - name: Quality gates
+      - name: Format, clippy, tests, validate content, balance (3,000 games)
         if: steps.changes.outputs.code == 'true'
         shell: bash
         run: ./scripts/check.sh
-      - name: Package
-        if: steps.changes.outputs.code == 'true'
-        shell: bash
-        run: ./scripts/package.sh
       # The decision tree is committed only at release, so CI publishes the
       # current one with every build.
-      - name: Decision tree
+      - name: Generate the decision tree
         if: runner.os == 'Linux' && steps.changes.outputs.code == 'true'
         run: scripts/gen-docs.sh
-      - uses: actions/upload-artifact@v4
+      - name: Upload the decision tree
         if: runner.os == 'Linux' && steps.changes.outputs.code == 'true'
+        uses: actions/upload-artifact@v4
         with:
           name: decision-tree
           path: docs/DECISION_TREE.md
           retention-days: 30
-      - uses: actions/upload-artifact@v4
-        if: steps.changes.outputs.code == 'true'
+
+  # Optimised game builds (LTO) for testers, from main only: they take as long
+  # as the gates and PRs don't need them. Tagged releases are built by
+  # release.yml. Run this workflow by hand (Actions > Build and test > Run
+  # workflow) to get one from any branch.
+  package:
+    # No matrix value in the name: GitHub appends "(ubuntu-latest)" etc. itself,
+    # and a skipped job on a PR then shows as plain "Tester build".
+    name: Tester build
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+      - name: Restore Rust build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install Linux GUI libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev
+      - name: Build the game in release mode and package it
+        shell: bash
+        run: ./scripts/package.sh
+      - name: Upload the tester build
+        uses: actions/upload-artifact@v4
         with:
           name: leader-${{ runner.os }}
           path: dist/

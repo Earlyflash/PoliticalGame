@@ -1,4 +1,4 @@
-name: PR title
+name: PR title format
 
 # The PR title becomes the squash-merge commit message, so it must be a
 # Conventional Commit (see CONTRIBUTING.md).
@@ -16,7 +16,7 @@ jobs:
     name: PR title is a Conventional Commit
     runs-on: ubuntu-latest
     steps:
-      - name: Check title
+      - name: Check the title starts with a type such as feat, fix or chore
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: |
