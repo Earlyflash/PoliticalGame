@@ -11,6 +11,13 @@ is cut, rename **Unreleased** to the version and date, and start a new empty
 
 ## [Unreleased]
 
+### Changed
+
+- The Selm docks strike is a harder call: the phased compromise can now
+  unravel into wildcat walkouts or lose freight to Durmark, and standing back
+  can end in a docker's death. The rest of the Selm arc (the rail strike, the
+  nurses' ballot, Emil Varga's mother) now turns up far more often.
+
 ### Added
 
 - The flood season: a three-dilemma arc in which the Varn bursts its banks.
