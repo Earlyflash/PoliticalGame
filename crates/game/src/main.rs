@@ -36,6 +36,8 @@ struct Args {
     poll: Option<String>,
     /// Resume the saved game straight away, skipping the title screen.
     resume: bool,
+    /// With `--screenshot`, capture the splash instead of the main menu.
+    splash: bool,
     screenshot: Option<std::path::PathBuf>,
 }
 
@@ -52,10 +54,11 @@ impl Args {
                 "--hidden-stats" => a.hidden_stats = true,
                 "--poll" => a.poll = it.next(),
                 "--continue" => a.resume = true,
+                "--splash" => a.splash = true,
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--screenshot out.png]"
                     );
                     std::process::exit(0);
                 }
@@ -103,6 +106,7 @@ struct LeaderApp {
     shot_done: Arc<AtomicBool>,
     shot_requested: bool,
     portraits: Portraits,
+    title: screens::TitleState,
 }
 
 impl LeaderApp {
@@ -180,6 +184,7 @@ impl LeaderApp {
                 shot_done: Arc::default(),
                 shot_requested: false,
                 portraits,
+                title: Default::default(),
             },
             Err(e) => Self {
                 content: None,
@@ -193,6 +198,7 @@ impl LeaderApp {
                 shot_done: Arc::default(),
                 shot_requested: false,
                 portraits,
+                title: Default::default(),
             },
         }
     }
