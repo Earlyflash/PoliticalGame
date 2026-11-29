@@ -126,16 +126,14 @@ jobs:
   # release.yml. Run this workflow by hand (Actions > Build and test > Run
   # workflow) to get one from any branch.
   package:
-    name: Tester build (${{ matrix.label }})
+    # No matrix value in the name: GitHub appends "(ubuntu-latest)" etc. itself,
+    # and a skipped job on a PR then shows as plain "Tester build".
+    name: Tester build
     if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            label: Linux
-          - os: windows-latest
-            label: Windows
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out code
