@@ -1,0 +1,54 @@
+# Contributing
+
+`CLAUDE.md` is the contract for game rules, content and determinism. This file
+covers how changes get into `main`. Humans and automation agents follow the
+same rules.
+
+## Branches
+
+- Name every branch after its feature: `feat/<feature>` for new work,
+  `bugfix/<feature>` for fixes (e.g. `feat/flood-arc`, `bugfix/approval-clamp`).
+- Never use auto-generated names such as `claude/...` or `auto/...`.
+- Branch from the latest `main`, and rebase on `main` before asking for review.
+- Never force-push `main`. Force-pushing your own feature branch after a rebase
+  is fine.
+
+## Commits and PR titles
+
+Use [Conventional Commits](https://www.conventionalcommits.org/):
+
+| Type | For |
+|---|---|
+| `feat:` | New gameplay, content or features |
+| `fix:` | Bug fixes |
+| `docs:` | Documentation only |
+| `refactor:` | Code changes that don't change behaviour |
+| `test:` | Adding or fixing tests |
+| `chore:` | Tooling, CI, dependencies, repo housekeeping |
+
+An optional scope is fine (`feat(content): add flood arc`), and `!` marks a
+breaking change (`feat!: new save format`). The PR title must follow the same
+format, because it becomes the squash-merge commit message. CI checks it.
+
+## Pull requests
+
+- One idea or fix per PR. Keep it small and focused.
+- Fill in the PR template: what changed, before/after
+  `polsim balance --json` numbers, and a screenshot for UI changes.
+- `./scripts/check.sh` must pass, locally and in CI.
+- Add user-facing changes to `CHANGELOG.md` under **Unreleased**.
+- Merging is manual and code changes always get human review.
+- PRs are squash-merged, and the branch is deleted after merge.
+
+## Hygiene
+
+- Never commit secrets, `.env` files, keys or build output (`target/`,
+  `dist/`). Keep `.gitignore` current when you add tooling that writes files.
+
+## Releases
+
+- Versions follow [SemVer](https://semver.org/) and are tagged `vMAJOR.MINOR.PATCH`
+  (first release: `v0.1.0`).
+- To release: move the **Unreleased** entries in `CHANGELOG.md` under the new
+  version and date, merge that, then tag the merge commit
+  (`git tag -a v0.1.0 -m "v0.1.0" && git push origin v0.1.0`).

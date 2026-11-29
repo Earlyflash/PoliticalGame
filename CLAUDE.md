@@ -50,6 +50,14 @@ to be done by automated agents; this file is their contract.
    then look at the PNG. In a headless/cloud environment prefix with
    `xvfb-run -a` (see `scripts/cloud-setup.sh`).
 
+9. **Git standards** (full version in `CONTRIBUTING.md`): branch
+   `feat/<feature>` or `bugfix/<feature>`, never `claude/...` or `auto/...`;
+   Conventional Commits for commits and PR titles (`feat:`, `fix:`, `docs:`,
+   `refactor:`, `test:`, `chore:`); one small PR per idea using
+   `.github/pull_request_template.md`; rebase on `main` before review; add
+   user-facing changes to `CHANGELOG.md` under Unreleased. PRs are
+   squash-merged by a human. Never commit secrets or build output.
+
 ## Useful commands
 
 ```sh

@@ -1,0 +1,22 @@
+# Changelog
+
+All notable user-facing changes to The Weight of Office are recorded here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and releases are tagged with [Semantic Versioning](https://semver.org/)
+(`v0.1.0`, `v0.2.0`, ...).
+
+Add an entry under **Unreleased** in the same PR as the change. When a release
+is cut, rename **Unreleased** to the version and date, and start a new empty
+**Unreleased** section above it.
+
+## [Unreleased]
+
+### Added
+
+- Cabinet advice: ministers argue for and against each option from their brief.
+- Unintended consequences: delayed effects that can land quarters later, shown
+  with "because of ..." so you can see what caused them.
+- Linked decision tree: earlier choices set flags that later dilemmas read.
+- First playable prototype: the Republic of Calder, a dilemma each quarter, a
+  coalition to keep together and two terms to survive. Desktop GUI (`leader`)
+  for Windows and Linux, plus a terminal player in `polsim`.

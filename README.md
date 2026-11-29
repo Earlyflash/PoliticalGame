@@ -27,6 +27,9 @@ Linux build deps (Debian/Ubuntu): `libxkbcommon-dev libwayland-dev libx11-dev`.
   [automation pipeline](docs/AUTOMATION.md)
 - `ideas/` — backlog the automation loop works from
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for branch, commit and PR rules, and
+[CHANGELOG.md](CHANGELOG.md) for what has changed.
+
 ## Packaging
 
 ```sh

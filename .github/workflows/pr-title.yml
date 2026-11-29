@@ -1,0 +1,25 @@
+name: PR title
+
+# The PR title becomes the squash-merge commit message, so it must be a
+# Conventional Commit (see CONTRIBUTING.md).
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+jobs:
+  conventional-commit:
+    name: PR title is a Conventional Commit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          re='^(feat|fix|docs|refactor|test|chore)(\([a-z0-9-]+\))?!?: .+'
+          if [[ "$TITLE" =~ $re ]]; then
+            echo "ok: $TITLE"
+          else
+            echo "::error::PR title must follow Conventional Commits, e.g. 'feat: add flood arc'. Got: $TITLE"
+            exit 1
+          fi
