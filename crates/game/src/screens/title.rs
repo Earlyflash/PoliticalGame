@@ -1,7 +1,8 @@
 //! The title screen.
 
 use crate::LeaderApp;
-use crate::style::{ACCENT, MUTED};
+use crate::save::SaveSlot;
+use crate::style::{ACCENT, BAD, MUTED};
 use crate::widgets::big_button;
 use eframe::egui::{self, RichText};
 
@@ -11,6 +12,7 @@ impl LeaderApp {
             return;
         };
         let mut start = false;
+        let mut resume = false;
         egui::CentralPanel::default().show(ui, |ui| {
             ui.vertical_centered(|ui| {
                 ui.add_space(ui.available_height() * 0.25);
@@ -25,12 +27,28 @@ impl LeaderApp {
                     .color(MUTED),
                 );
                 ui.add_space(40.0);
-                if big_button(ui, "Take the oath").clicked() {
+                if let SaveSlot::Ready(summary) = &self.save_slot {
+                    if big_button(ui, "Continue").clicked() {
+                        resume = true;
+                    }
+                    ui.label(RichText::new(summary).small().color(MUTED));
+                    ui.add_space(8.0);
+                }
+                let oath = if matches!(self.save_slot, SaveSlot::Ready(_)) {
+                    "Take the oath (new game)"
+                } else {
+                    "Take the oath"
+                };
+                if big_button(ui, oath).clicked() {
                     start = true;
                 }
                 ui.add_space(8.0);
                 if big_button(ui, "Quit").clicked() {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+                if let SaveSlot::Unusable(why) = &self.save_slot {
+                    ui.add_space(16.0);
+                    ui.label(RichText::new(why).color(BAD));
                 }
                 ui.add_space(30.0);
                 ui.label(
@@ -43,7 +61,9 @@ impl LeaderApp {
                 );
             });
         });
-        if start {
+        if resume {
+            self.continue_game();
+        } else if start {
             self.new_game();
         }
     }

@@ -1,0 +1,118 @@
+//! Save games. Pure conversion to and from JSON text: reading and writing
+//! files is the front-end's job, so the sim stays free of I/O.
+//!
+//! A save is versioned twice:
+//! - `format` is the shape of this file. Bump [`SAVE_FORMAT`] whenever
+//!   `GameState` changes in a way old saves can't be read into (new fields
+//!   with `#[serde(default)]` don't need a bump), and add a migration in
+//!   [`SaveGame::from_json`] if old saves should keep working.
+//! - `content_version` is [`Content::version`]: a save made against
+//!   different content is refused, because dilemma ids, meters and odds
+//!   may no longer mean what they did.
+
+use crate::content::Content;
+use crate::game::{Game, GameState};
+use serde::{Deserialize, Serialize};
+use std::fmt;
+use std::sync::Arc;
+
+/// The current save file format.
+pub const SAVE_FORMAT: u32 = 1;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SaveGame {
+    pub format: u32,
+    pub content_version: String,
+    /// The seed the game was started with. Also in `state`; kept here so a
+    /// save can be identified without reading the whole state.
+    pub seed: u64,
+    pub state: GameState,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SaveError {
+    /// The text is not a save file at all.
+    Corrupt(String),
+    /// Written by a newer (or unknown) version of the game.
+    UnknownFormat { found: u32 },
+    /// The game's content has changed since this save was made.
+    ContentChanged { saved: String, current: String },
+    /// The save refers to things the content doesn't have.
+    Inconsistent(String),
+}
+
+impl fmt::Display for SaveError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SaveError::Corrupt(e) => write!(f, "the save file is damaged ({e})"),
+            SaveError::UnknownFormat { found } => write!(
+                f,
+                "the save file is format {found}, but this build reads format {SAVE_FORMAT}"
+            ),
+            SaveError::ContentChanged { saved, current } => write!(
+                f,
+                "the save was made with different game content ({saved}, now {current})"
+            ),
+            SaveError::Inconsistent(e) => write!(f, "the save doesn't match the content ({e})"),
+        }
+    }
+}
+
+impl std::error::Error for SaveError {}
+
+/// Just enough of a save to decide how to read the rest.
+#[derive(Deserialize)]
+struct Header {
+    format: u32,
+}
+
+impl SaveGame {
+    pub fn to_json(&self) -> String {
+        serde_json::to_string_pretty(self).expect("game state always serialises")
+    }
+
+    pub fn from_json(text: &str) -> Result<Self, SaveError> {
+        let header: Header =
+            serde_json::from_str(text).map_err(|e| SaveError::Corrupt(e.to_string()))?;
+        if header.format != SAVE_FORMAT {
+            return Err(SaveError::UnknownFormat {
+                found: header.format,
+            });
+        }
+        serde_json::from_str(text).map_err(|e| SaveError::Corrupt(e.to_string()))
+    }
+}
+
+impl Game {
+    /// Snapshot this game for saving.
+    pub fn to_save(&self) -> SaveGame {
+        SaveGame {
+            format: SAVE_FORMAT,
+            content_version: self.content.version().to_string(),
+            seed: self.state.seed,
+            state: self.state.clone(),
+        }
+    }
+
+    /// Resume a saved game. Refuses saves made against other content.
+    pub fn from_save(content: Arc<Content>, save: SaveGame) -> Result<Game, SaveError> {
+        if save.format != SAVE_FORMAT {
+            return Err(SaveError::UnknownFormat { found: save.format });
+        }
+        if save.content_version != content.version() {
+            return Err(SaveError::ContentChanged {
+                saved: save.content_version,
+                current: content.version().to_string(),
+            });
+        }
+        if let Some(id) = &save.state.current
+            && content.dilemma(id).is_none()
+        {
+            return Err(SaveError::Inconsistent(format!("unknown dilemma `{id}`")));
+        }
+        Ok(Game {
+            content,
+            state: save.state,
+        })
+    }
+}
