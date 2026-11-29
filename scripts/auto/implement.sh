@@ -34,7 +34,11 @@ $(cat "$ROOT/$IDEA")
 
 When done: \`git mv $IDEA ideas/done/\` and append a short "## Outcome"
 section to it describing what you changed and the before/after balance
-numbers. Iterate until ./scripts/check.sh passes. Do not commit.
+numbers. If players would notice the change, describe it in a new file
+\`changes/${SLUG#[0-9][0-9][0-9][0-9]-}.md\` (format: changes/README.md); never
+edit CHANGELOG.md. Don't edit balance.toml or docs/DECISION_TREE.md: both
+are updated at release, and PRs that touch them conflict with each other.
+Iterate until ./scripts/check.sh passes. Do not commit.
 PROMPT
 )"
 
@@ -51,6 +55,9 @@ fi
   --history "reports/history/${SLUG}.jsonl" \
   --commit "$(git rev-parse --short=9 "$BASE")" --label "$SLUG" \
   --date "$(date -u +%F)" > /tmp/after-$SLUG.json
+# Shared files are updated at release; keeping them out of the PR is what
+# stops parallel PRs conflicting.
+git checkout -q -- docs/DECISION_TREE.md CHANGELOG.md 2>/dev/null || true
 git add -A
 git commit -q -m "feat: implement idea ${SLUG}
 

@@ -15,6 +15,33 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # PRs add changes/<name>.md instead of editing CHANGELOG.md, and leave the
+  # balance ratchet and the decision tree to the release PR, so parallel PRs
+  # don't conflict. Warn (not fail) when a PR edits them anyway.
+  hot-files:
+    name: shared files untouched
+    if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'chore/release-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check
+        shell: bash
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          changed="$(git diff --name-only "$base"...HEAD)"
+          for f in CHANGELOG.md docs/DECISION_TREE.md balance.toml; do
+            if grep -qx "$f" <<<"$changed"; then
+              case "$f" in
+                CHANGELOG.md) why="add a fragment in changes/ instead (changes/README.md)" ;;
+                docs/DECISION_TREE.md) why="it is regenerated at release; drop it from this PR" ;;
+                balance.toml) why="ratchets tighten at release; only edit targets deliberately" ;;
+              esac
+              echo "::warning file=$f::This PR edits $f: $why."
+            fi
+          done
+
   check:
     name: gates (${{ matrix.os }})
     strategy:
@@ -24,20 +51,55 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # PRs that only touch ideas/, docs/ or Markdown skip the build but still
+      # report success under the same (required) check names. Changelog
+      # fragments and anything under content/ always get the full gate.
+      - name: Detect code changes
+        id: changes
+        shell: bash
+        run: |
+          code=true
+          if [[ "${{ github.event_name }}" == pull_request ]]; then
+            files="$(git diff --name-only "${{ github.event.pull_request.base.sha }}"...HEAD)"
+            other="$(grep -Ev '^(ideas/|docs/)|^[^/]+\.md$|^\.github/[^/]+\.md$|^\.github/ISSUE_TEMPLATE/' <<<"$files" | grep -Ev '^$' || true)"
+            if [[ -n "$files" && -z "$other" ]]; then
+              code=false
+              echo "::notice::Docs/ideas-only PR: skipping build, tests and balance."
+            fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.changes.outputs.code == 'true'
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+        if: steps.changes.outputs.code == 'true'
       - name: Linux GUI build deps
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && steps.changes.outputs.code == 'true'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev
       - name: Quality gates
+        if: steps.changes.outputs.code == 'true'
         shell: bash
         run: ./scripts/check.sh
       - name: Package
+        if: steps.changes.outputs.code == 'true'
         shell: bash
         run: ./scripts/package.sh
+      # The decision tree is committed only at release, so CI publishes the
+      # current one with every build.
+      - name: Decision tree
+        if: runner.os == 'Linux' && steps.changes.outputs.code == 'true'
+        run: scripts/gen-docs.sh
       - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux' && steps.changes.outputs.code == 'true'
+        with:
+          name: decision-tree
+          path: docs/DECISION_TREE.md
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: steps.changes.outputs.code == 'true'
         with:
           name: leader-${{ runner.os }}
           path: dist/
