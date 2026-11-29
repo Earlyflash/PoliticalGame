@@ -34,9 +34,17 @@ git commit -am "chore: release v0.2.0"
 git push -u origin chore/release-v0.2.0   # open a PR, let CI pass, squash-merge it
 
 git switch main && git pull
-git tag -a v0.2.0 -m "v0.2.0"
-git push origin v0.2.0               # starts the Release workflow
+scripts/tag-release.sh 0.2.0         # asks y/N, then tags and pushes: starts the Release workflow
 ```
+
+`scripts/tag-release.sh` runs on your own machine, since cloud sessions can't
+push tags. The version is optional (`0.2.0` or `v0.2.0`); without it the
+script bumps the patch number of the latest `vX.Y.Z` tag (`v0.0.1` → `v0.0.2`).
+Before it asks, it checks that you are on `main` with a clean tree and no
+unpushed or unpulled commits, that the tag is new locally and on `origin`,
+and that `Cargo.toml` and `CHANGELOG.md` are at that version (the same checks
+as the workflow's verify job), so a tag that would fail is never pushed. By
+hand it is `git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0`.
 
 `prepare-release.sh` does, in one commit, everything PRs no longer do (so
 they don't conflict with each other):

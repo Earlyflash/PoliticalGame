@@ -64,6 +64,7 @@ format, because it becomes the squash-merge commit message. CI checks it.
 - Versions follow [SemVer](https://semver.org/) and are tagged `vMAJOR.MINOR.PATCH`
   (first release: `v0.1.0`).
 - To release: run `scripts/prepare-release.sh <version>`, merge that PR,
-  then tag the merge commit (`git tag -a v0.1.0 -m "v0.1.0" && git push origin v0.1.0`).
+  then tag the merge commit from your own machine with `scripts/tag-release.sh [version]`
+  (no version means the latest tag's patch + 1; it asks before pushing).
   The Release workflow builds Windows and Linux archives and publishes a
   GitHub Release. Full steps in [RELEASING.md](RELEASING.md). Agents never push tags.
