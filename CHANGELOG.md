@@ -13,6 +13,10 @@ is cut, rename **Unreleased** to the version and date, and start a new empty
 
 ### Added
 
+- Ministers appear as pixel-art characters. Briefings and advice are shown as
+  speech bubbles: green from the left when a minister backs an option, red
+  from the right when they oppose it. Placeholder portraits for now; drop a
+  PNG into `content/portraits/` to replace one.
 - Save and continue: the game autosaves after every decision, and the title
   screen offers **Continue** to resume on the same quarter and dilemma. The
   save is cleared when the game ends. Saves live in `~/.local/share/the-weight-of-office/`
