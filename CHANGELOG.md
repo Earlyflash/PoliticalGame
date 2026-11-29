@@ -24,3 +24,10 @@ is cut, rename **Unreleased** to the version and date, and start a new empty
 - First playable prototype: the Republic of Calder, a dilemma each quarter, a
   coalition to keep together and two terms to survive. Desktop GUI (`leader`)
   for Windows and Linux, plus a terminal player in `polsim`.
+
+### Changed
+
+- The Wilk inquiry can no longer be quietly buried. Redacting the report
+  costs you your Justice Minister and is likely to leak, so publishing in
+  full or sacrificing your chief of staff are real choices, and Wilk's
+  tell-all memoir now turns up in more careers.
