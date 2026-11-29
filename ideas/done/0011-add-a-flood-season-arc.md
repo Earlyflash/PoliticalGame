@@ -60,8 +60,9 @@ Added `content/dilemmas/environment.toml` (`arc:flood`) with three dilemmas:
   and drown a village, or restore the wetlands. Reads `managed_retreat`,
   `flood_priced`, `state_flood_cover` and `owe_durmark`.
 
-All three fire in greedy runs (1678 / 1469 / 1238 of 2000 games) with no
-option above 66%, so none adds a dominant option. The arc makes the game
-somewhat harder: greedy win rate 46.3% → 43.4%, populist 42.8% → 37.4%. The
-first draft dropped greedy to 32.5% and pushed second-election losses past
-the 55% cap, so effects were softened until the check passed.
+All three fire in greedy runs (1606 / 1405 / 1138 of 2000 games) with no
+option above 68%, so none adds a dominant option. Measured against main at
+02a34a5 (after #17): greedy win rate 40.6% -> 43.7%, second-election losses
+53.4% -> 51.1%; populist 48.5% -> 46.9%. An earlier draft against an older
+main cut greedy wins to 32.5% and pushed second-election losses past the 55%
+cap, so the arc's costs were softened until the check passed.
