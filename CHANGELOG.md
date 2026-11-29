@@ -13,6 +13,8 @@ is cut, rename **Unreleased** to the version and date, and start a new empty
 
 ### Added
 
+- The flood season: a three-dilemma arc in which the Varn bursts its banks.
+  Choose who gets flooded, who pays to rebuild, and whether to dam the river.
 - Ministers appear as pixel-art characters. Briefings and advice are shown as
   speech bubbles: green from the left when a minister backs an option, red
   from the right when they oppose it. Placeholder portraits for now; drop a

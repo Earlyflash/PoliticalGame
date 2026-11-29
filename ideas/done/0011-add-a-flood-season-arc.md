@@ -43,3 +43,26 @@ existing flags; they don't change their setters).
 - None of them add a dominant option.
 - `scripts/check.sh` passes, with greedy win rate and mean turns inside the
   `balance.toml` bands.
+
+## Outcome
+Added `content/dilemmas/environment.toml` (`arc:flood`) with three dilemmas:
+- **The River at Varn** (`varn_flood`, root, `min_turn = 4`, 4 options): flood
+  the farms, evacuate Harl, raise the levees with the army, or ask Durmark to
+  hold back its reservoirs. Reads `cut_services` (deferred levee maintenance)
+  and `durmark_channel` / `durmark_standoff` (whether Durmark helps). Sets
+  `varn_flood`, `flooded_farms`, `flooded_town`, `owe_durmark`, and queues
+  the followup.
+- **Who Pays?** (`flood_insurance`, followup 3 turns later, 3 options): state
+  reinsurance, market pricing, or a paid managed retreat. Reads
+  `flooded_farms` / `flooded_town`. Sets `state_flood_cover`, `flood_priced`,
+  `managed_retreat`.
+- **The Dam at Oskel** (`varn_dam`, `min_turn = 10`, 2 options): build the dam
+  and drown a village, or restore the wetlands. Reads `managed_retreat`,
+  `flood_priced`, `state_flood_cover` and `owe_durmark`.
+
+All three fire in greedy runs (1606 / 1405 / 1138 of 2000 games) with no
+option above 68%, so none adds a dominant option. Measured against main at
+02a34a5 (after #17): greedy win rate 40.6% -> 43.7%, second-election losses
+53.4% -> 51.1%; populist 48.5% -> 46.9%. An earlier draft against an older
+main cut greedy wins to 32.5% and pushed second-election losses past the 55%
+cap, so the arc's costs were softened until the check passed.
