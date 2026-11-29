@@ -37,3 +37,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for branch, commit and PR rules, and
 ```
 
 CI builds Linux and Windows artifacts on every push (`.github/workflows/ci.yml`).
+Pushing a `v*` tag publishes a GitHub Release with tester archives; see
+[RELEASING.md](RELEASING.md). Testers start with [docs/TESTERS.md](docs/TESTERS.md).

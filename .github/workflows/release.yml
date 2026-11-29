@@ -1,0 +1,140 @@
+name: Release
+
+# Push a SemVer tag (vMAJOR.MINOR.PATCH, optionally -rc.N) to build tester
+# archives for Windows and Linux and publish them as a GitHub Release with
+# notes from CHANGELOG.md. See RELEASING.md.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+
+# Never run two releases for the same tag at once; never cancel a release.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    name: tag matches Cargo.toml and CHANGELOG.md
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Check version
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag $tag is not SemVer (vMAJOR.MINOR.PATCH)"; exit 1
+          fi
+          cargo_version="$(awk '/^\[workspace.package\]/{p=1;next} /^\[/{p=0} p && /^version = /{gsub(/"/,"",$3); print $3; exit}' Cargo.toml)"
+          if [[ "$cargo_version" != "$version" ]]; then
+            echo "::error::Tag $tag does not match Cargo.toml workspace version $cargo_version. Run scripts/prepare-release.sh $version and merge it first."; exit 1
+          fi
+          scripts/release-notes.sh "$version" > /dev/null
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build (${{ matrix.target }})
+    needs: verify
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # Build Linux on the oldest supported Ubuntu so the binary needs an
+          # older glibc and runs on more testers' distros.
+          - os: ubuntu-22.04
+            target: linux-x86_64
+          - os: windows-latest
+            target: windows-x86_64
+    runs-on: ${{ matrix.os }}
+    env:
+      PKG: the-weight-of-office-v${{ needs.verify.outputs.version }}-${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux GUI build deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev
+      - name: Quality gates
+        shell: bash
+        run: ./scripts/check.sh
+      - name: Package
+        shell: bash
+        run: ./scripts/package.sh
+      - name: Archive (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mv dist/linux "dist/$PKG"
+          tar -C dist -czf "dist/$PKG.tar.gz" "$PKG"
+          echo "ASSET=dist/$PKG.tar.gz" >> "$GITHUB_ENV"
+      - name: Archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Move-Item dist/windows "dist/$env:PKG"
+          Compress-Archive -Path "dist/$env:PKG" -DestinationPath "dist/$env:PKG.zip"
+          "ASSET=dist/$env:PKG.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PKG }}
+          path: ${{ env.ASSET }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: publish GitHub Release
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Checksums
+        working-directory: assets
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Release notes
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          {
+            scripts/release-notes.sh "$VERSION"
+            echo
+            echo "---"
+            echo
+            echo "**Testers:** download the zip (Windows) or tar.gz (Linux), extract it and run \`leader\`."
+            echo "Windows shows a SmartScreen warning because the build is not code-signed yet: click **More info**, then **Run anyway**."
+            echo "The README.md inside the archive covers running, saves and how to [report bugs](https://github.com/${GITHUB_REPOSITORY}/issues/new/choose)."
+          } > notes.md
+          cat notes.md
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+        run: |
+          flags=()
+          if [[ "$PRERELEASE" == "true" ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" assets/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "The Weight of Office $TAG" \
+            --notes-file notes.md \
+            --verify-tag "${flags[@]}"
