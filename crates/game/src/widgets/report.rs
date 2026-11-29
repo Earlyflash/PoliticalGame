@@ -1,0 +1,113 @@
+//! The report card shown after each choice.
+
+use super::{advisor_name, big_button, card, changes_row, section, when};
+use crate::style::{BAD, ECHO, GOOD, MUTED};
+use eframe::egui::{self, RichText};
+use sim::{Content, Game, TurnReport};
+
+/// Returns true when the player clicks Continue.
+pub(crate) fn report_card(ui: &mut egui::Ui, game: &Game, r: &TurnReport) -> bool {
+    let content = &game.content;
+    let mut cont = false;
+    card(ui, |ui| {
+        ui.label(RichText::new(&r.outcome).size(21.0));
+        if !r.consequences.is_empty() {
+            ui.add_space(14.0);
+            section(ui, "CONSEQUENCES");
+            for c in &r.consequences {
+                consequence_line(ui, content, &c.meter, c.delta, &c.why);
+            }
+        }
+        if !r.callbacks.is_empty() {
+            ui.add_space(14.0);
+            section(ui, "BECAUSE OF WHAT YOU DID BEFORE");
+            for cb in &r.callbacks {
+                ui.label(
+                    RichText::new(format!("↩ {}", cb.text))
+                        .italics()
+                        .color(ECHO),
+                );
+                changes_row(ui, content, &cb.changes);
+            }
+        }
+        if !r.cabinet.is_empty() {
+            ui.add_space(14.0);
+            section(ui, "THE CABINET");
+            for c in &r.cabinet {
+                let (name, role) = advisor_name(content, &c.advisor);
+                let (verb, color) = if c.resigned {
+                    ("has resigned".to_string(), BAD)
+                } else if c.delta >= 0 {
+                    (format!("felt heard ({:+} confidence)", c.delta), GOOD)
+                } else if c.delta == -content.world.cabinet.sidelined {
+                    (format!("was passed over ({:+} confidence)", c.delta), MUTED)
+                } else {
+                    (format!("feels overruled ({:+} confidence)", c.delta), BAD)
+                };
+                ui.label(RichText::new(format!("{name} ({role}) {verb}")).color(color));
+            }
+        }
+        if !r.events.is_empty() {
+            ui.add_space(14.0);
+            section(ui, "MEANWHILE…");
+            for e in &r.events {
+                ui.label(format!("• {}", e.text));
+                if let Some(o) = &e.origin {
+                    ui.label(
+                        RichText::new(format!(
+                            "   ↩ A consequence of “{}” — you chose “{}” ({})",
+                            o.title,
+                            o.choice,
+                            when(game, o.turn)
+                        ))
+                        .small()
+                        .italics()
+                        .color(ECHO),
+                    );
+                }
+                changes_row(ui, content, &e.changes);
+            }
+        }
+        if let Some(el) = &r.election {
+            ui.add_space(18.0);
+            let (msg, color) = if el.won {
+                ("RE-ELECTED", GOOD)
+            } else {
+                ("DEFEATED", BAD)
+            };
+            ui.label(
+                RichText::new(format!("Election day: {:.1}% — {msg}", el.share))
+                    .size(26.0)
+                    .color(color),
+            );
+        }
+        ui.add_space(20.0);
+        let label = if r.ending.is_some() {
+            "The verdict"
+        } else {
+            "Continue"
+        };
+        if big_button(ui, label).clicked() {
+            cont = true;
+        }
+    });
+    cont
+}
+
+fn consequence_line(ui: &mut egui::Ui, content: &Content, meter: &str, delta: i32, why: &str) {
+    let name = content
+        .meter(meter)
+        .map(|m| m.name.as_str())
+        .unwrap_or(meter);
+    let color = if delta >= 0 { GOOD } else { BAD };
+    ui.horizontal_wrapped(|ui| {
+        ui.label(
+            RichText::new(format!("{name} {delta:+}"))
+                .color(color)
+                .strong(),
+        );
+        if !why.is_empty() {
+            ui.label(RichText::new(format!("— {why}")).color(MUTED));
+        }
+    });
+}
