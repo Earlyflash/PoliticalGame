@@ -17,6 +17,10 @@ is cut, rename **Unreleased** to the version and date, and start a new empty
   unravel into wildcat walkouts or lose freight to Durmark, and standing back
   can end in a docker's death. The rest of the Selm arc (the rail strike, the
   nurses' ballot, Emil Varga's mother) now turns up far more often.
+- The central bank standoff is now a real choice: leaning on the governor in
+  private spares mortgage holders straight away, and the inflation spiral it
+  risks is now a coin flip, so respecting the bank's independence is no
+  longer the obvious answer.
 
 ### Added
 
