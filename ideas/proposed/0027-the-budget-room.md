@@ -3,6 +3,7 @@ title: The yearly budget room
 kind: mechanic
 size: M
 source: design-doc
+priority: P3
 ---
 
 ## Why

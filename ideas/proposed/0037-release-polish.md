@@ -3,6 +3,8 @@ title: Release polish: credits, version, crash log and quit confirmation
 kind: ui
 size: S
 source: human
+priority: P2
+depends_on: [0031]
 ---
 
 ## Why

@@ -3,6 +3,7 @@ title: Political capital to spend on hard calls
 kind: mechanic
 size: M
 source: design-doc
+priority: P3
 ---
 
 ## Why

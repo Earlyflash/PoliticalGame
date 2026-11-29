@@ -3,6 +3,8 @@ title: Shareable seeds and a daily challenge
 kind: mechanic
 size: S
 source: design-doc
+priority: P3
+depends_on: [0031, 0039]
 ---
 
 ## Why

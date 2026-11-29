@@ -3,6 +3,8 @@ title: Voiced narration (spike)
 kind: ui
 size: M
 source: human
+priority: P3
+depends_on: [0033]
 ---
 
 ## Why

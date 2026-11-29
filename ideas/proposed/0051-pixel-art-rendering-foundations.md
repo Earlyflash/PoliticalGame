@@ -3,6 +3,7 @@ title: Pixel-art rendering foundations
 kind: ui
 size: S
 source: design-doc
+priority: P0
 ---
 
 ## Why

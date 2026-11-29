@@ -3,6 +3,8 @@ title: Charts to compare your runs
 kind: ui
 size: S
 source: human
+priority: P3
+depends_on: [0016, 0039]
 ---
 
 ## Why

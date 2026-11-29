@@ -3,6 +3,7 @@ title: Add a water-crisis arc driven by a warming climate
 kind: content
 size: M
 source: human
+priority: P2
 ---
 
 ## Why

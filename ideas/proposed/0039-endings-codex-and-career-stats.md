@@ -3,6 +3,8 @@ title: Endings archive, dilemma codex and career stats
 kind: ui
 size: S
 source: human
+priority: P3
+depends_on: [0031]
 ---
 
 ## Why

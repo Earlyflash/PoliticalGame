@@ -3,6 +3,8 @@ title: Make election night a moment
 kind: ui
 size: M
 source: playtest, human
+priority: P1
+depends_on: [0055]
 ---
 
 ## Why

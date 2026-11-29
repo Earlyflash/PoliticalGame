@@ -3,6 +3,8 @@ title: The press as a second player
 kind: mechanic
 size: M
 source: human
+priority: P1
+depends_on: [0048, 0026]
 ---
 
 ## Why

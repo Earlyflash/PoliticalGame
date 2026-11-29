@@ -3,6 +3,7 @@ title: Make all interface text translatable
 kind: ui
 size: M
 source: human
+priority: P3
 ---
 
 ## Why

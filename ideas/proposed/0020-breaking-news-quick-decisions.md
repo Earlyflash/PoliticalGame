@@ -3,6 +3,8 @@ title: Breaking news that needs a quick decision
 kind: mechanic
 size: M
 source: human
+priority: P2
+depends_on: [0051]
 ---
 
 ## Why

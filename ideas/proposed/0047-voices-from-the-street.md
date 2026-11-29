@@ -3,6 +3,7 @@ title: Voices from the street after each decision
 kind: ui
 size: S
 source: design-doc
+priority: P1
 ---
 
 ## Why

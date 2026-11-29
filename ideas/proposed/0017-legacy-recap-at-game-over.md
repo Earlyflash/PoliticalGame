@@ -3,6 +3,7 @@ title: End the game with a legacy recap
 kind: ui
 size: S
 source: design-doc
+priority: P2
 ---
 
 ## Why

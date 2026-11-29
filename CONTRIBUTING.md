@@ -33,6 +33,8 @@ format, because it becomes the squash-merge commit message. CI checks it.
 ## Pull requests
 
 - One idea or fix per PR. Keep it small and focused.
+- New idea files need `priority: P0|P1|P2|P3` (and `depends_on: [ids]`
+  where it applies) in their front matter; add them to `docs/BACKLOG.md`.
 - Fill in the PR template: what changed, before/after
   `polsim balance --json` numbers, and a screenshot for UI changes.
 - `./scripts/check.sh` must pass, locally and in CI.
