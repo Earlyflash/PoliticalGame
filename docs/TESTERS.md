@@ -48,7 +48,7 @@ to read an older save.
 ## Reporting bugs and feedback
 
 Open an issue at
-<https://github.com/Earlyflash/PoliticalGame/issues/new/choose> (you need a
+<https://github.com/Earlyflash/TheWeightOfOfficeGame/issues/new/choose> (you need a
 free GitHub account). Pick **Bug report** for something broken, or
 **Feedback** for anything else: a dilemma that felt one-sided, a choice that
 seemed obviously right, confusing text, balance.
