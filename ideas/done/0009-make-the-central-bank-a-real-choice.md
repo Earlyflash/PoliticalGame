@@ -36,26 +36,30 @@ punished. Doing the textbook thing is simply right, which breaks pillar 1.
 - `scripts/check.sh` passes.
 
 ## Outcome
-Content-only change to the `central_bank` block in `content/dilemmas/economy.toml`.
+Content-only change to the `central_bank` block in
+`content/dilemmas/economy.toml`, re-tuned after #7, #10, #14, #15, #16 and #17
+merged (main's greedy term-2 loss rate already sat at 0.53 against a 0.55 cap).
 
-- **Respect independence** now also costs `rural -1` (farm overdrafts
-  reprice), gives a smaller `standing +3` (was +4), and the recovery is no
-  longer certain (`chance = 0.8`).
-- **Lean in private** spares mortgage holders (`workers +2`), costs less
-  standing (`-2`, was -3), and the inflation spiral is a coin flip
-  (`chance = 0.5`, `economy -4, workers -4`; was 0.75, -5/-5).
+- **Lean in private** now spares voters up front (`workers +4`, `rural +1`)
+  at a bigger standing cost (`-4`, was -3). The delayed risk (`chance` 0.75 → 0.6)
+  now lands on the economy and Calder's credibility abroad
+  (`economy -4, standing -3`) rather than on wages.
+- **Respect independence** is unchanged. An earlier draft added costs to it
+  (a rural hit, an uncertain recovery), but any extra voter cost there pushed
+  greedy term-2 losses past the 0.55 cap, so the choice was opened up from
+  the lean side instead.
 - `leaned_on_bank` and its two readers in `budget_review` are unchanged.
 
-`polsim balance --json --runs 3000`, central_bank pick share:
+`polsim balance --json --runs 3000` (seed 1), central_bank pick share
+(respect / lean / attack):
 
 | policy | before | after |
 |---|---|---|
-| greedy | 0.993 / 0.006 / 0.000 | 0.754 / 0.246 / 0.000 |
-| populist | 0.983 / 0.006 / 0.011 | 0.696 / 0.301 / 0.003 |
+| greedy | 0.977 / 0.021 / 0.002 | 0.784 / 0.215 / 0.001 |
+| populist | 0.961 / 0.016 / 0.023 | 0.532 / 0.461 / 0.007 |
 
-`central_bank` has left both dominant lists. Greedy dominant options went
-from 6 to 5, so the `max_dominant_options` RATCHET tightens 6 → 5.
-Side effects: greedy win rate 0.457 → 0.401 and populist 0.425 → 0.356,
-because the textbook answer is no longer free (populist moves toward its
-0.65 ratchet target). `imf_loan` option 0 sits right on the 0.97 threshold
-(0.965 → 0.970) and now counts as dominant for greedy; worth its own idea.
+`central_bank` has left the dominant lists. Greedy now has 0 dominant
+options and populist has 1 (`durmark_gas`), so the `max_dominant_options`
+RATCHET tightens 2 → 1. Greedy term-2 losses are 0.541 on seed 1 (main 0.532),
+and 0.549 on seeds 2 and 3 (main 0.546). The cap is tight on main as well, so
+it is worth an idea of its own.

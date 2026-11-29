@@ -18,9 +18,10 @@ is cut, rename **Unreleased** to the version and date, and start a new empty
   can end in a docker's death. The rest of the Selm arc (the rail strike, the
   nurses' ballot, Emil Varga's mother) now turns up far more often.
 - The central bank standoff is now a real choice: leaning on the governor in
-  private spares mortgage holders straight away, and the inflation spiral it
-  risks is now a coin flip, so respecting the bank's independence is no
-  longer the obvious answer.
+  private spares mortgage holders and farmers straight away, at the risk of
+  an inflation spiral that costs Calder its economy and its credibility
+  abroad, so respecting the bank's independence is no longer the obvious
+  answer.
 
 ### Added
 

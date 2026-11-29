@@ -122,12 +122,11 @@ The independent central bank governor intends to raise interest rates sharply to
 [[dilemma.options]]
 label = "Respect the bank's independence"
 lean = 1
-outcome = "Rates go up. Mortgages and farm overdrafts go up faster. You say nothing, and it costs you."
-effects = { economy = -6, workers = -3, rural = -1, standing = 3, business = 2 }
+outcome = "Rates go up. Mortgages go up faster. You say nothing, and it costs you."
+effects = { economy = -6, workers = -3, standing = 4, business = 2 }
 [dilemma.options.why]
 economy = "A recession, on schedule."
 workers = "Mortgage payments jump."
-rural = "Farm loans reprice overnight."
 standing = "Institutions respected."
 business = "Stable money, long-term."
 [[dilemma.options.advice]]
@@ -140,7 +139,6 @@ stance = "against"
 text = "Our voters have variable-rate mortgages. 'Independence' won't pay them."
 [[dilemma.options.delayed]]
 in_turns = 5
-chance = 0.8
 text = "Inflation falls back. Prices finally stabilise, and wages start to catch up."
 effects = { economy = 7, workers = 3 }
 
@@ -148,12 +146,13 @@ effects = { economy = 7, workers = 3 }
 label = "Lean on the governor in private"
 lean = -1
 outcome = "The rise is smaller than planned. The governor's resignation letter is drafted, but not sent."
-effects = { standing = -2, economy = 1, workers = 2 }
+effects = { standing = -4, economy = 1, workers = 4, rural = 1 }
 set_flags = ["leaned_on_bank"]
 [dilemma.options.why]
 standing = "Markets suspect political interference."
 economy = "Recession delayed."
 workers = "Mortgage holders spared the worst of it."
+rural = "Farm overdrafts stay affordable, for now."
 [[dilemma.options.advice]]
 advisor = "chief_of_staff"
 stance = "for"
@@ -164,9 +163,9 @@ stance = "against"
 text = "If this leaks, the bond markets will charge us for it for a decade."
 [[dilemma.options.delayed]]
 in_turns = 4
-chance = 0.5
-text = "Inflation keeps climbing. Wages buy less every month."
-effects = { economy = -4, workers = -4 }
+chance = 0.6
+text = "Inflation keeps climbing, and the bond markets decide the bank now answers to the palace. Every import costs more, and Calder's word abroad is worth less."
+effects = { economy = -4, standing = -3 }
 
 [[dilemma.options]]
 label = "Attack the bank publicly"
