@@ -44,7 +44,7 @@ the chronicle. Noise is triangular and bounded by the margin, from its own
 range and polling never shifts the main random stream. The validator
 requires tiers loosest first, each tighter and dearer, and no positive
 costs, so certainty is always a trade. The GUI shows an "Opinion polls"
-section (hidden stats only) with ranges that fade as they age, band words
+section (hidden stats only) with a figure and margin ("Workers 63% ±3") that fade as they age, band words
 on hover, and `--poll <tier>` for screenshots. Bots don't poll, so balance
 numbers are unchanged. Polls are kept in `GameState` (serde default, so old
 saves still parse).

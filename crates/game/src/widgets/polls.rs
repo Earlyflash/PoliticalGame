@@ -40,7 +40,7 @@ pub(crate) fn polls_section(ui: &mut egui::Ui, game: &Game) -> Option<String> {
                 if let Some(r) = poll.factions.get(&f.id) {
                     ui.label(RichText::new(&f.name).color(fade(Color32::LIGHT_GRAY)));
                     ui.label(
-                        RichText::new(format!("{:.0}–{:.0}%", r.low.floor(), r.high.ceil()))
+                        RichText::new(format!("{:.0}% ±{:.0}", r.estimate, poll.margin))
                             .color(fade(ACCENT)),
                     )
                     .on_hover_text({
@@ -54,7 +54,11 @@ pub(crate) fn polls_section(ui: &mut egui::Ui, game: &Game) -> Option<String> {
                         } else {
                             format!("somewhere between {lo} and {hi}")
                         };
-                        format!("Best guess {:.0}%: {words}.", r.estimate)
+                        format!(
+                            "Somewhere from {:.0}% to {:.0}%: {words}.",
+                            r.low.floor(),
+                            r.high.ceil()
+                        )
                     });
                     ui.end_row();
                 }
@@ -74,13 +78,14 @@ pub(crate) fn polls_section(ui: &mut egui::Ui, game: &Game) -> Option<String> {
                     .color(fade(Color32::LIGHT_GRAY)),
             );
             ui.label(
-                RichText::new(format!("{:.0}–{:.0}%", v.low.floor(), v.high.ceil()))
+                RichText::new(format!("{:.0}% ±{:.0}", v.estimate, poll.margin))
                     .strong()
                     .color(fade(color)),
             )
             .on_hover_text(format!(
-                "Best guess {:.1}%. You need {win:.0}% to win.",
-                v.estimate
+                "Somewhere from {:.0}% to {:.0}%. You need {win:.0}% to win.",
+                v.low.floor(),
+                v.high.ceil()
             ));
             ui.end_row();
         });
