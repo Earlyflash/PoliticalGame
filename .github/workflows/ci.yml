@@ -14,6 +14,10 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
 
+# Read-only token: these jobs never write to the repo.
+permissions:
+  contents: read
+
 jobs:
   # PRs add changes/<name>.md instead of editing CHANGELOG.md, and leave the
   # balance ratchet and the decision tree to the release PR, so parallel PRs
