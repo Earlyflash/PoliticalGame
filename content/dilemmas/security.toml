@@ -196,11 +196,11 @@ A patrol from neighbouring Durmark crossed into Calder at Kessel Pass. Shots wer
 label = "Demand an apology and reparations"
 lean = 0
 outcome = "Durmark offers 'regret' but no apology. Calder accepts reparations through gritted teeth."
-effects = { standing = 2, military = -2, rural = 2, treasury = 2 }
+effects = { standing = 2, military = -4, rural = 1, treasury = 2 }
 [dilemma.options.why]
 standing = "Firm, measured, by the book."
 military = "Officers wanted more than a cheque for a dead soldier."
-rural = "The border villages approve of firmness."
+rural = "The border villages approve of firmness, mostly."
 treasury = "Durmark pays compensation."
 [[dilemma.options.advice]]
 advisor = "foreign"
@@ -210,6 +210,16 @@ text = "Firm, proportionate, and it leaves their president room to climb down."
 advisor = "interior"
 stance = "against"
 text = "A soldier is dead and we're sending an invoice?"
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "Their president will wave that cheque at every rally. We will be the country that sold a conscript."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "Durmark's president holds the reparations cheque up at a rally: 'This is what a Calder soldier costs.' The clip plays on a loop in Calder, and his patrols grow bolder."
+effects = { military = -3, press = -3, stability = -2 }
+set_flags = ["durmark_appeased"]
 
 [[dilemma.options]]
 label = "Mobilise the reserves"
