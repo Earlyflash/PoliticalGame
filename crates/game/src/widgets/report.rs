@@ -105,6 +105,13 @@ pub(crate) fn report_card(
                     .size(26.0)
                     .color(color),
             );
+            if let Some(count) = &el.count {
+                ui.add_space(6.0);
+                election_table(ui, count);
+                for line in count.explain(content) {
+                    ui.label(RichText::new(line).size(16.0));
+                }
+            }
         }
         ui.add_space(20.0);
         let label = if r.ending.is_some() {
@@ -142,4 +149,30 @@ fn consequence_line(
             ui.label(RichText::new(format!("— {why}")).color(MUTED));
         }
     });
+}
+
+/// Votes and seats per party, yours first.
+fn election_table(ui: &mut egui::Ui, count: &sim::election::Count) {
+    egui::Grid::new("election_table")
+        .num_columns(3)
+        .spacing([18.0, 2.0])
+        .show(ui, |ui| {
+            for p in &count.parties {
+                let partner = count.coalition.contains(&p.id);
+                let color = if p.id == sim::election::YOUR_PARTY || partner {
+                    GOOD
+                } else {
+                    MUTED
+                };
+                let name = if partner {
+                    format!("{} (partner)", p.name)
+                } else {
+                    p.name.clone()
+                };
+                ui.label(RichText::new(name).color(color));
+                ui.label(RichText::new(format!("{:.1}%", p.votes)).color(color));
+                ui.label(RichText::new(format!("{} seats", p.seats)).color(color));
+                ui.end_row();
+            }
+        });
 }

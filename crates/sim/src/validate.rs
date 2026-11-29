@@ -41,6 +41,51 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         );
     }
 
+    // Elections: parties must point at real factions and be able to win seats.
+    let el = &c.world.election;
+    if el.seats == 0 {
+        err("world.election".into(), "seats must be > 0".into());
+    }
+    if !(el.conversion > 0.0 && el.conversion <= 1.0) {
+        err(
+            "world.election".into(),
+            "conversion must be in (0, 1]".into(),
+        );
+    }
+    let mut party_ids = BTreeSet::new();
+    for p in &el.parties {
+        let loc = format!("party '{}'", p.id);
+        if !is_ident(&p.id) || p.id == crate::election::YOUR_PARTY {
+            err(
+                loc.clone(),
+                format!(
+                    "party ids must be snake_case and not '{}'",
+                    crate::election::YOUR_PARTY
+                ),
+            );
+        }
+        if !party_ids.insert(p.id.as_str()) {
+            err(loc.clone(), "duplicate party id".into());
+        }
+        if p.appeal.is_empty() || p.appeal.values().all(|w| *w <= 0.0) {
+            err(
+                loc.clone(),
+                "needs a positive appeal to some faction".into(),
+            );
+        }
+        for (f, w) in &p.appeal {
+            if !c.world.factions.iter().any(|m| &m.id == f) {
+                err(loc.clone(), format!("appeal to unknown faction '{f}'"));
+            }
+            if *w < 0.0 {
+                err(loc.clone(), format!("negative appeal to '{f}'"));
+            }
+        }
+        if p.partner_min.is_some_and(|m| !(0.0..=100.0).contains(&m)) {
+            err(loc, "partner_min must be 0-100".into());
+        }
+    }
+
     // Unique ids across meters, advisors and dilemmas.
     let mut ids: HashMap<&str, &str> = HashMap::new();
     let all_ids = c

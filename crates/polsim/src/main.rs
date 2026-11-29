@@ -564,7 +564,7 @@ fn cmd_play(content: Arc<Content>, seed: u64, reveal: bool) -> ExitCode {
             break;
         };
         println!(
-            "──── Term {}, {} {} ─── projected vote {:.1}%",
+            "──── Term {}, {} {} ─── projected vote {:.1}% for your party",
             game.term(),
             cfg.turn_label,
             game.turn_in_term(),
@@ -661,6 +661,14 @@ fn cmd_play(content: Arc<Content>, seed: u64, reveal: bool) -> ExitCode {
                 el.share,
                 if el.won { "re-elected" } else { "defeated" }
             );
+            if let Some(count) = &el.count {
+                for p in &count.parties {
+                    println!("    {:<20} {:>5.1}%  {:>3} seats", p.name, p.votes, p.seats);
+                }
+                for line in count.explain(&content) {
+                    println!("  {line}");
+                }
+            }
         }
         println!();
     }

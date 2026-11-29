@@ -64,10 +64,10 @@ pub(crate) fn polls_section(ui: &mut egui::Ui, game: &Game) -> Option<String> {
                 }
             }
             let v = poll.vote;
-            let win = content.world.game.win_threshold;
-            let color = if v.low >= win {
+            let [low_wins, mid_wins, high_wins] = poll.governs;
+            let color = if low_wins {
                 GOOD
-            } else if v.high < win {
+            } else if !high_wins {
                 BAD
             } else {
                 ACCENT
@@ -78,14 +78,20 @@ pub(crate) fn polls_section(ui: &mut egui::Ui, game: &Game) -> Option<String> {
                     .color(fade(Color32::LIGHT_GRAY)),
             );
             ui.label(
-                RichText::new(format!("{:.0}% ±{:.0}", v.estimate, poll.margin))
+                RichText::new(format!("{:.0}% ±{:.0}", v.estimate, (v.high - v.low) / 2.0))
                     .strong()
                     .color(fade(color)),
             )
             .on_hover_text(format!(
-                "Somewhere from {:.0}% to {:.0}%. You need {win:.0}% to win.",
+                "Somewhere from {:.0}% to {:.0}%. {}",
                 v.low.floor(),
-                v.high.ceil()
+                v.high.ceil(),
+                match (low_wins, mid_wins, high_wins) {
+                    (true, _, _) => "Enough to form a government.",
+                    (_, _, false) => "Not enough to form a government.",
+                    (_, true, _) => "Probably enough to form a government.",
+                    _ => "Probably not enough to form a government.",
+                }
             ));
             ui.end_row();
         });

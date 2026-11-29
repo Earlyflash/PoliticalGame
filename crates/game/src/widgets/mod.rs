@@ -134,11 +134,10 @@ pub(crate) fn delta_text(v: i32, hidden: bool) -> String {
 }
 
 /// The re-election outlook without the exact projection.
-pub(crate) fn vote_word(vote: f32, threshold: f32) -> &'static str {
-    let gap = vote - threshold;
-    if gap > 3.0 {
+pub(crate) fn vote_word(game: &sim::Game) -> &'static str {
+    if game.projected_election(-3.0).won {
         "ahead"
-    } else if gap < -3.0 {
+    } else if !game.projected_election(3.0).won {
         "behind"
     } else {
         "too close to call"

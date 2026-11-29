@@ -18,12 +18,21 @@ pub(crate) fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
                     cfg.country
                 ),
             ),
-            Some(Ending::LostElection { term, share }) => (
-                "Defeated at the ballot box".to_string(),
-                format!(
-                    "At the end of term {term} you won just {share:.1}% of the vote. You concede shortly after midnight."
-                ),
-            ),
+            Some(Ending::LostElection { term, share }) => {
+                let why = game
+                    .state
+                    .elections
+                    .last()
+                    .and_then(|el| el.count.as_ref())
+                    .map(|c| c.explain(content).join(" "))
+                    .unwrap_or_default();
+                (
+                    "Defeated at the ballot box".to_string(),
+                    format!(
+                        "At the end of term {term} you won {share:.1}% of the vote, and it was not enough. {why} You concede shortly after midnight."
+                    ),
+                )
+            }
             Some(Ending::CabinetCollapse { resigned }) => {
                 let names: Vec<&str> = resigned
                     .iter()
