@@ -1,13 +1,16 @@
 //! Left panel: nation stats, faction approval, cabinet confidence.
 
+use super::polls::polls_section;
 use super::{Band, meter_bar, section, short_role};
 use crate::style::{BAD, MUTED};
 use eframe::egui::{self, RichText};
 use sim::Game;
 use sim::content::{CABINET_BANDS, FACTION_BANDS, STAT_BANDS, band_index};
 
-pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) {
+/// Returns the id of a poll tier the player asked to commission.
+pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Option<String> {
     let content = &game.content;
+    let mut poll = None;
     egui::ScrollArea::vertical().show(ui, |ui| {
         ui.add_space(10.0);
         section(ui, "THE NATION");
@@ -36,6 +39,9 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) {
                 &f.description,
                 hidden.then(|| Band::of(f, game.value(&f.id), &FACTION_BANDS)),
             );
+        }
+        if hidden {
+            poll = polls_section(ui, game);
         }
         ui.add_space(12.0);
         section(ui, "CABINET CONFIDENCE");
@@ -93,4 +99,5 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) {
             );
         }
     });
+    poll
 }

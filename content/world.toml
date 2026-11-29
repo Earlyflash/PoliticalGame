@@ -32,6 +32,34 @@ press_bias_right = 0.0
 bias_every = 2
 min_decisions = 4
 
+# Opinion polls: with hidden stats on, the only way to put numbers on the
+# factions. Each reading lands within +/- margin of the truth. Polls take no
+# turn but cost money, at most one a quarter. List loosest first; each tier
+# must be tighter and dearer than the last (the validator checks).
+[polls]
+stale_after = 4   # quarters until a poll has fully greyed out
+
+[[polls.tiers]]
+id = "street"
+name = "Street poll"
+description = "A newspaper's vox pop, shared with your office for free. Rough, and only once a year."
+margin = 6.0
+cooldown = 4
+
+[[polls.tiers]]
+id = "standard"
+name = "Standard poll"
+description = "A national sample from a reputable firm."
+margin = 3.0
+cost = { treasury = -1 }
+
+[[polls.tiers]]
+id = "private"
+name = "Private poll"
+description = "Large samples and focus groups in every region. Close to the truth, and priced like it."
+margin = 1.0
+cost = { treasury = -3 }
+
 # ---------------------------------------------------------------- stats ---
 
 [[stats]]

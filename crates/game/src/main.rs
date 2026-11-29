@@ -32,6 +32,8 @@ struct Args {
     estimates: bool,
     /// Start with "Hidden stats" on: words instead of numbers.
     hidden_stats: bool,
+    /// Commission this poll tier after autoplay (for screenshots).
+    poll: Option<String>,
     /// Resume the saved game straight away, skipping the title screen.
     resume: bool,
     screenshot: Option<std::path::PathBuf>,
@@ -48,11 +50,12 @@ impl Args {
                 "--report" => a.stop_on_report = true,
                 "--estimates" => a.estimates = true,
                 "--hidden-stats" => a.hidden_stats = true,
+                "--poll" => a.poll = it.next(),
                 "--continue" => a.resume = true,
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--continue] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--screenshot out.png]"
                     );
                     std::process::exit(0);
                 }
@@ -143,6 +146,11 @@ impl LeaderApp {
             if let Ok(r) = game.choose(pick) {
                 self.screen = Screen::Report(Box::new(r));
             }
+        }
+        if let Some(tier) = &self.args.poll
+            && let Err(e) = game.commission_poll(tier)
+        {
+            eprintln!("--poll {tier}: {e}");
         }
         if !self.args.stop_on_report {
             self.screen = if game.is_over() {

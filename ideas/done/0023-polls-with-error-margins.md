@@ -32,3 +32,19 @@ after it. Shares `GameState` with 0014 and 0016.
   a smaller error on average.
 - Screenshot of a poll result.
 - `scripts/check.sh` passes; balance within bands.
+
+## Outcome
+Done in `feat/polls-error-margin`. `[polls]` in `world.toml` holds
+`stale_after` and a list of tiers (`margin`, `cost`, `cooldown`): street ±6
+free once a year, standard ±3 for `treasury -1`, private ±1 for
+`treasury -3`. `Game::commission_poll` takes no turn, allows one poll per
+quarter, refuses a cost that would cross a fail line, and logs the cost in
+the chronicle. Noise is triangular and bounded by the margin, from its own
+`Rng` seeded by (seed, turn, tier), so the true value is always inside the
+range and polling never shifts the main random stream. The validator
+requires tiers loosest first, each tighter and dearer, and no positive
+costs, so certainty is always a trade. The GUI shows an "Opinion polls"
+section (hidden stats only) with a figure and margin ("Workers 63% ±3") that fade as they age, band words
+on hover, and `--poll <tier>` for screenshots. Bots don't poll, so balance
+numbers are unchanged. Polls are kept in `GameState` (serde default, so old
+saves still parse).

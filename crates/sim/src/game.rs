@@ -2,7 +2,7 @@
 //! sequence of choices, it always produces the same game. No I/O here.
 
 use crate::content::{
-    Callback, Choice, Content, Delayed, Dilemma, Effects, MeterRef, Requirements, Stance,
+    Callback, Choice, Content, Delayed, Dilemma, Effects, MeterRef, PollTier, Requirements, Stance,
 };
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
@@ -106,6 +106,58 @@ pub struct TurnReport {
     pub ending: Option<Ending>,
 }
 
+/// One number as a poll measured it: a best guess and the range the true
+/// value is guaranteed to lie in.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PollReading {
+    pub estimate: f32,
+    pub low: f32,
+    pub high: f32,
+}
+
+/// The result of a commissioned opinion poll.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Poll {
+    /// Turn the poll was taken.
+    pub turn: u32,
+    /// Id of the [`PollTier`] used.
+    pub tier: String,
+    pub margin: f32,
+    /// faction id -> measured approval
+    pub factions: BTreeMap<String, PollReading>,
+    /// Measured vote share if an election were held that day.
+    pub vote: PollReading,
+    /// What the poll actually cost.
+    pub cost: Effects,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PollError {
+    GameOver,
+    UnknownTier,
+    /// Only one poll per turn.
+    AlreadyPolled,
+    /// This tier can be used again in this many turns.
+    Cooldown(u32),
+    /// Paying would push a meter over its fail line.
+    CannotAfford,
+}
+
+impl std::fmt::Display for PollError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PollError::GameOver => write!(f, "the game is over"),
+            PollError::UnknownTier => write!(f, "no such poll"),
+            PollError::AlreadyPolled => write!(f, "already polled this turn"),
+            PollError::Cooldown(1) => write!(f, "available next turn"),
+            PollError::Cooldown(n) => write!(f, "available in {n} turns"),
+            PollError::CannotAfford => write!(f, "can't afford it"),
+        }
+    }
+}
+
+impl std::error::Error for PollError {}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GameError {
     GameOver,
@@ -150,6 +202,9 @@ pub struct GameState {
     pub log: Vec<LogEntry>,
     /// Every decision taken, in order.
     pub history: Vec<Origin>,
+    /// Every poll commissioned, oldest first.
+    #[serde(default)]
+    pub polls: Vec<Poll>,
     scheduled: Vec<Scheduled>,
     /// (due turn, dilemma id)
     queued: Vec<(u32, String)>,
@@ -186,6 +241,7 @@ impl Game {
                 ending: None,
                 log: Vec::new(),
                 history: Vec::new(),
+                polls: Vec::new(),
                 scheduled: Vec::new(),
                 queued: Vec::new(),
                 rng: Rng::new(seed),
@@ -315,6 +371,115 @@ impl Game {
             .map(|f| f.weight * self.value(&f.id) as f32)
             .sum::<f32>()
             / total
+    }
+
+    pub fn poll_tier(&self, id: &str) -> Option<&PollTier> {
+        self.content.world.polls.tiers.iter().find(|t| t.id == id)
+    }
+
+    /// The most recent poll, if any.
+    pub fn latest_poll(&self) -> Option<&Poll> {
+        self.state.polls.last()
+    }
+
+    /// How current a poll still is: 1.0 when taken this turn, falling to 0.0
+    /// once it is `stale_after` turns old.
+    pub fn poll_freshness(&self, poll: &Poll) -> f32 {
+        let stale = self.content.world.polls.stale_after.max(1) as f32;
+        let age = self.state.turn.saturating_sub(poll.turn) as f32;
+        (1.0 - age / stale).clamp(0.0, 1.0)
+    }
+
+    /// Whether `tier` can be commissioned right now, and if not, why.
+    pub fn can_poll(&self, tier: &str) -> Result<(), PollError> {
+        if self.is_over() {
+            return Err(PollError::GameOver);
+        }
+        let t = self.poll_tier(tier).ok_or(PollError::UnknownTier)?;
+        let turn = self.state.turn;
+        if self.state.polls.iter().any(|p| p.turn == turn) {
+            return Err(PollError::AlreadyPolled);
+        }
+        if let Some(last) = self.state.polls.iter().rev().find(|p| p.tier == tier) {
+            let ready = last.turn + t.cooldown.max(1);
+            if ready > turn {
+                return Err(PollError::Cooldown(ready - turn));
+            }
+        }
+        for (id, delta) in &t.cost {
+            let Some(m) = self.content.meter(id) else {
+                continue;
+            };
+            let after = (self.value(id) + delta).clamp(m.min, m.max);
+            if m.fail_below.is_some_and(|f| after <= f) || m.fail_above.is_some_and(|f| after >= f)
+            {
+                return Err(PollError::CannotAfford);
+            }
+        }
+        Ok(())
+    }
+
+    /// Commission a poll: pay its cost and get a noisy reading of every
+    /// faction and of the vote. Does not take a turn.
+    ///
+    /// The noise comes from its own generator seeded by (game seed, turn,
+    /// tier), so a poll is reproducible and never shifts the game's main
+    /// random stream: polling or not, the same dilemmas follow.
+    pub fn commission_poll(&mut self, tier: &str) -> Result<Poll, PollError> {
+        self.can_poll(tier)?;
+        let content = Arc::clone(&self.content);
+        let polls = &content.world.polls;
+        let (index, t) = polls
+            .tiers
+            .iter()
+            .enumerate()
+            .find(|(_, t)| t.id == tier)
+            .ok_or(PollError::UnknownTier)?;
+        let turn = self.state.turn;
+        let mut rng = Rng::new(
+            self.state.seed
+                ^ u64::from(turn + 1).wrapping_mul(0xA24B_AED4_963E_E407)
+                ^ (index as u64 + 1).wrapping_mul(0x9FB2_1C65_1E98_DF25),
+        );
+        let margin = t.margin.max(0.0);
+        let mut factions = BTreeMap::new();
+        let (mut weighted, mut total) = (0.0f32, 0.0f32);
+        for f in &content.world.factions {
+            // Triangular noise: bounded by the margin, usually well inside it.
+            let noise = (rng.symmetric(margin) + rng.symmetric(margin)) / 2.0;
+            let estimate = self.value(&f.id) as f32 + noise;
+            weighted += f.weight * estimate;
+            total += f.weight;
+            factions.insert(
+                f.id.clone(),
+                PollReading {
+                    estimate: estimate.clamp(f.min as f32, f.max as f32),
+                    low: (estimate - margin).max(f.min as f32),
+                    high: (estimate + margin).min(f.max as f32),
+                },
+            );
+        }
+        let vote = if total > 0.0 { weighted / total } else { 50.0 };
+        let poll = Poll {
+            turn,
+            tier: t.id.clone(),
+            margin,
+            factions,
+            vote: PollReading {
+                estimate: vote.clamp(0.0, 100.0),
+                low: (vote - margin).max(0.0),
+                high: (vote + margin).min(100.0),
+            },
+            cost: self.apply(&t.cost),
+        };
+        self.state.log.push(LogEntry {
+            turn,
+            text: format!("You commission a {}.", t.name.to_lowercase()),
+            changes: poll.cost.clone(),
+            origin: None,
+        });
+        self.state.polls.push(poll.clone());
+        Ok(poll)
     }
 
     /// Confidence change each minister would feel if `option` were chosen.
