@@ -3,6 +3,7 @@
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod portraits;
 mod save;
 mod screens;
 mod screenshot;
@@ -10,6 +11,7 @@ mod style;
 mod widgets;
 
 use eframe::egui::{self, RichText};
+use portraits::Portraits;
 use save::SaveSlot;
 use sim::{Content, Game, TurnReport};
 use std::sync::Arc;
@@ -93,6 +95,7 @@ struct LeaderApp {
     frames: u32,
     shot_done: Arc<AtomicBool>,
     shot_requested: bool,
+    portraits: Portraits,
 }
 
 impl LeaderApp {
@@ -144,7 +147,9 @@ impl LeaderApp {
     }
 
     fn load(args: Args) -> Self {
-        let loaded = sim::find_content_dir()
+        let dir = sim::find_content_dir();
+        let portraits = Portraits::new(dir.as_deref());
+        let loaded = dir
             .ok_or_else(|| "Could not find the content/ folder.".to_string())
             .and_then(|d| Content::load_dir(d).map_err(|e| e.to_string()));
         match loaded {
@@ -159,6 +164,7 @@ impl LeaderApp {
                 frames: 0,
                 shot_done: Arc::default(),
                 shot_requested: false,
+                portraits,
             },
             Err(e) => Self {
                 content: None,
@@ -171,6 +177,7 @@ impl LeaderApp {
                 frames: 0,
                 shot_done: Arc::default(),
                 shot_requested: false,
+                portraits,
             },
         }
     }

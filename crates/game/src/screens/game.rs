@@ -54,20 +54,21 @@ impl LeaderApp {
             .exact_size(300.0)
             .show(ui, |ui| log_panel(ui, game));
 
+        let portraits = &mut self.portraits;
         let mut next: Option<Screen> = None;
         egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.add_space(24.0);
                 match &self.screen {
                     Screen::Playing => {
-                        if let Some(choice) = dilemma_card(ui, game, self.show_estimates)
+                        if let Some(choice) = dilemma_card(ui, game, portraits, self.show_estimates)
                             && let Ok(report) = game.choose(choice)
                         {
                             next = Some(Screen::Report(Box::new(report)));
                         }
                     }
                     Screen::Report(report) => {
-                        if report_card(ui, game, report) {
+                        if report_card(ui, game, portraits, report) {
                             next = Some(if game.is_over() {
                                 Screen::Over
                             } else {

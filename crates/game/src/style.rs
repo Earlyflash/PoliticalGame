@@ -8,6 +8,7 @@ pub(crate) const BAD: Color32 = Color32::from_rgb(220, 100, 90);
 pub(crate) const MUTED: Color32 = Color32::from_rgb(150, 150, 160);
 pub(crate) const ECHO: Color32 = Color32::from_rgb(150, 170, 220);
 pub(crate) const CARD: Color32 = Color32::from_rgb(34, 36, 44);
+pub(crate) const BUBBLE: Color32 = Color32::from_rgb(48, 51, 62);
 
 pub(crate) fn setup_style(ctx: &egui::Context) {
     ctx.set_visuals(egui::Visuals::dark());
