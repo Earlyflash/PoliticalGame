@@ -43,7 +43,12 @@ docs, `balance.toml` targets) and review merged results.
   validator — malformed or dangling content can't merge.
 - The balance simulator is an objective fitness function: thousands of bot
   games per check catch "solved" dilemmas, dead content and difficulty drift.
-- RATCHET targets in `balance.toml` mean quality can only go up.
+- RATCHET targets in `balance.toml` mean quality can only go up. PRs never
+  edit them; each release tightens them once to what the content achieves
+  (`polsim balance --tighten` in `scripts/prepare-release.sh`).
+- Parallel PRs don't conflict on shared files: the changelog is fragments in
+  `changes/`, and `docs/DECISION_TREE.md` is regenerated at release (CI
+  uploads a current copy as the `decision-tree` artifact).
 - The deterministic sim makes every failure reproducible from a seed.
 - `--screenshot` lets agents visually verify UI changes.
 

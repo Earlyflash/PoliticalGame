@@ -13,6 +13,7 @@ to be done by automated agents; this file is their contract.
 | `crates/game` | Desktop front-end (egui/eframe). A thin view over `sim::Game`. Binary name `leader`. |
 | `content/` | Game data (TOML). `world.toml` + `dilemmas/*.toml`. Schema: `docs/CONTENT.md`. |
 | `balance.toml` | Balance targets — the fitness function for content changes. |
+| `changes/` | Changelog fragments, one per PR; folded into `CHANGELOG.md` at release. |
 | `ideas/` | Idea backlog for the automation loop (`proposed/` → `done/`). |
 | `docs/` | Design, prototypes, content schema, automation pipeline, generated decision tree. |
 
@@ -27,7 +28,9 @@ to be done by automated agents; this file is their contract.
    unseeded randomness inside `crates/sim`. Use `sim::rng::Rng`.
 4. **Never loosen `balance.toml` to make a change pass.** Values marked
    RATCHET may only move toward their target. If your change can't meet the
-   targets, rework the change.
+   targets, rework the change. Don't tighten them in a PR either:
+   `scripts/prepare-release.sh` does that once per release
+   (`polsim balance --tighten`), so parallel PRs don't conflict on the file.
 5. **The country is fictional** (the Republic of Calder and its neighbours).
    No real politicians, parties, countries' current leaders, or real
    broadcasters/companies. Real-world *issues* are fine; keep the tone
@@ -43,8 +46,9 @@ to be done by automated agents; this file is their contract.
    - Connect to the decision tree: read earlier flags via `callbacks` /
      `requires`, and set flags that later dilemmas read. No dangling flags.
    - Tag each option's `lean` (-3 left .. +3 right) honestly.
-7. Run `scripts/gen-docs.sh` after content changes (regenerates
-   `docs/DECISION_TREE.md`; check.sh fails if it is stale).
+7. **Don't commit `docs/DECISION_TREE.md`.** It is regenerated at release
+   and uploaded by CI. Run `scripts/gen-docs.sh` locally to look at the tree
+   (e.g. to find dangling flags), then `git checkout docs/DECISION_TREE.md`.
 8. UI changes: verify with a screenshot, e.g.
    `cargo run -p game -- --seed 3 --autoplay 2 --estimates --screenshot /tmp/shot.png`
    then look at the PNG. In a headless/cloud environment prefix with
@@ -54,8 +58,9 @@ to be done by automated agents; this file is their contract.
    `feat/<feature>` or `bugfix/<feature>`, never `claude/...` or `auto/...`;
    Conventional Commits for commits and PR titles (`feat:`, `fix:`, `docs:`,
    `refactor:`, `test:`, `chore:`); one small PR per idea using
-   `.github/pull_request_template.md`; rebase on `main` before review; add
-   user-facing changes to `CHANGELOG.md` under Unreleased. PRs are
+   `.github/pull_request_template.md`; rebase on `main` before review; put
+   user-facing changes in a new `changes/<feature>.md` fragment (format:
+   `changes/README.md`), never in `CHANGELOG.md` itself. PRs are
    squash-merged by a human. Never commit secrets or build output.
 
 ## Useful commands

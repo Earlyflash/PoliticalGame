@@ -36,7 +36,11 @@ format, because it becomes the squash-merge commit message. CI checks it.
 - Fill in the PR template: what changed, before/after
   `polsim balance --json` numbers, and a screenshot for UI changes.
 - `./scripts/check.sh` must pass, locally and in CI.
-- Add user-facing changes to `CHANGELOG.md` under **Unreleased**.
+- Describe user-facing changes in a new fragment, `changes/<feature>.md`
+  (see `changes/README.md`). Don't edit `CHANGELOG.md`.
+- Leave the shared generated files to the release PR, so parallel PRs don't
+  conflict: don't commit `docs/DECISION_TREE.md`, and don't tighten the
+  RATCHET values in `balance.toml` (never loosen them either).
 - Merging is manual and code changes always get human review.
 - PRs are squash-merged, and the branch is deleted after merge.
 

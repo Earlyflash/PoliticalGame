@@ -28,7 +28,7 @@ release.
 ```sh
 git switch main && git pull
 git switch -c chore/release-v0.2.0
-scripts/prepare-release.sh 0.2.0     # CHANGELOG Unreleased → [0.2.0] - date; bumps Cargo.toml/lock
+scripts/prepare-release.sh 0.2.0     # see below
 git diff                             # read the notes as testers will see them
 git commit -am "chore: release v0.2.0"
 git push -u origin chore/release-v0.2.0   # open a PR, let CI pass, squash-merge it
@@ -38,14 +38,26 @@ git tag -a v0.2.0 -m "v0.2.0"
 git push origin v0.2.0               # starts the Release workflow
 ```
 
+`prepare-release.sh` does, in one commit, everything PRs no longer do (so
+they don't conflict with each other):
+
+- folds every fragment in `changes/` (and anything left under
+  **Unreleased**) into a `## [0.2.0] - date` section of `CHANGELOG.md`, and
+  deletes the fragments; preview it first with `scripts/changelog.sh`;
+- tightens the RATCHET values in `balance.toml` to what the content now
+  achieves (`polsim balance --tighten`: only ever tighter, rounded to leave a
+  little room, never past the target in the comment);
+- regenerates `docs/DECISION_TREE.md`;
+- bumps the version in `Cargo.toml` / `Cargo.lock`.
+
 Watch it under **Actions → Release**. When it finishes, the release page is
 `https://github.com/Earlyflash/PoliticalGame/releases/tag/v0.2.0`; send
 testers that link.
 
 ### First release (v0.1.0)
 
-`Cargo.toml` is already at `0.1.0`, so `prepare-release.sh 0.1.0` only moves
-the changelog entries. Same steps as above.
+`Cargo.toml` is already at `0.1.0`, so `prepare-release.sh 0.1.0` leaves the
+version alone and does the other three steps. Same steps as above.
 
 ### If it fails
 
