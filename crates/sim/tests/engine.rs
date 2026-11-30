@@ -245,6 +245,35 @@ followup = "missing"
     }
 }
 
+#[test]
+fn any_flags_needs_one_of_the_flags() {
+    let mut g = Game::new(content(), 1);
+    let r = sim::content::Requirements {
+        any_flags: vec!["saver".into(), "spender".into()],
+        ..Default::default()
+    };
+    assert!(!g.meets(&r), "neither flag set");
+    g.state.flags.insert("saver".into());
+    assert!(g.meets(&r), "one of the flags is enough");
+
+    let bad = r#"
+[[dilemma]]
+id = "bad"
+title = "Bad"
+text = "x"
+requires = { any_flags = ["never_a", "never_b"] }
+[[dilemma.options]]
+label = "a"
+effects = { treasury = 2 }
+"#;
+    let c = Content::from_strs(WORLD, &[bad]).unwrap();
+    let all: Vec<String> = validate(&c).into_iter().map(|i| i.message).collect();
+    assert!(
+        all.iter().any(|m| m.contains("any_flags lists no flag")),
+        "{all:#?}"
+    );
+}
+
 /// The shipped content must always validate. This is the CI gate that
 /// protects main from broken automated content.
 #[test]

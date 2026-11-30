@@ -918,6 +918,7 @@ fn cmd_graph(content: &Content) -> ExitCode {
         }
         let mut reads: BTreeSet<&str> = BTreeSet::new();
         reads.extend(d.requires.flags.iter().map(String::as_str));
+        reads.extend(d.requires.any_flags.iter().map(String::as_str));
         for cb in &d.callbacks {
             reads.extend(cb.requires.flags.iter().map(String::as_str));
         }

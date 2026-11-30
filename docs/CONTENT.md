@@ -259,6 +259,7 @@ cooldown = 4                    # min turns between repeats (repeatable only)
 followup_only = false           # true = only reachable via `followup`
 text = """2-4 sentences. A real dilemma: people on both sides have a point."""
 requires = { min_turn = 3, flags = ["x"], not_flags = ["y"], min = { stability = 20 } }
+                                # also any_flags = ["a", "b"]: at least one set
 deferrable = true               # default; false = a crisis that can't wait
 urgent = { seconds = 30, default_option = 2, text = "Events overtook you." }
                                 # optional breaking news; see below

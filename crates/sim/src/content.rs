@@ -508,6 +508,9 @@ pub struct Requirements {
     pub flags: Vec<String>,
     #[serde(default)]
     pub not_flags: Vec<String>,
+    /// At least one of these flags must be set (empty = no condition).
+    #[serde(default)]
+    pub any_flags: Vec<String>,
     /// meter id -> value must be >= this
     #[serde(default)]
     pub min: BTreeMap<String, i32>,
@@ -522,6 +525,7 @@ impl Requirements {
             && self.max_turn.is_none()
             && self.flags.is_empty()
             && self.not_flags.is_empty()
+            && self.any_flags.is_empty()
             && self.min.is_empty()
             && self.max.is_empty()
     }

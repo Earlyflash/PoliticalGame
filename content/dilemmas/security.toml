@@ -379,6 +379,9 @@ tags = ["security", "rural", "arc:durmark"]
 text = """
 Durmark artillery has begun 'exercises' within earshot of six Calder border villages. A shell landed in an orchard outside Ternby last night. Nobody was hurt. The villagers want to be evacuated, or protected, or at least told what is happening.
 """
+[[dilemma.callbacks]]
+requires = { flags = ["conscription"] }
+text = "Half the soldiers in the trenches above Ternby are eighteen-year-old conscripts. Their parents have started driving up to the line at weekends."
 
 [[dilemma.options]]
 label = "Evacuate the border villages"
