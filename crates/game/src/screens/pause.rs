@@ -50,6 +50,7 @@ enum Item {
     HiddenStats,
     Estimates,
     Chronicle,
+    Timers,
     Fullscreen,
     Back,
     Confirm(Leave),
@@ -66,6 +67,7 @@ impl Item {
             Item::HiddenStats => "Hidden stats",
             Item::Estimates => "Advisor estimates",
             Item::Chronicle => "Chronicle",
+            Item::Timers => "Countdown timers",
             Item::Fullscreen => "Fullscreen",
             Item::Back => "Back",
             Item::Confirm(Leave::Title) => "Yes, return to title",
@@ -87,6 +89,7 @@ fn items(page: Page) -> Vec<Item> {
             Item::HiddenStats,
             Item::Estimates,
             Item::Chronicle,
+            Item::Timers,
             Item::Fullscreen,
             Item::Back,
         ],
@@ -179,6 +182,7 @@ impl LeaderApp {
                         Item::HiddenStats => Some(self.view.hidden_stats),
                         Item::Estimates => Some(self.view.estimates),
                         Item::Chronicle => Some(self.view.chronicle),
+                        Item::Timers => Some(!self.view.no_timers),
                         Item::Fullscreen => Some(fullscreen),
                         _ => None,
                     };
@@ -266,6 +270,7 @@ impl LeaderApp {
             Item::HiddenStats => self.view.hidden_stats = !self.view.hidden_stats,
             Item::Estimates => self.view.estimates = !self.view.estimates,
             Item::Chronicle => self.view.chronicle = !self.view.chronicle,
+            Item::Timers => self.view.no_timers = !self.view.no_timers,
             Item::Fullscreen => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!fullscreen));
             }

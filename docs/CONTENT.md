@@ -165,6 +165,18 @@ cost = {}             # meter changes when commissioned; never positive
 cooldown = 4          # turns before this tier can be used again (default 1)
 ```
 
+## Breaking news (`urgent`)
+
+A dilemma with `urgent = { seconds, default_option, text }` arrives as a
+newspaper flying onto the desk, with a countdown. If the player hasn't
+decided when it runs out, the game takes option `default_option` (counted
+from 1) and puts `text` before that option's outcome. The sim has no clock:
+the GUI runs the timer and calls `Game::time_out()`, which records an
+ordinary choice, so replays and saves are unaffected. `polsim` and the
+balance bots always choose. The validator wants `seconds` in 5..=120, a
+`default_option` that exists and has no `requires`, non-empty `text`, and
+`deferrable = false`. Players can turn countdowns off in Options.
+
 ## `world.toml` — sleep on it
 
 Any dilemma can be put off ("Sleep on it") unless it sets
@@ -225,6 +237,8 @@ followup_only = false           # true = only reachable via `followup`
 text = """2-4 sentences. A real dilemma: people on both sides have a point."""
 requires = { min_turn = 3, flags = ["x"], not_flags = ["y"], min = { stability = 20 } }
 deferrable = true               # default; false = a crisis that can't wait
+urgent = { seconds = 30, default_option = 2, text = "Events overtook you." }
+                                # optional breaking news; see below
 
 [dilemma.deferred]              # optional: how it reads if you slept on it
 text = "What got worse while you waited (briefing paragraph)."

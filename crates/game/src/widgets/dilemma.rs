@@ -18,6 +18,8 @@ pub(crate) enum Decision {
     Choose(usize),
     /// "Sleep on it": put the dilemma off for now.
     Defer,
+    /// An urgent dilemma's countdown ran out: events decide.
+    TimeOut,
 }
 
 /// Returns the player's decision, once they have picked an option and
@@ -42,6 +44,9 @@ pub(crate) fn dilemma_card(
     let mut picked = None;
     let tab = format!("CABINET PAPER · No. {}", game.state.turn + 1);
     let body = |ui: &mut egui::Ui| {
+        if super::breaking::breaking_news(ui, game, view) {
+            picked = Some(Decision::TimeOut);
+        }
         ui.label(RichText::new(&d.title).size(24.0).color(ACCENT));
         ui.add_space(6.0);
         let briefer = d.advisor.as_deref().and_then(|a| content.advisor(a));
@@ -76,7 +81,9 @@ pub(crate) fn dilemma_card(
         cabinet_room(ui, game, portraits, &lines, &alternatives);
         ui.add_space(10.0);
         option_list(ui, game, portraits, &options, view, &mut selected);
-        picked = decide(ui, &options, selected).map(Decision::Choose);
+        if let Some(i) = decide(ui, &options, selected) {
+            picked = Some(Decision::Choose(i));
+        }
         if sleep_on_it(ui, game) {
             picked = Some(Decision::Defer);
         }

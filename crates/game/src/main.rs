@@ -51,6 +51,8 @@ struct Args {
     chronicle: bool,
     /// Start in the classic (plain) layout.
     classic: bool,
+    /// Turn off the countdown on breaking-news dilemmas.
+    no_timers: bool,
     /// Start new games in this scenario (an id from content/scenarios).
     scenario: Option<String>,
     /// Open on the "Choose your start" screen (for screenshots).
@@ -91,6 +93,7 @@ impl Args {
                 "--select" => a.select = it.next().and_then(|v| v.parse().ok()),
                 "--chronicle" => a.chronicle = true,
                 "--classic" => a.classic = true,
+                "--no-timers" => a.no_timers = true,
                 "--phone" => a.phone = true,
                 "--pause" => a.pause = Some(screens::Page::Main),
                 "--pause-options" => a.pause = Some(screens::Page::Options),
@@ -101,7 +104,7 @@ impl Args {
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--phone] [--pause] [--pause-options] [--scenario ID] [--choose-start] [--replay FILE] [--seats F] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--pause] [--pause-options] [--scenario ID] [--choose-start] [--replay FILE] [--seats F] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -181,6 +184,9 @@ impl LeaderApp {
             chronicle: app.args.chronicle,
             phone: app.args.phone,
             classic: app.args.classic,
+            no_timers: app.args.no_timers,
+            paused: false,
+            still: app.args.screenshot.is_some(),
         };
         if let Some(seed) = app.args.seed {
             app.seed = seed;
