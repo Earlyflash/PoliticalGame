@@ -1,8 +1,9 @@
 //! Opinion polls: the latest reading as ranges, and buttons to commission
-//! another. Only shown with hidden stats, where polls are the way to put
-//! numbers on the factions.
+//! another. Shown in the pollsters' window, which opens when you pick up the
+//! phone on your desk. With hidden stats, polls are the way to put numbers
+//! on the factions.
 
-use super::{YOUR_MARK, section};
+use super::YOUR_MARK;
 use crate::style::{ACCENT, BAD, GOOD, MUTED};
 use eframe::egui::{self, Color32, RichText};
 use sim::Game;
@@ -15,8 +16,6 @@ pub(crate) fn polls_section(ui: &mut egui::Ui, game: &Game) -> Option<String> {
     if polls.tiers.is_empty() {
         return None;
     }
-    ui.add_space(12.0);
-    section(ui, "OPINION POLLS");
     if let Some(poll) = game.latest_poll() {
         let fresh = game.poll_freshness(poll);
         // Ages from full colour to a faint grey.
@@ -99,9 +98,11 @@ pub(crate) fn polls_section(ui: &mut egui::Ui, game: &Game) -> Option<String> {
         ui.add_space(4.0);
     } else {
         ui.label(
-            RichText::new("No polls yet. The numbers below are guesswork.")
-                .small()
-                .color(MUTED),
+            RichText::new(
+                "No polls yet. Until you commission one, the factions' moods are guesswork.",
+            )
+            .small()
+            .color(MUTED),
         );
     }
     let mut asked = None;

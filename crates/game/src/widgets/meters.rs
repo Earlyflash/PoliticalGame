@@ -1,21 +1,20 @@
 //! Left panel: nation stats, faction approval, cabinet confidence.
 
-use super::polls::polls_section;
 use super::{Band, in_danger, meter_bar, meter_tip, section, short_role};
 use crate::style::{BAD, MUTED};
 use eframe::egui::{self, RichText};
 use sim::Game;
 use sim::content::{CABINET_BANDS, FACTION_BANDS, STAT_BANDS, band_index};
 
-/// Returns the id of a poll tier the player asked to commission.
+/// Returns true when the player asked to ring the pollsters.
 ///
 /// Kept short on purpose (playtesters found the sides overwhelming): the
 /// nation's stats are always shown; factions and the cabinet sit in
 /// sections that start closed, and while closed list only the meters close
 /// to trouble. Every bar's tooltip says what it does to the game.
-pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Option<String> {
+pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> bool {
     let content = &game.content;
-    let mut poll = None;
+    let mut phone = false;
     egui::ScrollArea::vertical().show(ui, |ui| {
         ui.add_space(10.0);
         section(ui, "THE NATION");
@@ -53,9 +52,6 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Opti
             for f in &content.world.factions {
                 faction(ui, f);
             }
-            if hidden {
-                poll = polls_section(ui, game);
-            }
         });
         if !open {
             for f in &content.world.factions {
@@ -63,6 +59,17 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Opti
                     faction(ui, f);
                 }
             }
+        }
+        // The polls live on the phone on your desk; this is the same line
+        // for players who don't spot it.
+        if hidden && !content.world.polls.tiers.is_empty() {
+            ui.add_space(4.0);
+            phone = ui
+                .small_button("Ring the pollsters")
+                .on_hover_text(
+                    "Commission a poll to put rough numbers on the factions. Or pick up the phone on your desk.",
+                )
+                .clicked();
         }
         ui.add_space(8.0);
         let cab = &content.world.cabinet;
@@ -136,7 +143,7 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Opti
                 );
         }
     });
-    poll
+    phone
 }
 
 /// A section heading that opens and closes (closed at first). Returns
