@@ -48,11 +48,17 @@ impl Portraits {
         } else {
             Color32::WHITE
         };
+        self.paint(ui, rect, id, name, tint);
+        resp.on_hover_text(name)
+    }
+
+    /// Paints `id`'s portrait into `rect` (already snapped to whole-number
+    /// pixels by the caller), tinted. Allocates no space.
+    pub fn paint(&mut self, ui: &egui::Ui, rect: Rect, id: &str, name: &str, tint: Color32) {
         match self.art.texture(ui.ctx(), &key(id)) {
             Some(tex) => assets::paint(ui, &tex, rect, tint),
-            None => placeholder(ui, rect, id, name, faded),
+            None => placeholder(ui, rect, id, name, tint != Color32::WHITE),
         }
-        resp.on_hover_text(name)
     }
 }
 
