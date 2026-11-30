@@ -139,6 +139,45 @@ pub struct AdvisorDef {
     /// Shown when this minister becomes a loyal ally (sets `loyal_<id>`).
     #[serde(default)]
     pub loyal_text: String,
+    /// Fixes this minister's hidden agenda instead of drawing it at game
+    /// start from `cabinet.agendas`.
+    #[serde(default)]
+    pub agenda: Option<Agenda>,
+}
+
+/// A minister's hidden personal agenda: how honestly they brief you. Drawn
+/// at game start and never shown during play; the player learns it from how
+/// a minister's advice turns out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Agenda {
+    /// Their fortunes are tied to yours: they brief you honestly.
+    Loyalist,
+    /// Backs whatever polls well: goes quiet on warnings about the most
+    /// popular option and on support for the least popular one.
+    Careerist,
+    /// Wants your job: goes quiet on warnings about the option that hurts
+    /// you most and on support for the one that helps you most.
+    Plotter,
+}
+
+impl Agenda {
+    pub fn label(self) -> &'static str {
+        match self {
+            Agenda::Loyalist => "Loyalist",
+            Agenda::Careerist => "Careerist",
+            Agenda::Plotter => "Plotter",
+        }
+    }
+
+    /// One line for the end-of-game reveal.
+    pub fn describe(self) -> &'static str {
+        match self {
+            Agenda::Loyalist => "tied their fortunes to yours and told you the truth",
+            Agenda::Careerist => "backed whatever polled well, and kept quiet when it didn't",
+            Agenda::Plotter => "wanted your job, and let you walk into trouble",
+        }
+    }
 }
 
 fn default_confidence() -> i32 {
@@ -172,6 +211,11 @@ pub struct CabinetConfig {
     pub loyal_above: i32,
     /// Quarters in a row at or above `loyal_above`; 0 switches it off.
     pub loyal_after: u32,
+    /// Weights for drawing each minister's hidden agenda at game start.
+    /// Empty: every minister is a loyalist (honest advice).
+    pub agendas: BTreeMap<Agenda, u32>,
+    /// At most this many plotters are drawn; extra draws become loyalists.
+    pub max_plotters: u32,
 }
 
 impl Default for CabinetConfig {
@@ -189,6 +233,8 @@ impl Default for CabinetConfig {
             disloyal_after: 0,
             loyal_above: 101,
             loyal_after: 0,
+            agendas: BTreeMap::new(),
+            max_plotters: 1,
         }
     }
 }

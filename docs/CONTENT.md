@@ -82,6 +82,8 @@ disloyal_below = 40   # below this for disloyal_after quarters in a row:
 disloyal_after = 3    #   the sim sets flag disloyal_<id> (0 = off)
 loyal_above = 70      # at or above this for loyal_after quarters in a row:
 loyal_after = 3       #   the sim sets flag loyal_<id> (0 = off)
+agendas = { loyalist = 4, careerist = 2, plotter = 1 }  # hidden agenda weights
+max_plotters = 1      # extra plotter draws become loyalists
 
 [politics]            # DESIGN EXPERIMENT: press bias against left governments
 press_bias_left = 0.75   # press lost per point of average left lean; 0 = off
@@ -97,12 +99,31 @@ confidence = 60       # starting confidence (default 60)
 resign_text = "Shown when they resign."
 disloyal_text = "Shown when they turn disloyal (optional)."
 loyal_text = "Shown when they become a loyal ally (optional)."
+agenda = "plotter"    # optional: fix the hidden agenda instead of drawing it
 ```
 
 Turning disloyal clears `loyal_<id>` and the reverse. The streak restarts once
 the flag is set, so an option that `clear_flags` it (a minister brought back
 in) holds until they sour again. Content reads these flags like any other;
 `content/dilemmas/cabinet.toml` has the dilemmas that do.
+
+**Hidden agendas.** At game start each minister draws an agenda from
+`cabinet.agendas` (its own RNG stream, so it doesn't change the rest of a
+seeded game). It never shows during play and is revealed when the game ends.
+It changes which of a minister's `advice` lines the player hears on the
+pending dilemma's available options:
+
+- `loyalist`: every line (honest, even when unwelcome).
+- `careerist`: no `against` on the most popular option (faction effects by
+  faction weight), no `for` on the least popular.
+- `plotter`: no `against` on the option that hurts you most (net of every
+  meter, including active callbacks and delayed effects by chance), no `for`
+  on the one that helps most.
+
+Confidence still follows a minister's real view, said or not, so a silent
+minister who minds being ignored is one way to catch them out. Write advice as usual; just don't rely
+on a single minister being the only voice against an option, since a plotter
+may stay silent and that option then looks unopposed. That trap is the point.
 
 ## `world.toml` — polls
 
