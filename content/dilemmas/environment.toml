@@ -163,6 +163,10 @@ requires = { flags = ["flooded_farms"] }
 text = "Jonas Wilk brings a farmer whose family has worked the same land since 1790. Her loss adjuster told her the flooding was 'a government decision, not an act of God'."
 
 [[dilemma.callbacks]]
+requires = { flags = ["planning_deregulated"] }
+text = "Half the refused policies are on estates built since you loosened the planning rules. The old rules had marked much of that land as floodplain; the new ones didn't ask."
+
+[[dilemma.callbacks]]
 requires = { flags = ["flooded_town"] }
 text = "Harl's mayor sends photographs of the high street. Every shop has a 'closed' sign and a skip outside."
 

@@ -294,6 +294,7 @@ label = "Raise the retirement age"
 lean = 2
 outcome = "Retirement at 66 by the end of the decade. The unions call a general strike for one day. It's well attended."
 effects = { treasury = 6, workers = -9, business = 4, stability = -3 }
+set_flags = ["pension_age_raised"]
 [dilemma.options.why]
 treasury = "The fund's long-term gap closes."
 workers = "Three more years of manual labour."
@@ -313,6 +314,7 @@ label = "Raise it, except for manual workers"
 lean = 0
 outcome = "A two-tier system, with exemptions argued over trade by trade. Lawyers become very rich."
 effects = { treasury = 3, workers = -3, business = 1, press = -2 }
+set_flags = ["pension_two_tier"]
 [dilemma.options.why]
 treasury = "A smaller saving."
 workers = "Office workers resent working longer than others."
@@ -388,6 +390,7 @@ label = "Impose rent controls"
 lean = -2
 outcome = "Rents are frozen. Tenants celebrate. Developers cancel their next projects."
 effects = { progressives = 7, workers = 5, business = -8 }
+set_flags = ["rent_controls"]
 [dilemma.options.why]
 progressives = "Housing as a right."
 workers = "Immediate relief on rent."
@@ -411,6 +414,7 @@ label = "A public housebuilding programme"
 lean = -1
 outcome = "The state starts building twenty thousand homes. The first ones will be ready in four years."
 effects = { treasury = -10, workers = 4, economy = 3, progressives = 3 }
+set_flags = ["public_homes"]
 [dilemma.options.why]
 treasury = "Building homes is expensive."
 workers = "Jobs now, homes later."
@@ -430,6 +434,7 @@ label = "Deregulate planning"
 lean = 2
 outcome = "Developers can build almost anywhere. Cranes appear; so do green-belt protests."
 effects = { business = 6, rural = -5, economy = 3, progressives = -3 }
+set_flags = ["planning_deregulated"]
 [dilemma.options.why]
 business = "Developers unleashed."
 rural = "Towers on the edge of villages."

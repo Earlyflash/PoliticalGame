@@ -331,6 +331,9 @@ The Northern Trade Bloc has invited Calder to join. Tariff-free access to a mark
 requires = { flags = ["allied_guarantee"] }
 text = "Castell notes that the security guarantee Calder accepted during the Durmark crisis came with an expectation: that Calder would say yes to this."
 [[dilemma.callbacks]]
+requires = { flags = ["marriage_bill_killed"] }
+text = "The bloc's rights commissioner has asked, politely and in writing, why Calder's marriage bill died in committee. The letter sits at the top of the negotiating file."
+[[dilemma.callbacks]]
 requires = { flags = ["castell_sacked"] }
 text = "Castell's replacement is still learning the bloc's acronyms. The bloc's negotiators, who liked Castell, have noticed."
 
