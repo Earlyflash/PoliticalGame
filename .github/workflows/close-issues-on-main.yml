@@ -1,0 +1,61 @@
+name: Close issues when next reaches main
+
+# The batch PR (next -> main) carries many squashed build PRs. GitHub only
+# reads "Closes #N" from the batch PR's own body, so this finds every build PR
+# the batch carries and closes the issues their bodies (or squash commit
+# messages) say they close. "Part of #N" deliberately closes nothing.
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Number of an already merged next -> main PR to process
+        required: true
+
+permissions:
+  issues: write
+  pull-requests: read
+  contents: read
+
+jobs:
+  close:
+    name: Close issues carried by the batch
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true && github.event.pull_request.head.ref == 'next')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close each issue a carried build PR closes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || inputs.pr }}
+        run: |
+          set -euo pipefail
+          re='\b(close[sd]?|fix(e[sd])?|resolve[sd]?) +#[0-9]+'
+          nums_in() { perl -0pe 's/<!--.*?-->//gs' | grep -oiE "$re" | grep -oE '[0-9]+$' || true; }
+          : >nums.txt
+          # Up to 250 commits per PR, which is plenty for one batch.
+          for page in 1 2 3; do
+            gh api "repos/$REPO/pulls/$PR/commits?per_page=100&page=$page" --jq '.[] | @base64' >page.txt
+            [[ -s page.txt ]] || break
+            while read -r c; do
+              json="$(base64 -d <<<"$c")"
+              sha="$(jq -r .sha <<<"$json")"
+              jq -r .commit.message <<<"$json" | nums_in >>nums.txt
+              # The build PR(s) that produced this commit on next.
+              gh api "repos/$REPO/commits/$sha/pulls" \
+                --jq '.[] | select(.base.ref == "next" and .merged_at != null) | .body // ""' \
+                | nums_in >>nums.txt || true
+            done <page.txt
+          done
+          for n in $(sort -un nums.txt); do
+            state="$(gh api "repos/$REPO/issues/$n" --jq 'if .pull_request then "pr" else .state end' 2>/dev/null || echo missing)"
+            [[ "$state" == open ]] || continue
+            echo "closing #$n"
+            gh issue close "$n" -R "$REPO" --reason completed -c "Reached \`main\` in #$PR." || true
+            gh issue edit "$n" -R "$REPO" --remove-label in-test >/dev/null 2>&1 || true
+            gh issue edit "$n" -R "$REPO" --remove-label in-progress >/dev/null 2>&1 || true
+          done
