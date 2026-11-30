@@ -5,6 +5,7 @@
 
 mod assets;
 mod portraits;
+mod replay;
 mod save;
 mod screens;
 mod screenshot;
@@ -48,6 +49,8 @@ struct Args {
     select: Option<usize>,
     /// Start with the chronicle panel shown.
     chronicle: bool,
+    /// Step through this replay file (`--autoplay N` stops after N decisions).
+    replay: Option<std::path::PathBuf>,
     screenshot: Option<std::path::PathBuf>,
 }
 
@@ -73,10 +76,11 @@ impl Args {
                 "--size" => a.size = it.next().and_then(|v| parse_size(&v)),
                 "--select" => a.select = it.next().and_then(|v| v.parse().ok()),
                 "--chronicle" => a.chronicle = true,
+                "--replay" => a.replay = it.next().map(Into::into),
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--replay FILE] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -161,7 +165,9 @@ impl LeaderApp {
         if app.args.resume {
             app.continue_game();
         }
-        if app.args.autoplay > 0 && app.content.is_some() {
+        if let Some(path) = app.args.replay.clone() {
+            app.play_replay(&path);
+        } else if app.args.autoplay > 0 && app.content.is_some() {
             if app.game.is_none() {
                 app.new_game();
             }

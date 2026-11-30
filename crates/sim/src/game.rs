@@ -6,6 +6,7 @@ use crate::content::{
     Requirements, Stance, SuccessorDef,
 };
 use crate::election::{self, Count};
+use crate::replay::Action;
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -243,6 +244,10 @@ pub struct GameState {
     /// advisor id -> successors appointed to that seat so far.
     #[serde(default)]
     pub appointed: BTreeMap<String, u32>,
+    /// Every player action, in order, for replays (see [`crate::replay`]).
+    /// Empty in saves made before replays existed.
+    #[serde(default)]
+    pub actions: Vec<Action>,
     scheduled: Vec<Scheduled>,
     /// (due turn, dilemma id)
     queued: Vec<(u32, String)>,
@@ -285,6 +290,7 @@ impl Game {
                 high_quarters: BTreeMap::new(),
                 agendas,
                 appointed: BTreeMap::new(),
+                actions: Vec::new(),
                 scheduled: Vec::new(),
                 queued: Vec::new(),
                 rng: Rng::new(seed),
@@ -705,6 +711,7 @@ impl Game {
             origin: None,
         });
         self.state.polls.push(poll.clone());
+        self.state.actions.push(Action::Poll { tier: t.id.clone() });
         Ok(poll)
     }
 
@@ -752,6 +759,10 @@ impl Game {
             return Err(GameError::InvalidOption(option));
         }
         let choice = &dilemma.options[option];
+        self.state.actions.push(Action::Choose {
+            dilemma: dilemma.id.clone(),
+            option,
+        });
         let turn = self.state.turn;
         let origin = Origin {
             turn,

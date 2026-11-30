@@ -89,6 +89,17 @@ enum Cmd {
         /// Show the immediate effects of each option.
         #[arg(long)]
         reveal: bool,
+        /// Write a replay of the game to this file when it ends or you quit.
+        #[arg(long)]
+        record: Option<PathBuf>,
+    },
+    /// Replay a recorded game turn by turn (a file from `play --record` or
+    /// the GUI's `last-game.replay.json`).
+    Replay {
+        file: PathBuf,
+        /// Stop after this many decisions.
+        #[arg(long)]
+        turns: Option<usize>,
     },
     /// List all dilemmas.
     List,
@@ -153,7 +164,12 @@ fn main() -> ExitCode {
             last,
             policy,
         } => cmd_history(&paths, last, policy.as_deref()),
-        Cmd::Play { seed, reveal } => cmd_play(content, seed, reveal),
+        Cmd::Play {
+            seed,
+            reveal,
+            record,
+        } => cmd_play(content, seed, reveal, record.as_deref()),
+        Cmd::Replay { file, turns } => cmd_replay(content, &file, turns),
         Cmd::Graph => cmd_graph(&content),
         Cmd::List => {
             for d in &content.dilemmas {
@@ -544,8 +560,118 @@ fn print_report(r: &BalanceReport) {
     println!();
 }
 
-fn cmd_play(content: Arc<Content>, seed: u64, reveal: bool) -> ExitCode {
+/// Write `game`'s replay to `path`, reporting the outcome on stderr.
+fn write_replay(game: &Game, path: &std::path::Path) {
+    match game.to_replay() {
+        Some(r) => match std::fs::write(path, r.to_json()) {
+            Ok(()) => eprintln!("replay written to {}", path.display()),
+            Err(e) => eprintln!("could not write {}: {e}", path.display()),
+        },
+        None => eprintln!("this game can't be replayed (resumed from an old save)"),
+    }
+}
+
+fn cmd_replay(content: Arc<Content>, file: &std::path::Path, turns: Option<usize>) -> ExitCode {
+    let replay = match std::fs::read_to_string(file)
+        .map_err(|e| e.to_string())
+        .and_then(|t| sim::Replay::from_json(&t).map_err(|e| e.to_string()))
+    {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("error: {}: {e}", file.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut game = match replay.start(Arc::clone(&content)) {
+        Ok(g) => g,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let cfg = &content.world.game;
+    println!(
+        "Replay: seed {}, {} actions, content {}\n",
+        replay.seed,
+        replay.actions.len(),
+        replay.content_version
+    );
+    let mut decisions = 0;
+    for step in 0..replay.actions.len() {
+        if turns.is_some_and(|t| decisions >= t) {
+            break;
+        }
+        let header = format!(
+            "Term {}, {} {}",
+            game.term(),
+            cfg.turn_label,
+            game.turn_in_term()
+        );
+        let title = game
+            .current_dilemma()
+            .map(|d| d.title.clone())
+            .unwrap_or_default();
+        match replay.apply(&mut game, step) {
+            Ok(sim::Step::Polled(p)) => println!(
+                "{header} · poll ({}): vote {:.1}% ({:.1}-{:.1})",
+                p.tier, p.vote.estimate, p.vote.low, p.vote.high
+            ),
+            Ok(sim::Step::Chose(report)) => {
+                decisions += 1;
+                let label = game
+                    .state
+                    .history
+                    .last()
+                    .map(|o| o.choice.clone())
+                    .unwrap_or_default();
+                println!("{header} · {title}\n  ▶ {label}\n  → {}", report.outcome);
+                if !report.changes.is_empty() {
+                    println!("    {}", fmt_fx(&content, &report.changes));
+                }
+                for e in report.callbacks.iter().chain(&report.events) {
+                    println!("  • {}  {}", e.text, fmt_fx(&content, &e.changes));
+                }
+                if let Some(el) = &report.election {
+                    println!(
+                        "  *** ELECTION: {:.1}% — {} ***",
+                        el.share,
+                        if el.won { "re-elected" } else { "defeated" }
+                    );
+                }
+            }
+            Err(e) => {
+                eprintln!("error: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    let meters: Vec<String> = content
+        .meters()
+        .map(|m| format!("{} {}", m.name, game.value(&m.id)))
+        .collect();
+    println!("\nAfter {decisions} decisions: {}", meters.join(" | "));
+    match &game.state.ending {
+        Some(e) => println!("Ending: {}", e.cause()),
+        None => println!("Game still in progress."),
+    }
+    ExitCode::SUCCESS
+}
+
+fn cmd_play(
+    content: Arc<Content>,
+    seed: u64,
+    reveal: bool,
+    record: Option<&std::path::Path>,
+) -> ExitCode {
     let mut game = Game::new(Arc::clone(&content), seed);
+    let code = play_loop(&content, &mut game, reveal);
+    if let Some(path) = record {
+        write_replay(&game, path);
+    }
+    code
+}
+
+fn play_loop(content: &Arc<Content>, game: &mut Game, reveal: bool) -> ExitCode {
     let cfg = &content.world.game;
     println!(
         "\n  {}\n  You are {} of {}.\n",
@@ -595,7 +721,7 @@ fn cmd_play(content: Arc<Content>, seed: u64, reveal: bool) -> ExitCode {
         let opts = game.available_options();
         for (n, (_, c)) in opts.iter().enumerate() {
             let fx = if reveal {
-                format!("  {}", fmt_fx(&content, &c.effects))
+                format!("  {}", fmt_fx(content, &c.effects))
             } else {
                 String::new()
             };
@@ -638,7 +764,7 @@ fn cmd_play(content: Arc<Content>, seed: u64, reveal: bool) -> ExitCode {
             println!("   {m} {:+}: {}", c.delta, c.why);
         }
         for cb in &report.callbacks {
-            println!("  ↩ {}  {}", cb.text, fmt_fx(&content, &cb.changes));
+            println!("  ↩ {}  {}", cb.text, fmt_fx(content, &cb.changes));
         }
         for r in &report.cabinet {
             let verb = if r.delta >= 0 {
@@ -664,7 +790,7 @@ fn cmd_play(content: Arc<Content>, seed: u64, reveal: bool) -> ExitCode {
                 .as_ref()
                 .map(|o| format!("  [because of: {} — \"{}\"]", o.title, o.choice))
                 .unwrap_or_default();
-            println!("  • {}  {}{from}", e.text, fmt_fx(&content, &e.changes));
+            println!("  • {}  {}{from}", e.text, fmt_fx(content, &e.changes));
         }
         if let Some(el) = &report.election {
             println!(
@@ -676,7 +802,7 @@ fn cmd_play(content: Arc<Content>, seed: u64, reveal: bool) -> ExitCode {
                 for p in &count.parties {
                     println!("    {:<20} {:>5.1}%  {:>3} seats", p.name, p.votes, p.seats);
                 }
-                for line in count.explain(&content) {
+                for line in count.explain(content) {
                     println!("  {line}");
                 }
             }
