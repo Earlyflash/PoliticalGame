@@ -124,13 +124,13 @@ fn seating_order(count: &Count) -> Vec<usize> {
     order
 }
 
-fn party_colour(index: usize) -> Color32 {
+pub(super) fn party_colour(index: usize) -> Color32 {
     PALETTE.parties[index % PALETTE.parties.len()]
 }
 
 /// How far the count has got, 0..1. Starts the clock the first time this
 /// election is shown; a click on the chart skips to the end.
-fn progress(ui: &egui::Ui, el: &ElectionResult, clicked: bool) -> f32 {
+pub(super) fn progress(ui: &egui::Ui, el: &ElectionResult, clicked: bool) -> f32 {
     if let Some(p) = ui.ctx().data(|m| m.get_temp::<f32>(fixed_key())) {
         return p;
     }

@@ -72,6 +72,7 @@ pub(crate) fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
                 .color(MUTED),
             );
         }
+        history_books(ui, game);
         if game.state.trend.len() > 1 {
             ui.add_space(14.0);
             section(ui, "YOUR TIME IN OFFICE");
@@ -96,4 +97,35 @@ pub(crate) fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
         }
     });
     back
+}
+
+/// "History will judge": three rival accounts of your time in office, one
+/// tab each. The chosen tab lives in egui's memory; nothing touches the sim.
+fn history_books(ui: &mut egui::Ui, game: &Game) {
+    let accounts = sim::legacy::legacy(game);
+    if accounts.is_empty() {
+        return;
+    }
+    ui.add_space(14.0);
+    section(ui, "HISTORY WILL JUDGE");
+    let id = ui.scope_id().with("history_tab");
+    let mut tab = ui.data(|d| d.get_temp::<usize>(id)).unwrap_or(0);
+    ui.horizontal_wrapped(|ui| {
+        for (i, a) in accounts.iter().enumerate() {
+            if ui.selectable_label(tab == i, &a.title).clicked() {
+                tab = i;
+            }
+        }
+    });
+    ui.data_mut(|d| d.insert_temp(id, tab));
+    let Some(a) = accounts.get(tab) else {
+        return;
+    };
+    ui.add_space(6.0);
+    ui.label(RichText::new(&a.byline).italics().color(MUTED));
+    ui.add_space(4.0);
+    for p in &a.paragraphs {
+        ui.label(RichText::new(p).size(15.0));
+        ui.add_space(4.0);
+    }
 }

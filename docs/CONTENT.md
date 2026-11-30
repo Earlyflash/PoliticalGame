@@ -67,6 +67,29 @@ with `honeymoon_text`. After such a win the sim sets flag `coalition` and
 clears them when you govern alone; `content/dilemmas/coalition.toml` reads
 them.
 
+Election night's results map comes from `[[election.regions]]` and
+`[election] map`:
+
+```toml
+[election]
+map = [                   # one character per cell; `.` = sea or abroad
+  "..CCVV..",
+  ".SSCVVK.",
+]
+
+[[election.regions]]
+id = "capital"
+name = "The capital"
+key = "C"                 # marks this region's cells on the map
+voters = { workers = 0.6, business = 1.0 }  # this faction's voters living here,
+                          # in the same units as the factions' weight
+```
+Each faction's `voters` across all regions must add up to its `weight`, so
+the regions are a breakdown of the national vote, not a second model; the
+validator checks that, that every key is on the map and every map character
+is a key, and that the rows are the same length. A region declares for the
+party with most of its votes. No regions = no map.
+
 Your vote is the faction-weighted sum of `approval x conversion`; each
 faction's other voters split between parties by `appeal`. Seats are D'Hondt.
 You stay in office with a majority of seats, alone or with willing partners
@@ -320,6 +343,40 @@ in a scenario carries its id and its own content version.
 `difficulty` labels the scenario on the "Choose your start" screen that
 follows "Take the oath"; say how hard it is in the `description` too. A
 scenario marked easy or hard must override something.
+
+## `history.toml`
+
+How the history books remember a finished game: three rival accounts on the
+game-over screen (and at the end of `polsim play`), built by
+`sim::legacy::legacy`. Each fragment is written three times, by a
+sympathetic biographer, a hostile opposition paper and a neutral school
+textbook. An account is one **opening** (the heaviest that fits the
+ending), up to four **decisions** (heaviest first, ties by id) and one
+**verdict**. Requirements are checked against the *true* final state.
+
+```toml
+[biographer]                  # also [opposition] and [textbook]
+title = "The Weight They Carried"
+byline = "An admiring biography of the {leader}"
+
+[[fragment]]
+id = "dec_imf"
+part = "decision"             # opening | decision (default) | verdict
+weight = 8                    # higher = more consequential, told first
+endings = ["lost_election"]   # optional: retired | lost_election |
+                              # collapse | cabinet_collapse, or an exact
+                              # cause like collapse:treasury, lost_election:term1
+requires = { flags = ["imf_program"], min = { treasury = 40 } }
+biographer = "..."
+opposition = "..."
+textbook = "..."
+```
+
+Placeholders: `{country}`, `{leader}`, `{quarters}`, `{lean}`. Refer to the
+leader as "they". The validator wants three different texts per fragment,
+real flags, meters and endings, an unconditional opening for every ending
+kind and an unconditional verdict, so no account is ever empty. Reading a
+flag here doesn't stop it counting as dangling: a dilemma must still read it.
 
 ## Validator checks (`polsim validate`)
 
