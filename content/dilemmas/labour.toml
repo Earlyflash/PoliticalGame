@@ -11,6 +11,9 @@ text = """
 Forty thousand dockworkers have walked out over automated cranes at the Port of Selm. Cargo is piling up, pharmacies are rationing imported insulin, and the union says it will hold out all winter. The operators say the cranes are the only way Selm survives against foreign ports.
 """
 
+[dilemma.deferred]
+text = "Three months on, the cranes still stand idle. Insulin is now flown in at four times the price, and two smaller ports have taken Selm's biggest contracts for good."
+
 [[dilemma.options]]
 label = "Meet the union's demands"
 lean = -2
@@ -376,6 +379,9 @@ text = "The union has added a new demand: nurses first in line for the public ho
 [[dilemma.callbacks]]
 requires = { flags = ["fever_lockdown"] }
 text = "These are the same nurses who were applauded from balconies during the lockdown. They have not forgotten, and they don't intend to let you."
+
+[dilemma.deferred]
+text = "While you waited, the nurses walked out for a week. Operations were cancelled by the thousand, and the union says the next stoppage will be open-ended."
 
 [[dilemma.options]]
 label = "Pay what they ask"

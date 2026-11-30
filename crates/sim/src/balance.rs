@@ -3,7 +3,7 @@
 //! automated changes — it catches "solved" dilemmas, dead content and
 //! difficulty drift that a static validator can't see.
 
-use crate::content::{Choice, Content, MeterRef};
+use crate::content::{Choice, Content, Effects, MeterRef};
 use crate::game::Game;
 use crate::rng::Rng;
 use serde::Serialize;
@@ -39,6 +39,8 @@ pub struct DilemmaStats {
     pub fired: u64,
     /// Fraction of times each option was picked (by index).
     pub pick_share: Vec<f64>,
+    /// Times the dilemma was put off ("Sleep on it") instead of decided.
+    pub deferred: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -47,12 +49,16 @@ pub struct BalanceReport {
     pub runs: u64,
     pub win_rate: f64,
     pub mean_turns: f64,
+    /// Mean "Sleep on it" deferrals per game.
+    pub mean_defers: f64,
     pub endings: BTreeMap<String, u64>,
     pub mean_final: BTreeMap<String, f64>,
     pub dilemmas: BTreeMap<String, DilemmaStats>,
     /// Non-followup dilemmas that never fired across all runs.
     pub never_fired: Vec<String>,
-    /// (dilemma, option index, share) where one option dominates.
+    /// (dilemma, option index, share) where one option dominates. An index
+    /// equal to the dilemma's option count means "Sleep on it": the bot
+    /// puts it off nearly every time it lands.
     pub dominant_options: Vec<(String, usize, f64)>,
 }
 
@@ -68,6 +74,7 @@ pub fn run(content: Arc<Content>, policy: Policy, runs: u64, seed: u64) -> Balan
         .iter()
         .map(|d| (d.id.clone(), vec![0; d.options.len()]))
         .collect();
+    let mut defers: BTreeMap<String, u64> = BTreeMap::new();
 
     let mut seeder = Rng::new(seed);
     for _ in 0..runs {
@@ -87,6 +94,16 @@ pub fn run(content: Arc<Content>, policy: Policy, runs: u64, seed: u64) -> Balan
                 Policy::Random => opts[bot.below(opts.len() as u64) as usize].0,
                 Policy::Greedy | Policy::Populist => best_option(&game, &opts, policy, &mut bot),
             };
+            // A careful bot sleeps on a decision when every option is bad
+            // enough that paying to wait, and facing worse losses later,
+            // still looks better. The random floor never does.
+            if policy != Policy::Random && should_defer(&game, &opts, pick, policy) {
+                *defers.entry(id).or_default() += 1;
+                if game.defer().is_err() {
+                    break;
+                }
+                continue;
+            }
             if let Some(v) = picks.get_mut(&id) {
                 v[pick] += 1;
             }
@@ -116,6 +133,7 @@ pub fn run(content: Arc<Content>, policy: Policy, runs: u64, seed: u64) -> Balan
     for d in &content.dilemmas {
         let counts = &picks[&d.id];
         let fired: u64 = counts.iter().sum();
+        let deferred = defers.get(&d.id).copied().unwrap_or(0);
         let pick_share: Vec<f64> = counts
             .iter()
             .map(|c| {
@@ -139,7 +157,18 @@ pub fn run(content: Arc<Content>, policy: Policy, runs: u64, seed: u64) -> Balan
         {
             dominant_options.push((d.id.clone(), i, *s));
         }
-        dilemmas.insert(d.id.clone(), DilemmaStats { fired, pick_share });
+        let defer_share = deferred as f64 / (fired + deferred).max(1) as f64;
+        if deferred >= 20 && defer_share >= DOMINANT_THRESHOLD {
+            dominant_options.push((d.id.clone(), d.options.len(), defer_share));
+        }
+        dilemmas.insert(
+            d.id.clone(),
+            DilemmaStats {
+                fired,
+                pick_share,
+                deferred,
+            },
+        );
     }
 
     BalanceReport {
@@ -147,6 +176,7 @@ pub fn run(content: Arc<Content>, policy: Policy, runs: u64, seed: u64) -> Balan
         runs,
         win_rate: wins as f64 / n,
         mean_turns: turns as f64 / n,
+        mean_defers: defers.values().sum::<u64>() as f64 / n,
         endings,
         mean_final: final_sum.into_iter().map(|(k, v)| (k, v / n)).collect(),
         dilemmas,
@@ -159,12 +189,46 @@ fn best_option(game: &Game, opts: &[(usize, &Choice)], policy: Policy, rng: &mut
     let mut best = (f64::NEG_INFINITY, opts[0].0);
     for (i, c) in opts {
         // Tiny jitter breaks ties without biasing to option 0.
-        let s = score(game, c, policy) + cabinet_score(game, *i, policy) + rng.unit() * 0.01;
+        let s = score(game, c, &game.option_effects(c), policy)
+            + cabinet_score(game, *i, policy)
+            + rng.unit() * 0.01;
         if s > best.0 {
             best = (s, *i);
         }
     }
     best.1
+}
+
+/// Whether putting the dilemma off beats taking `pick` now. Deferring
+/// pays `defer.cost` now, and the best option later with its losses
+/// escalated, discounted a little because the moment may be better then.
+fn should_defer(game: &Game, opts: &[(usize, &Choice)], pick: usize, policy: Policy) -> bool {
+    if !game.can_defer() {
+        return false;
+    }
+    let Some(d) = game.current_dilemma() else {
+        return false;
+    };
+    let cfg = &game.content.world.defer;
+    let factor = d
+        .deferred
+        .as_ref()
+        .and_then(|x| x.escalate)
+        .unwrap_or(cfg.escalate)
+        .max(1.0);
+    let Some(&(_, chosen)) = opts.iter().find(|(i, _)| *i == pick) else {
+        return false;
+    };
+    let now = score(game, chosen, &chosen.effects, policy) + cabinet_score(game, pick, policy);
+    let later = opts
+        .iter()
+        .map(|(i, c)| {
+            score(game, c, &Game::escalate(&c.effects, factor), policy)
+                + cabinet_score(game, *i, policy)
+        })
+        .fold(f64::NEG_INFINITY, f64::max);
+    let cost = score_effects(game, &cfg.cost, policy, &mut game.state.values.clone());
+    cost + 0.85 * later > now
 }
 
 /// Keeping ministers on side: small value per point, steep penalty for
@@ -188,39 +252,49 @@ fn cabinet_score(game: &Game, option: usize, policy: Policy) -> f64 {
     s
 }
 
-/// Heuristic value of a choice: weighted meter deltas plus a steep penalty
-/// for approaching a fail line. Delayed effects are discounted.
-fn score(game: &Game, c: &Choice, policy: Policy) -> f64 {
+/// Weighted value of meter changes, applied to `projected` as it goes.
+fn score_effects(
+    game: &Game,
+    effects: &Effects,
+    policy: Policy,
+    projected: &mut BTreeMap<String, i32>,
+) -> f64 {
     let content = &game.content;
     let total_w: f32 = content.world.factions.iter().map(|f| f.weight).sum();
-    let mut projected = game.state.values.clone();
-    let add =
-        |effects: &crate::content::Effects, factor: f64, projected: &mut BTreeMap<String, i32>| {
-            let mut s = 0.0;
-            for (k, d) in effects {
-                let Some(def) = content.meter(k) else {
-                    continue;
-                };
-                let w = match content.meter_ref(k) {
-                    Some(MeterRef::Faction(_)) => {
-                        let share = (def.weight / total_w.max(1e-6)) as f64;
-                        share * 6.0
-                    }
-                    _ if policy == Policy::Populist => 0.1,
-                    _ => 1.0,
-                };
-                // Scarcity: a point matters more when the meter is low.
-                let cur = projected.get(k).copied().unwrap_or(def.start);
-                let span = (def.max - def.min).max(1) as f64;
-                let frac = (cur - def.min) as f64 / span;
-                let scarcity = (1.6 - frac * 1.2).clamp(0.4, 1.6);
-                s += *d as f64 * w * factor * scarcity;
-                let v = projected.entry(k.clone()).or_insert(def.start);
-                *v = (*v + d).clamp(def.min, def.max);
-            }
-            s
+    let mut s = 0.0;
+    for (k, d) in effects {
+        let Some(def) = content.meter(k) else {
+            continue;
         };
-    let mut s = add(&c.effects, 1.0, &mut projected);
+        let w = match content.meter_ref(k) {
+            Some(MeterRef::Faction(_)) => {
+                let share = (def.weight / total_w.max(1e-6)) as f64;
+                share * 6.0
+            }
+            _ if policy == Policy::Populist => 0.1,
+            _ => 1.0,
+        };
+        // Scarcity: a point matters more when the meter is low.
+        let cur = projected.get(k).copied().unwrap_or(def.start);
+        let span = (def.max - def.min).max(1) as f64;
+        let frac = (cur - def.min) as f64 / span;
+        let scarcity = (1.6 - frac * 1.2).clamp(0.4, 1.6);
+        s += *d as f64 * w * scarcity;
+        let v = projected.entry(k.clone()).or_insert(def.start);
+        *v = (*v + d).clamp(def.min, def.max);
+    }
+    s
+}
+
+/// Heuristic value of a choice: weighted meter deltas plus a steep penalty
+/// for approaching a fail line. Delayed effects are discounted.
+fn score(game: &Game, c: &Choice, effects: &Effects, policy: Policy) -> f64 {
+    let content = &game.content;
+    let mut projected = game.state.values.clone();
+    let add = |effects: &Effects, factor: f64, projected: &mut BTreeMap<String, i32>| {
+        factor * score_effects(game, effects, policy, projected)
+    };
+    let mut s = add(effects, 1.0, &mut projected);
     for d in &c.delayed {
         s += add(&d.effects, 0.6 * d.chance as f64, &mut projected);
     }

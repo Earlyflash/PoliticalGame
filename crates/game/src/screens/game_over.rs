@@ -1,7 +1,7 @@
 //! The game-over card: how your time in office ended.
 
 use crate::style::{ACCENT, MUTED};
-use crate::widgets::{big_button, card, section, when};
+use crate::widgets::{big_button, card, run_chart, section, when};
 use eframe::egui::{self, RichText};
 use sim::{Ending, Game};
 
@@ -71,6 +71,11 @@ pub(crate) fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
                 ))
                 .color(MUTED),
             );
+        }
+        if game.state.trend.len() > 1 {
+            ui.add_space(14.0);
+            section(ui, "YOUR TIME IN OFFICE");
+            run_chart(ui, game);
         }
         ui.add_space(14.0);
         section(ui, "THE DECISIONS THAT DEFINED YOU");

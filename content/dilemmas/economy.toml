@@ -289,6 +289,9 @@ The pension fund will be empty in eleven years. Actuaries say the retirement age
 requires = { flags = ["imf_program"] }
 text = "The Fund's inspectors have already put pension reform at the top of their checklist. The next loan tranche depends on what you do here."
 
+[dilemma.deferred]
+text = "The actuaries have run the numbers again: every year of delay makes the eventual rise steeper. The fund now runs dry in nine years, not eleven."
+
 [[dilemma.options]]
 label = "Raise the retirement age"
 lean = 2
@@ -384,6 +387,9 @@ tags = ["economy", "welfare"]
 text = """
 Rents in the capital have doubled in five years. Nurses and teachers commute three hours a day. A young couple was found living in a car park stairwell with their baby. Activists want rent controls; developers say that would end new construction overnight.
 """
+
+[dilemma.deferred]
+text = "A second winter of the same headlines. Two more families have been found sleeping in cars, and the tenants' union has called a rent strike across the capital."
 
 [[dilemma.options]]
 label = "Impose rent controls"

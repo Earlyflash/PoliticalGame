@@ -4,8 +4,8 @@ use super::game_over::game_over_card;
 use super::office_scene;
 use crate::style::{ACCENT, BAD, GOOD};
 use crate::widgets::{
-    CARD_WIDTH, DILEMMA_WIDTH, YOUR_MARK, dilemma_card, log_panel, meters_panel, notebook_frame,
-    polls_section, report_card, vote_word,
+    CARD_WIDTH, DILEMMA_WIDTH, Decision, YOUR_MARK, dilemma_card, log_panel, meters_panel,
+    notebook_frame, polls_section, report_card, vote_word,
 };
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, RichText};
@@ -118,9 +118,11 @@ impl LeaderApp {
                 ui.add_space(10.0);
                 match &self.screen {
                     Screen::Playing => {
-                        if let Some(choice) = dilemma_card(ui, game, portraits, view)
-                            && let Ok(report) = game.choose(choice)
-                        {
+                        let decided = dilemma_card(ui, game, portraits, view).map(|d| match d {
+                            Decision::Choose(i) => game.choose(i),
+                            Decision::Defer => game.defer(),
+                        });
+                        if let Some(Ok(report)) = decided {
                             next = Some(Screen::Report(Box::new(report)));
                         }
                     }
