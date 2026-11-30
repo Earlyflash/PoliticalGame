@@ -5,7 +5,7 @@ use crate::content::{
     Advice, Agenda, Callback, Choice, Content, Delayed, Dilemma, Effects, MeterRef, PollTier,
     Requirements, Stance, SuccessorDef, UrgentDef,
 };
-use crate::election::{self, Count};
+use crate::election::{self, Count, RegionResult};
 use crate::replay::Action;
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
@@ -51,6 +51,10 @@ pub struct ElectionResult {
     /// from before parties existed.
     #[serde(default)]
     pub count: Option<Count>,
+    /// How each region voted, in content order (empty when the world has no
+    /// regions, or in saves from before regions existed).
+    #[serde(default)]
+    pub regions: Vec<RegionResult>,
 }
 
 /// Every meter and the projected vote at one point in the game, for the
@@ -705,6 +709,11 @@ impl Game {
         election::count(&self.content, &self.approvals(), swing)
     }
 
+    /// How each region would vote now, after a uniform `swing` in approval.
+    pub fn projected_regions(&self, swing: f32) -> Vec<RegionResult> {
+        election::regions(&self.content, &self.approvals(), swing)
+    }
+
     pub fn poll_tier(&self, id: &str) -> Option<&PollTier> {
         self.content.world.polls.tiers.iter().find(|t| t.id == id)
     }
@@ -1293,6 +1302,7 @@ impl Game {
                         .map(|f| (f.id.clone(), self.value(&f.id)))
                         .collect(),
                     count: Some(count),
+                    regions: self.projected_regions(noise),
                 };
                 self.state.elections.push(result.clone());
                 report.election = Some(result);

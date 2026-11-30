@@ -558,6 +558,8 @@ fn election_inset(ui: &mut egui::Ui, game: &Game, el: &sim::game::ElectionResult
             );
             if let Some(count) = &el.count {
                 ui.add_space(10.0);
+                super::results_map::election_night(ui, game, el, count);
+                ui.add_space(10.0);
                 super::hemicycle::seat_chart(ui, game, el, count);
                 ui.add_space(6.0);
                 for line in count.explain(content) {

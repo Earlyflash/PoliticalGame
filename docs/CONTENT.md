@@ -67,6 +67,29 @@ with `honeymoon_text`. After such a win the sim sets flag `coalition` and
 clears them when you govern alone; `content/dilemmas/coalition.toml` reads
 them.
 
+Election night's results map comes from `[[election.regions]]` and
+`[election] map`:
+
+```toml
+[election]
+map = [                   # one character per cell; `.` = sea or abroad
+  "..CCVV..",
+  ".SSCVVK.",
+]
+
+[[election.regions]]
+id = "capital"
+name = "The capital"
+key = "C"                 # marks this region's cells on the map
+voters = { workers = 0.6, business = 1.0 }  # this faction's voters living here,
+                          # in the same units as the factions' weight
+```
+Each faction's `voters` across all regions must add up to its `weight`, so
+the regions are a breakdown of the national vote, not a second model; the
+validator checks that, that every key is on the map and every map character
+is a key, and that the rows are the same length. A region declares for the
+party with most of its votes. No regions = no map.
+
 Your vote is the faction-weighted sum of `approval x conversion`; each
 faction's other voters split between parties by `appeal`. Seats are D'Hondt.
 You stay in office with a majority of seats, alone or with willing partners

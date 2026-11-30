@@ -380,6 +380,13 @@ pub struct ElectionConfig {
     pub honeymoon: i32,
     /// Log line for the honeymoon. Empty = a generic line.
     pub honeymoon_text: String,
+    /// Where the voters live, for election night's results map. Empty = no
+    /// map. Each faction's voters across all regions add up to its weight,
+    /// so the regions always add up to the national vote.
+    pub regions: Vec<RegionDef>,
+    /// The results map as rows of characters: each region's `key` marks its
+    /// cells and `.` is sea or abroad. Every row is the same length.
+    pub map: Vec<String>,
 }
 
 impl Default for ElectionConfig {
@@ -392,8 +399,23 @@ impl Default for ElectionConfig {
             parties: Vec::new(),
             honeymoon: 0,
             honeymoon_text: String::new(),
+            regions: Vec::new(),
+            map: Vec::new(),
         }
     }
+}
+
+/// A region of the country, as election night sees it.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegionDef {
+    pub id: String,
+    pub name: String,
+    /// The character that marks this region's cells in `map`.
+    pub key: char,
+    /// faction id -> how many of that faction's voters live here, in the
+    /// same units as the factions' `weight`.
+    pub voters: BTreeMap<String, f32>,
 }
 
 /// An opposition party.

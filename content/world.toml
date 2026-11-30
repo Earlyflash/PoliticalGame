@@ -26,6 +26,26 @@ threshold = 4.0
 # content/dilemmas/coalition.toml reads them.
 honeymoon = 5
 honeymoon_text = "Re-elected. For a few weeks the cabinet remembers why it backed you: ministers who were muttering in corridors are suddenly first to the microphones."
+# Election night's results map: one character per cell, each region's
+# `key` (see [[election.regions]] below), `.` for sea and abroad.
+map = [
+  "..........NNNNN.............",
+  ".......NNNNNNNNNNNN.........",
+  ".....SNNNNNNNNNNNNNNN.......",
+  "....SSSNNNNNNNNNNNNNNNK.....",
+  "...SSSSSNNNNNNNNNNNNNKKK....",
+  "...SSSSSSCCCNNNNNNNNKKKKK...",
+  "..SSSSSSCCCCCCVVVVVVKKKKKK..",
+  "..SSSSSSCCCCCCVVVVVVVKKKKKK.",
+  "...SSSSSCCCCCVVVVVVVVVKKKKK.",
+  "...SSSSSSCCCVVVVVVVVVVKKKK..",
+  "....SSSSSSVVVVVVVVVVVVKKKK..",
+  ".....SSSSSVVVVVVVVVVVKKKK...",
+  "......SSSSVVVVVVVVVVKKK.....",
+  ".......SSSSVVVVVVVVKK.......",
+  ".........SSSVVVVV...........",
+  "...........SS...............",
+]
 
 [[election.parties]]
 id = "common_cause"
@@ -54,6 +74,42 @@ name = "New Dawn"
 description = "Young, green and in a hurry."
 appeal = { progressives = 3.0, workers = 0.5 }
 partner_min = 51.0
+
+# Where the voters live, for election night's results map. `voters` is how
+# many of each faction's voters live in the region, in the same units as the
+# factions' weight: each faction's voters across the regions add up to its
+# weight (the validator checks), so the regions add up to the national vote.
+# A region declares for whichever party wins most of its votes.
+
+[[election.regions]]
+id = "capital"
+name = "The capital"
+key = "C"
+voters = { workers = 0.6, business = 1.0, progressives = 1.0, military = 0.3 }
+
+[[election.regions]]
+id = "selm_coast"
+name = "Selm and the coast"
+key = "S"
+voters = { workers = 1.0, business = 0.5, progressives = 0.5, military = 0.2, rural = 0.3 }
+
+[[election.regions]]
+id = "varn_valley"
+name = "The Varn valley"
+key = "V"
+voters = { workers = 0.4, business = 0.1, progressives = 0.1, military = 0.1, rural = 1.0 }
+
+[[election.regions]]
+id = "north"
+name = "The northern mill towns"
+key = "N"
+voters = { workers = 0.8, business = 0.2, progressives = 0.3, military = 0.1, rural = 0.3 }
+
+[[election.regions]]
+id = "kessel"
+name = "The Kessel border"
+key = "K"
+voters = { workers = 0.2, business = 0.2, progressives = 0.1, military = 0.3, rural = 0.4 }
 
 # How ministers react to being heeded or overruled. Every dilemma comes with
 # ministers arguing for and against options from their department's view.
