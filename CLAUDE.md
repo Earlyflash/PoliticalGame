@@ -64,15 +64,16 @@ to be done by automated agents; this file is their contract.
    `CHANGELOG.md` itself. Never commit secrets or build output.
    **Build PRs target `next`, not `main`:** branch from and rebase on `next`,
    open the PR into `next`, and enable auto-merge (squash); it merges itself
-   once CI is green and a workflow closes its issue. Paul merges `next` into
+   once CI is green and a workflow marks its issue *in test* (`in-test`
+   label / Stage In test). The issue closes when the batch reaches `main`. Paul merges `next` into
    `main` in batches through one PR (`scripts/auto/promote-next.sh` keeps it
    current). Never enable auto-merge on a PR into `main`. Release and
    `admin/` PRs about the repo itself may still go straight to `main`.
 
 10. **Ideas are GitHub issues** of type Idea, with issue fields Priority,
    Effort, Area and Overnight-Safe (read them from the API; more may be
-   added). Pick the next one with the rule in `ideas/README.md` (unclaimed,
-   its `Depends on:` issues closed, no open PR for it or its Area, highest
+   added). Pick the next one with the rule in `ideas/README.md` (unclaimed and not
+   in test, its `Depends on:` issues closed or in test, no open PR for it or its Area, highest
    Priority, then lowest number); `scripts/auto/next-idea.sh --all` prints
    the queue. When you pick one up, set Stage to In progress (or add the
    `in-progress` label) and comment with your branch; the PR body says

@@ -45,7 +45,7 @@ format, because it becomes the squash-merge commit message. CI checks it.
   already claimed or linked to an open PR.
 - A `feat:` or `fix:` PR must link its issue: `Closes #N` in the body (or
   `Part of #N` for one step of a bigger idea). CI checks it. Idea PRs also
-  have an `## Outcome` section. Merging closes the issue; if a PR is closed
+  have an `## Outcome` section. Merging into `next` marks it in test, and it closes when it reaches `main`; if a PR is closed
   unmerged, set its issue back to Todo (or remove `in-progress`).
 - Fill in the PR template: what changed, before/after
   `polsim balance --json` numbers, and a screenshot for UI changes.
@@ -65,9 +65,12 @@ batches, instead of merging every build PR one by one.
 - **Build PRs** (`feat/`, `bugfix/`) target `next`. Enable auto-merge
   (squash) when you open one: it merges itself once both CI gates pass. No
   approval is needed on `next`.
-- **Issues:** GitHub only honours `Closes #N` on the default branch, so
-  `.github/workflows/close-issues-on-next.yml` closes them when the PR
-  merges into `next`.
+- **Issues:** when a build PR merges into `next`,
+  `.github/workflows/in-test-on-next.yml` marks its `Closes #N` issues in
+  test (the `in-test` label, and Stage *In test*) and removes `in-progress`;
+  they stay open, and pickers skip them. When the batch PR merges into
+  `main`, `.github/workflows/close-issues-on-main.yml` closes every issue the
+  carried build PRs close.
 - **The batch PR:** `scripts/auto/promote-next.sh` (run by the 06:05 tidy-up)
   opens or refreshes one `admin: merge next into main` PR listing every build
   it carries. Paul reviews it and merges it with **Create a merge commit**,
