@@ -10,6 +10,7 @@ mod ministry;
 mod polls;
 mod report;
 mod run_chart;
+mod swingometer;
 
 pub(crate) use dilemma::{Decision, dilemma_card, select_option};
 pub(crate) use hemicycle::fix_seat_progress;
@@ -18,6 +19,7 @@ pub(crate) use meters::meters_panel;
 pub(crate) use polls::polls_section;
 pub(crate) use report::report_card;
 pub(crate) use run_chart::run_chart;
+pub(crate) use swingometer::{Outlook, swingometer};
 
 use crate::style::{ACCENT, BAD, CARD, GOOD, MUTED};
 use eframe::egui::{self, RichText, Vec2};

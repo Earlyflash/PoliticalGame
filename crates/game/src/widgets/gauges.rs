@@ -51,12 +51,12 @@ impl Dial {
 
 /// A point on the dial `radius` from `centre`, `t` of the way round from
 /// the left end to the right end over the top.
-fn on_arc(centre: Pos2, radius: f32, t: f32) -> Pos2 {
+pub(super) fn on_arc(centre: Pos2, radius: f32, t: f32) -> Pos2 {
     let a = PI * (1.0 - t);
     centre + Vec2::new(a.cos(), -a.sin()) * radius
 }
 
-fn arc(centre: Pos2, radius: f32, from: f32, to: f32) -> Vec<Pos2> {
+pub(super) fn arc(centre: Pos2, radius: f32, from: f32, to: f32) -> Vec<Pos2> {
     let steps = ((to - from) * 32.0).ceil().max(1.0) as usize;
     (0..=steps)
         .map(|i| on_arc(centre, radius, from + (to - from) * i as f32 / steps as f32))
