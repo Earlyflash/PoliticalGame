@@ -12,6 +12,26 @@ version and deletes them; `scripts/changelog.sh` previews what is unreleased.
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-11-30
+
+### Added
+
+- A new title screen: the Calder parliament at dusk in animated pixel art,
+  with a setting sun, twinkling stars, drifting clouds, parallax skylines,
+  waving flags and people crossing the square. "Press any key" opens the
+  main menu, which you can drive with the mouse or the arrow keys and Enter.
+
+### Changed
+
+- Elections are now a real multi-party contest. Your approval turns into
+  votes for the Civic Union against four opposition parties, votes become
+  seats in a 151-seat parliament, and you stay in office if you can command
+  76 seats, alone or with partners who still trust you. 38% can be a win;
+  the election card shows every party's votes and seats, the coalition you
+  formed or failed to form, and the two factions that cost you most.
+- The projected vote, polls and the terminal game now show your party's
+  share of the vote rather than an average of faction approval.
+
 ## [0.0.1] - 2026-11-29
 
 ### Added
