@@ -551,6 +551,13 @@ fn cmd_play(content: Arc<Content>, seed: u64, reveal: bool) -> ExitCode {
         "\n  {}\n  You are {} of {}.\n",
         cfg.title, cfg.leader_title, cfg.country
     );
+    if reveal {
+        println!("Hidden agendas:");
+        for line in game.agenda_reveal() {
+            println!("  {line}");
+        }
+        println!();
+    }
     let stdin = std::io::stdin();
     let mut lines = stdin.lock().lines();
     let name = |id: &str| {
@@ -684,6 +691,12 @@ fn cmd_play(content: Arc<Content>, seed: u64, reveal: bool) -> ExitCode {
             println!("You leave office after {terms} terms. History will judge.")
         }
         None => {}
+    }
+    if game.is_over() {
+        println!("\nWhat your ministers really wanted:");
+        for line in game.agenda_reveal() {
+            println!("  {line}");
+        }
     }
     ExitCode::SUCCESS
 }

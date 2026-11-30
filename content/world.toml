@@ -65,6 +65,12 @@ disloyal_below = 40
 disloyal_after = 3
 loyal_above = 70
 loyal_after = 3
+# Hidden personal agendas, drawn per minister at game start (weights). A
+# careerist goes quiet on warnings about the most popular option; a plotter
+# goes quiet on warnings about the option that hurts you most. Loyalists
+# brief honestly. Revealed only when the game ends.
+agendas = { loyalist = 4, careerist = 2, plotter = 1 }
+max_plotters = 1
 collapse_text = "A third minister walks out, and this time the others follow. By evening the coalition partners have withdrawn support; by morning Parliament has passed a motion of no confidence. Your government is over."
 
 # Every option carries a hidden lean (-3 left .. +3 right). This models a

@@ -186,6 +186,12 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             "disloyal_below must be below loyal_above".into(),
         );
     }
+    if !cab.agendas.is_empty() && cab.agendas.values().all(|w| *w == 0) {
+        err(
+            "world.cabinet".into(),
+            "agendas has no non-zero weight; remove it to make every minister a loyalist".into(),
+        );
+    }
     for a in &c.world.advisors {
         if a.confidence <= cab.resign_below {
             err(

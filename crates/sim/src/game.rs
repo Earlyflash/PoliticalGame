@@ -2,7 +2,8 @@
 //! sequence of choices, it always produces the same game. No I/O here.
 
 use crate::content::{
-    Callback, Choice, Content, Delayed, Dilemma, Effects, MeterRef, PollTier, Requirements, Stance,
+    Advice, Agenda, Callback, Choice, Content, Delayed, Dilemma, Effects, MeterRef, PollTier,
+    Requirements, Stance,
 };
 use crate::election::{self, Count};
 use crate::rng::Rng;
@@ -220,6 +221,10 @@ pub struct GameState {
     /// advisor id -> quarters in a row at or above `cabinet.loyal_above`
     #[serde(default)]
     pub high_quarters: BTreeMap<String, u32>,
+    /// advisor id -> hidden personal agenda, drawn at game start. Missing
+    /// (e.g. an older save) means loyalist.
+    #[serde(default)]
+    pub agendas: BTreeMap<String, Agenda>,
     scheduled: Vec<Scheduled>,
     /// (due turn, dilemma id)
     queued: Vec<(u32, String)>,
@@ -240,6 +245,7 @@ impl Game {
             .iter()
             .map(|a| (a.id.clone(), a.confidence))
             .collect();
+        let agendas = draw_agendas(&content, seed);
         let mut game = Self {
             content,
             state: GameState {
@@ -259,6 +265,7 @@ impl Game {
                 polls: Vec::new(),
                 low_quarters: BTreeMap::new(),
                 high_quarters: BTreeMap::new(),
+                agendas,
                 scheduled: Vec::new(),
                 queued: Vec::new(),
                 rng: Rng::new(seed),
@@ -357,12 +364,135 @@ impl Game {
         }
     }
 
-    /// Advice on an option from ministers still in the cabinet.
-    pub fn advice<'a>(
-        &'a self,
-        choice: &'a Choice,
-    ) -> impl Iterator<Item = &'a crate::content::Advice> + 'a {
+    /// A minister's hidden agenda. Never show this during play.
+    pub fn agenda(&self, advisor: &str) -> Agenda {
+        self.state
+            .agendas
+            .get(advisor)
+            .copied()
+            .unwrap_or(Agenda::Loyalist)
+    }
+
+    /// Advice on an option from ministers still in the cabinet, as they
+    /// choose to present it: a careerist or plotter keeps quiet when
+    /// speaking up would not serve them (see [`Agenda`]).
+    pub fn advice<'a>(&'a self, choice: &'a Choice) -> impl Iterator<Item = &'a Advice> + 'a {
+        let muted = self.muted_advice(choice);
+        choice.advice.iter().filter(move |a| {
+            self.in_cabinet(&a.advisor)
+                && !muted
+                    .iter()
+                    .any(|(id, st)| *id == a.advisor && *st == a.stance)
+        })
+    }
+
+    /// Every in-cabinet minister's real view of an option, said or not.
+    /// Confidence follows this: a minister who kept a warning to themselves
+    /// still minds being ignored, which is one way to catch them out.
+    fn held_advice<'a>(&'a self, choice: &'a Choice) -> impl Iterator<Item = &'a Advice> + 'a {
         choice.advice.iter().filter(|a| self.in_cabinet(&a.advisor))
+    }
+
+    /// (advisor, stance) pairs on `choice` that an agenda keeps unsaid. Only
+    /// options of the pending dilemma are judged; with fewer than two
+    /// available options nobody has a reason to stay quiet.
+    fn muted_advice<'a>(&self, choice: &'a Choice) -> Vec<(&'a str, Stance)> {
+        let mut out = Vec::new();
+        if self.state.agendas.values().all(|a| *a == Agenda::Loyalist) {
+            return out;
+        }
+        let opts = self.available_options();
+        if opts.len() < 2 || !opts.iter().any(|(_, c)| std::ptr::eq(*c, choice)) {
+            return out;
+        }
+        for agenda in [Agenda::Careerist, Agenda::Plotter] {
+            if !choice
+                .advice
+                .iter()
+                .any(|a| self.agenda(&a.advisor) == agenda)
+            {
+                continue;
+            }
+            let metric = |c: &Choice| match agenda {
+                Agenda::Careerist => self.popularity(c),
+                _ => self.net_effect(c),
+            };
+            // First index wins ties, so the result is deterministic.
+            let (mut best, mut worst) = (0, 0);
+            let scores: Vec<f64> = opts.iter().map(|(_, c)| metric(c)).collect();
+            for (i, v) in scores.iter().enumerate() {
+                if *v > scores[best] {
+                    best = i;
+                }
+                if *v < scores[worst] {
+                    worst = i;
+                }
+            }
+            if scores[best] == scores[worst] {
+                continue;
+            }
+            let is = |i: usize| std::ptr::eq(opts[i].1, choice);
+            // Careerist: no warnings about the popular option, no support
+            // for the unpopular one. Plotter: no warnings about the option
+            // that hurts you most, no support for the one that helps most.
+            let (no_against, no_for) = match agenda {
+                Agenda::Careerist => (is(best), is(worst)),
+                _ => (is(worst), is(best)),
+            };
+            for a in &choice.advice {
+                if self.agenda(&a.advisor) != agenda {
+                    continue;
+                }
+                let mute = match a.stance {
+                    Stance::Against => no_against,
+                    Stance::For => no_for,
+                };
+                if mute {
+                    out.push((a.advisor.as_str(), a.stance));
+                }
+            }
+        }
+        out
+    }
+
+    /// Effects an option would have now: its own, active callbacks', and
+    /// delayed ones scaled by their chance.
+    fn projected_effects(&self, c: &Choice) -> Vec<(String, f64)> {
+        let mut out = Vec::new();
+        let mut add = |fx: &Effects, f: f64| {
+            for (k, d) in fx {
+                out.push((k.clone(), *d as f64 * f));
+            }
+        };
+        add(&c.effects, 1.0);
+        for d in &c.delayed {
+            add(&d.effects, d.chance as f64);
+        }
+        for cb in self.active_callbacks(c) {
+            add(&cb.effects, 1.0);
+            for d in &cb.delayed {
+                add(&d.effects, d.chance as f64);
+            }
+        }
+        out
+    }
+
+    /// How an option lands with voters: faction effects by faction weight.
+    fn popularity(&self, c: &Choice) -> f64 {
+        self.projected_effects(c)
+            .iter()
+            .filter_map(|(k, d)| match self.content.meter_ref(k) {
+                Some(MeterRef::Faction(_)) => {
+                    Some(d * self.content.meter(k).map_or(0.0, |m| m.weight as f64))
+                }
+                _ => None,
+            })
+            .sum()
+    }
+
+    /// How an option leaves you overall: every meter, unweighted.
+    fn net_effect(&self, c: &Choice) -> f64 {
+        self.projected_effects(c).iter().map(|(_, d)| d).sum()
     }
 
     /// Callbacks on this option that would trigger if chosen now.
@@ -507,12 +637,13 @@ impl Game {
         Ok(poll)
     }
 
-    /// Confidence change each minister would feel if `option` were chosen.
+    /// Confidence change each minister would feel if `option` were chosen,
+    /// from their real views (see [`Self::held_advice`]).
     pub fn cabinet_deltas(&self, dilemma: &Dilemma, option: usize) -> BTreeMap<String, i32> {
         let cfg = &self.content.world.cabinet;
         let mut out: BTreeMap<String, i32> = BTreeMap::new();
         let chosen = &dilemma.options[option];
-        for a in self.advice(chosen) {
+        for a in self.held_advice(chosen) {
             let d = match a.stance {
                 Stance::For => cfg.heeded,
                 Stance::Against => -cfg.overruled,
@@ -524,7 +655,7 @@ impl Game {
             if i == option {
                 continue;
             }
-            for a in self.advice(o) {
+            for a in self.held_advice(o) {
                 if a.stance == Stance::For && !out.contains_key(&a.advisor) {
                     out.insert(a.advisor.clone(), -cfg.sidelined);
                 }
@@ -947,6 +1078,25 @@ impl Game {
         self.meets(&d.requires)
     }
 
+    /// End-of-game reveal: each minister and the agenda they really had.
+    pub fn agenda_reveal(&self) -> Vec<String> {
+        self.content
+            .world
+            .advisors
+            .iter()
+            .map(|a| {
+                let ag = self.agenda(&a.id);
+                format!(
+                    "{} ({}): {}, who {}.",
+                    a.name,
+                    a.role,
+                    ag.label(),
+                    ag.describe()
+                )
+            })
+            .collect()
+    }
+
     /// Pick the next dilemma. Returns true if one is now pending.
     fn draw_next(&mut self, events: &mut Vec<LogEntry>) -> bool {
         let turn = self.state.turn;
@@ -1007,4 +1157,42 @@ impl Game {
     pub fn meter_kind(&self, id: &str) -> Option<MeterRef> {
         self.content.meter_ref(id)
     }
+}
+
+/// Draw each minister's hidden agenda from `cabinet.agendas`. Uses its own
+/// RNG stream (derived from the seed) so adding agendas doesn't reshuffle
+/// the rest of a seeded game.
+fn draw_agendas(content: &Content, seed: u64) -> BTreeMap<String, Agenda> {
+    let cab = &content.world.cabinet;
+    let total: u64 = cab.agendas.values().map(|w| *w as u64).sum();
+    let mut rng = Rng::new(seed ^ 0xA6E1_DA5E_ED00_0001);
+    let mut plotters = 0;
+    let mut out = BTreeMap::new();
+    for a in &content.world.advisors {
+        let mut agenda = match a.agenda {
+            Some(fixed) => fixed,
+            None if total == 0 => Agenda::Loyalist,
+            None => {
+                let mut r = rng.below(total);
+                let mut pick = Agenda::Loyalist;
+                for (ag, w) in &cab.agendas {
+                    if r < *w as u64 {
+                        pick = *ag;
+                        break;
+                    }
+                    r -= *w as u64;
+                }
+                pick
+            }
+        };
+        if agenda == Agenda::Plotter {
+            if a.agenda.is_none() && plotters >= cab.max_plotters {
+                agenda = Agenda::Loyalist;
+            } else {
+                plotters += 1;
+            }
+        }
+        out.insert(a.id.clone(), agenda);
+    }
+    out
 }

@@ -440,3 +440,55 @@ fn validator_rejects_disloyalty_below_resignation() {
             .any(|i| i.severity == Severity::Error && i.message.contains("disloyal_below"))
     );
 }
+
+#[test]
+fn plotter_stays_quiet_on_the_option_that_hurts_you_most() {
+    // Splurge (treasury -30) is the worst option, Save the best. Hawk argues
+    // against Splurge and for Save; as a plotter he says neither.
+    let world = WORLD.replace(
+        "role = \"Minister of Money\"",
+        "role = \"Minister of Money\"\nagenda = \"plotter\"",
+    );
+    let c = Arc::new(Content::from_strs(&world, &[DILEMMAS]).unwrap());
+    let g = Game::new(Arc::clone(&c), 1);
+    assert_eq!(g.agenda("hawk"), sim::content::Agenda::Plotter);
+    let d = g.current_dilemma().unwrap();
+    let said = |i: usize| -> Vec<String> {
+        g.advice(&d.options[i])
+            .map(|a| format!("{}:{:?}", a.advisor, a.stance))
+            .collect()
+    };
+    assert!(said(0).is_empty(), "{:?}", said(0));
+    assert_eq!(said(1), vec!["dove:Against".to_string()]);
+    // Hawk still minds privately: picking Splurge costs his confidence.
+    assert!(g.cabinet_deltas(d, 0)["hawk"] < 0);
+
+    // A loyalist (the default) says everything.
+    let honest = Game::new(content(), 1);
+    let d = honest.current_dilemma().unwrap();
+    assert_eq!(honest.advice(&d.options[0]).count(), 1);
+    assert_eq!(honest.advice(&d.options[1]).count(), 2);
+}
+
+#[test]
+fn agendas_are_drawn_deterministically_and_capped() {
+    let world = WORLD.replace(
+        "resignation_effects = { press = -10 }",
+        "resignation_effects = { press = -10 }\nagendas = { plotter = 1 }\nmax_plotters = 1",
+    );
+    let c = Arc::new(Content::from_strs(&world, &[DILEMMAS]).unwrap());
+    for seed in 0..20 {
+        let a = Game::new(Arc::clone(&c), seed).state.agendas;
+        assert_eq!(a, Game::new(Arc::clone(&c), seed).state.agendas);
+        let plotters = a
+            .values()
+            .filter(|x| **x == sim::content::Agenda::Plotter)
+            .count();
+        assert_eq!(plotters, 1, "max_plotters caps the draw");
+    }
+    // Drawing agendas uses its own stream: the first dilemma is unchanged.
+    assert_eq!(
+        Game::new(Arc::clone(&c), 5).state.current,
+        Game::new(content(), 5).state.current
+    );
+}
