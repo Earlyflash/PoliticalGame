@@ -6,12 +6,14 @@ pub mod balance;
 pub mod content;
 pub mod election;
 pub mod game;
+pub mod replay;
 pub mod rng;
 pub mod save;
 pub mod validate;
 
 pub use content::{Choice, Content, ContentError, Dilemma, MeterDef};
 pub use game::{Ending, Game, GameError, Poll, PollError, PollReading, TurnReport};
+pub use replay::{Action, REPLAY_FORMAT, Replay, ReplayError, Step};
 pub use save::{SAVE_FORMAT, SaveError, SaveGame};
 
 use std::path::PathBuf;
