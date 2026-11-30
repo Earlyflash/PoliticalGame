@@ -161,7 +161,7 @@ impl LeaderApp {
                         }
                     }
                     Screen::Report(report) => {
-                        if report_card(ui, game, portraits, report, view.hidden_stats) {
+                        if report_card(ui, game, portraits, report, view.hidden_stats, view.still) {
                             next = Some(if game.is_over() {
                                 Screen::Over
                             } else {

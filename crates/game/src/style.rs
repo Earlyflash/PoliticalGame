@@ -54,6 +54,13 @@ pub(crate) struct Palette {
     /// Party colours on election charts: yours first, then the opposition
     /// in content order (colours repeat past the end).
     pub parties: [Color32; 5],
+    /// Street portraits (voices from the street): skin tones, hair and
+    /// clothes, mixed per person.
+    pub skin: [Color32; 5],
+    pub hair: [Color32; 5],
+    pub clothes: [Color32; 6],
+    /// The "worried" quote card, between good and bad ink.
+    pub ink_worried: Color32,
 }
 
 impl Palette {
@@ -95,6 +102,29 @@ impl Palette {
             Color32::from_rgb(150, 176, 78),
             Color32::from_rgb(110, 206, 176),
         ],
+        skin: [
+            Color32::from_rgb(246, 214, 182),
+            Color32::from_rgb(226, 178, 138),
+            Color32::from_rgb(190, 134, 94),
+            Color32::from_rgb(142, 94, 62),
+            Color32::from_rgb(98, 64, 44),
+        ],
+        hair: [
+            Color32::from_rgb(40, 30, 28),
+            Color32::from_rgb(96, 60, 34),
+            Color32::from_rgb(196, 150, 80),
+            Color32::from_rgb(150, 60, 34),
+            Color32::from_rgb(176, 176, 180),
+        ],
+        clothes: [
+            Color32::from_rgb(64, 96, 150),
+            Color32::from_rgb(104, 40, 44),
+            Color32::from_rgb(70, 110, 72),
+            Color32::from_rgb(196, 160, 98),
+            Color32::from_rgb(92, 84, 110),
+            Color32::from_rgb(178, 96, 60),
+        ],
+        ink_worried: Color32::from_rgb(150, 100, 20),
     };
 
     /// Hook for the colourblind option (#63): good/bad become blue/orange,

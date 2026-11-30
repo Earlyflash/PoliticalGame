@@ -23,6 +23,7 @@ The code behind it is `crates/game/src/assets.rs` (loading and scaling) and
 | Kind | Native size |
 |---|---|
 | Minister portrait | 32×32 |
+| Street portrait (generated, see `widgets/street.rs`) | 16×16 |
 | Full-window scene | 320×180 |
 
 Check a change at three UI scales:

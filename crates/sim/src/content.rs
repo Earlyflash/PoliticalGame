@@ -771,6 +771,10 @@ pub struct Content {
     /// `press.toml`: the papers that report each decision (see
     /// [`crate::press`]). Text only, so not part of the version.
     pub press: crate::press::Press,
+
+    /// `voices.toml`: what people in the street say after a decision
+    /// (see [`crate::voices`]). Text only, so not part of the version.
+    pub voices: crate::voices::Voices,
     dilemma_index: HashMap<String, usize>,
     meter_index: HashMap<String, MeterRef>,
     version: String,
@@ -826,6 +830,10 @@ impl Content {
         if press_path.is_file() {
             content.press = parse_file(&press_path)?;
         }
+        let voices_path = dir.join("voices.toml");
+        if voices_path.is_file() {
+            content.voices = parse_file(&voices_path)?;
+        }
         Ok(content)
     }
 
@@ -876,6 +884,7 @@ impl Content {
         out.scenarios = self.scenarios.clone();
         out.history = self.history.clone();
         out.press = self.press.clone();
+        out.voices = self.voices.clone();
         out.scenario = Some(sc.id);
         out.refresh_version();
         Some(out)
@@ -937,6 +946,7 @@ impl Content {
             scenario: None,
             history: Default::default(),
             press: Default::default(),
+            voices: Default::default(),
             dilemma_index,
             meter_index,
             version,

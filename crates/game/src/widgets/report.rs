@@ -28,6 +28,7 @@ pub(crate) fn report_card(
     portraits: &mut Portraits,
     r: &TurnReport,
     hidden: bool,
+    still: bool,
 ) -> bool {
     let mut cont = false;
     newspaper(ui, |ui| {
@@ -38,6 +39,7 @@ pub(crate) fn report_card(
             ui.add_space(12.0);
             election_inset(ui, game, el);
         }
+        super::street::voices_column(ui, game, r, still);
         follow_ups(ui, game, r, hidden);
         cabinet_column(ui, game, portraits, r, hidden);
         ui.add_space(18.0);
@@ -100,8 +102,14 @@ fn rule(ui: &mut egui::Ui, thick: bool) {
     }
 }
 
+/// The double rule that opens a new section of the page.
+pub(super) fn section_rule(ui: &mut egui::Ui) {
+    ui.add_space(12.0);
+    rule(ui, true);
+}
+
 /// A small heading in capitals, as a newspaper labels its columns.
-fn kicker(ui: &mut egui::Ui, text: &str, color: Color32) {
+pub(super) fn kicker(ui: &mut egui::Ui, text: &str, color: Color32) {
     ui.label(
         RichText::new(text.to_uppercase())
             .size(13.0)
