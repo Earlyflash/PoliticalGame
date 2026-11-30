@@ -20,6 +20,7 @@ const SHOT_TIME: f64 = 6.0;
 enum MenuItem {
     Continue,
     NewGame,
+    Options,
     Quit,
 }
 
@@ -63,7 +64,7 @@ impl LeaderApp {
         if matches!(self.save_slot, SaveSlot::Ready(_)) {
             items.push(MenuItem::Continue);
         }
-        items.extend([MenuItem::NewGame, MenuItem::Quit]);
+        items.extend([MenuItem::NewGame, MenuItem::Options, MenuItem::Quit]);
         self.title.focus = self.title.focus.min(items.len() - 1);
 
         if self.title.choosing {
@@ -72,6 +73,8 @@ impl LeaderApp {
         }
 
         let mut chosen = None;
+        let mut store = false;
+        let menu_live = menu_live && !self.title.options;
         if menu_live {
             ui.input(|i| {
                 if i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::S) {
@@ -137,10 +140,11 @@ impl LeaderApp {
                                 for (n, item) in items.iter().enumerate() {
                                     let label = match item {
                                         MenuItem::Continue => "Continue",
-                                        MenuItem::NewGame if items.len() == 3 => {
+                                        MenuItem::NewGame if items.len() == 4 => {
                                             "Take the oath (new game)"
                                         }
                                         MenuItem::NewGame => "Take the oath",
+                                        MenuItem::Options => "Options",
                                         MenuItem::Quit => "Quit",
                                     };
                                     let w = ui.available_width();
@@ -159,10 +163,14 @@ impl LeaderApp {
                                     ui.add_space(4.0);
                                 }
                                 ui.add_space(6.0);
-                                ui.checkbox(&mut self.view.hidden_stats, "Hidden stats")
+                                let hidden = ui
+                                    .checkbox(&mut self.view.hidden_stats, "Hidden stats")
                                     .on_hover_text(
                                         "Show how things feel (\"Treasury: strained\") instead of exact numbers",
                                     );
+                                if hidden.changed() {
+                                    store = true;
+                                }
                                 if let SaveSlot::Unusable(why) = &self.save_slot {
                                     ui.add_space(8.0);
                                     ui.label(RichText::new(why).color(BAD));
@@ -180,12 +188,28 @@ impl LeaderApp {
                 );
             });
 
+        if store {
+            self.store_settings();
+        }
+        if self.title.options {
+            let ctx = ui.ctx().clone();
+            let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
+            if self.options_window(&ctx) || escape {
+                self.title.options = false;
+                self.title.focus = items.len() - 2;
+            }
+        }
+
         match chosen {
             Some(MenuItem::Continue) => {
                 self.continue_game();
             }
             Some(MenuItem::NewGame) if c.scenarios.is_empty() => self.new_game(),
             Some(MenuItem::NewGame) => self.title.choosing = true,
+            Some(MenuItem::Options) => {
+                self.options = Default::default();
+                self.title.options = true;
+            }
             Some(MenuItem::Quit) => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close),
             None => {}
         }
