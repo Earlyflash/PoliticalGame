@@ -47,6 +47,10 @@ pub(crate) struct Palette {
     pub rule: Color32,
     pub margin: Color32,
     pub ink_echo: Color32,
+    /// The newspaper the report card is printed on, and its faded grey ink
+    /// for bylines and asides.
+    pub newsprint: Color32,
+    pub ink_faded: Color32,
     /// Party colours on election charts: yours first, then the opposition
     /// in content order (colours repeat past the end).
     pub parties: [Color32; 5],
@@ -82,6 +86,8 @@ impl Palette {
         rule: Color32::from_rgb(176, 196, 214),
         margin: Color32::from_rgb(214, 120, 110),
         ink_echo: Color32::from_rgb(40, 66, 130),
+        newsprint: Color32::from_rgb(236, 231, 218),
+        ink_faded: Color32::from_rgb(96, 90, 86),
         parties: [
             Color32::from_rgb(247, 196, 106),
             Color32::from_rgb(214, 96, 110),
