@@ -1,0 +1,71 @@
+name: Keep auto-merge PRs up to date with next
+
+# The next ruleset requires a PR to be up to date with next before it merges
+# (scripts/setup-next-branch.sh), so two builds that pass alone can't land
+# together and break next. Whenever next moves, this merges next into every
+# open auto-merge PR that has fallen behind, then re-runs CI on it. Commits
+# made with the workflow token don't start pull_request runs, so CI is started
+# with workflow_dispatch; its gate checks land on the PR's new head commit.
+# It also runs when a PR turns auto-merge on, in case it started out behind.
+# A PR that conflicts with next is left for the 06:05 tidy-up to rebase.
+on:
+  push:
+    branches: [next]
+  pull_request:
+    branches: [next]
+    types: [auto_merge_enabled]
+  workflow_dispatch:
+
+concurrency:
+  group: update-behind-prs
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  update:
+    name: Update PRs that are behind next
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge next into each behind auto-merge PR and re-run CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Same-repo, non-draft PRs into next with auto-merge on. Never the
+          # main branch itself (the batch PR goes the other way anyway).
+          gh api "repos/$REPO/pulls?base=next&state=open&per_page=100" \
+            --jq ".[] | select(.auto_merge != null and (.draft | not)
+                     and .head.repo.full_name == \"$REPO\" and .head.ref != \"main\")
+                     | \"\(.number) \(.head.ref) \(.head.sha)\"" |
+          while read -r n ref sha; do
+            behind="$(gh api "repos/$REPO/compare/next...$sha" --jq .behind_by)"
+            [[ "$behind" -gt 0 ]] || { echo "#$n is up to date"; continue; }
+            if ! gh api -X PUT "repos/$REPO/pulls/$n/update-branch" -f expected_head_sha="$sha" --silent; then
+              echo "::warning::#$n ($ref) could not be updated from next (conflict?); the tidy-up will rebase it."
+              continue
+            fi
+            # update-branch is asynchronous: wait for the new head commit
+            # before starting CI, so CI tests the merged code.
+            for _ in $(seq 30); do
+              new="$(gh api "repos/$REPO/pulls/$n" --jq .head.sha)"
+              [[ "$new" != "$sha" ]] && break
+              sleep 2
+            done
+            if [[ "$new" == "$sha" ]]; then
+              echo "::warning::#$n did not move after update-branch; skipping CI dispatch."
+              continue
+            fi
+            # A branch from before ci.yml had the gates_only input rejects it,
+            # so fall back to a plain run there.
+            api="repos/$REPO/actions/workflows/ci.yml/dispatches"
+            if ! gh api -X POST "$api" -f ref="$ref" -f "inputs[gates_only]=true" --silent \
+              && ! gh api -X POST "$api" -f ref="$ref" --silent; then
+              echo "::warning::#$n ($ref) was updated but CI could not be started; push to it or run CI by hand."
+              continue
+            fi
+            echo "#$n ($ref) merged next in (was $behind behind) and CI restarted on ${new:0:7}"
+          done

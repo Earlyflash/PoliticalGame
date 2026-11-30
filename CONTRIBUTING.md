@@ -65,6 +65,13 @@ batches, instead of merging every build PR one by one.
 - **Build PRs** (`feat/`, `bugfix/`) target `next`. Enable auto-merge
   (squash) when you open one: it merges itself once both CI gates pass. No
   approval is needed on `next`.
+- **Up to date before merging:** the `next` ruleset only merges a PR that
+  contains the latest `next`, so two builds that pass alone can't break it
+  together. When `next` moves, `.github/workflows/update-behind-prs.yml`
+  merges it into every auto-merge PR that fell behind and re-runs CI there.
+  A PR that conflicts is left for the 06:05 tidy-up to rebase. The main ->
+  next sync goes through a throwaway `admin/sync-main-into-next` branch,
+  since `main` itself is never up to date with `next`.
 - **Issues:** when a build PR merges into `next`,
   `.github/workflows/in-test-on-next.yml` marks its `Closes #N` issues in
   test (the `in-test` label, and Stage *In test*) and removes `in-progress`;
@@ -81,8 +88,8 @@ batches, instead of merging every build PR one by one.
   merges itself with a merge commit.
 - **Dropping a build** before the batch merge: revert its squash commit on
   `next` with a PR into `next`.
-- Repo settings for all this (auto-merge, the `next` ruleset, merge commits
-  for the batch PR) are applied once by `scripts/setup-next-branch.sh`.
+- Repo settings for all this (auto-merge, the `next` ruleset with its
+  up-to-date rule, merge commits for the batch PR) are applied once by `scripts/setup-next-branch.sh`.
 
 ## Hygiene
 

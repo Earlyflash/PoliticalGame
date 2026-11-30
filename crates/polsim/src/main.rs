@@ -686,12 +686,6 @@ fn play_loop(content: &Arc<Content>, game: &mut Game, reveal: bool) -> ExitCode 
     }
     let stdin = std::io::stdin();
     let mut lines = stdin.lock().lines();
-    let name = |id: &str| {
-        content
-            .advisor(id)
-            .map(|a| a.name.clone())
-            .unwrap_or_else(|| id.to_string())
-    };
     while !game.is_over() {
         let Some(d) = game.current_dilemma() else {
             break;
@@ -713,12 +707,12 @@ fn play_loop(content: &Arc<Content>, game: &mut Game, reveal: bool) -> ExitCode 
             .advisors
             .iter()
             .filter(|a| game.in_cabinet(&a.id))
-            .map(|a| format!("{} {}", a.name, game.confidence(&a.id)))
+            .map(|a| format!("{} {}", game.minister_name(&a.id), game.confidence(&a.id)))
             .collect();
         println!("Cabinet confidence: {}\n", cabinet.join(" | "));
         println!("## {}", d.title);
         if let Some(a) = d.advisor.as_deref().and_then(|a| content.advisor(a)) {
-            println!("   — briefed by {}, {}", a.name, a.role);
+            println!("   — briefed by {}, {}", game.minister_name(&a.id), a.role);
         }
         for para in game.briefing() {
             println!("\n{para}");
@@ -737,7 +731,11 @@ fn play_loop(content: &Arc<Content>, game: &mut Game, reveal: bool) -> ExitCode 
                     sim::content::Stance::For => "✔",
                     sim::content::Stance::Against => "✘",
                 };
-                println!("       {mark} {}: \"{}\"", name(&a.advisor), a.text);
+                println!(
+                    "       {mark} {}: \"{}\"",
+                    game.minister_name(&a.advisor),
+                    a.text
+                );
             }
         }
         let pick = loop {
@@ -776,8 +774,14 @@ fn play_loop(content: &Arc<Content>, game: &mut Game, reveal: bool) -> ExitCode 
             };
             println!(
                 "   ◆ {} {verb} ({:+} confidence)",
-                name(&r.advisor),
+                game.minister_name(&r.advisor),
                 r.delta
+            );
+        }
+        for ap in &report.appointments {
+            println!(
+                "  ★ New {}: {}, replacing {}. {}",
+                ap.role, ap.name, ap.replaces, ap.bio
             );
         }
         for e in &report.events {

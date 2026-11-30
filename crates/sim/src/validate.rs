@@ -199,6 +199,15 @@ pub fn validate(c: &Content) -> Vec<Issue> {
                 "starts at or below resign_below".into(),
             );
         }
+        for (i, s) in a.successors.iter().enumerate() {
+            let loc = format!("advisor '{}' successor {}", a.id, i + 1);
+            if s.name.trim().is_empty() || s.bio.trim().is_empty() {
+                err(loc.clone(), "needs a name and a one-line bio".into());
+            }
+            if s.confidence.unwrap_or(a.confidence) <= cab.resign_below {
+                err(loc, "starts at or below resign_below".into());
+            }
+        }
     }
     // Polls: tighter tiers must cost more, and no poll may pay you, so
     // buying certainty is always a trade and never a free win.
