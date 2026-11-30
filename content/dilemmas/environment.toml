@@ -672,6 +672,8 @@ effects = { rural = -2 }
 # drought_compensated, flooded_farms, managed_retreat, oskel_dam,
 # wetlands_restored, owe_durmark, durmark_channel, durmark_standoff,
 # velorum_built, nature_law_cut.
+# Also reads water_bailout, water_nationalised, water_bills_up and
+# water_creditors_hit (economy.toml water_company).
 # Flags: water_crisis, capital_water_ban, water_metered, desal_plant,
 # durmark_water, water_to_farms, water_to_industry, water_to_homes.
 
@@ -701,6 +703,14 @@ text = "Ines Moravec reminds you that the last drought's crop payments are still
 [[dilemma.callbacks]]
 requires = { flags = ["wetlands_restored"] }
 text = "The marshes you gave back to the Varn are holding some water, and the valley wells upstream of Harl are the only ones still full."
+
+[[dilemma.callbacks]]
+requires = { flags = ["water_nationalised"] }
+text = "Since the takeover, the state owns Varn Water. Every leak, every ban and every empty reservoir is now the government's."
+
+[[dilemma.callbacks]]
+requires = { flags = ["water_bailout"] }
+text = "Varn Water, still living on the state's loan, says it cannot afford to fix the leaks this year. It is losing a quarter of what it pumps."
 
 [[dilemma.options]]
 label = "Ban industrial and garden use in the capital"
@@ -751,6 +761,14 @@ in_turns = 2
 chance = 0.5
 text = "The water company has cut off two thousand households for unpaid bills. One of them had a child on home dialysis."
 effects = { press = -3, workers = -2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["water_bills_up"] }
+text = "On top of the bill rises you allowed Varn Water, metering is one charge too many for the poorest flats."
+effects = { workers = -2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["water_nationalised"] }
+text = "Because the state now runs the water, the meter money goes straight into fixing the pipes, and people can see it."
+effects = { workers = 1, stability = 1 }
 
 [[dilemma.options]]
 label = "Build an emergency desalination plant"
@@ -952,6 +970,10 @@ text = "The capital's hotels and breweries are still counting the cost of the wa
 [[dilemma.callbacks]]
 requires = { flags = ["durmark_water"] }
 text = "Durmark has written to say that next summer's water will cost twice as much. Mira Castell thinks they've read the same report."
+
+[[dilemma.callbacks]]
+requires = { flags = ["water_creditors_hit"] }
+text = "No bank will lend to Calder's water firms for new reservoirs since Varn Water's creditors were left to take the loss. Any new works will have to be paid for by the state."
 
 [dilemma.deferred]
 text = "Another summer came and went without a plan. The reservoirs closed the season lower than ever, and Dr. Lind has stopped returning the Treasury's calls."
