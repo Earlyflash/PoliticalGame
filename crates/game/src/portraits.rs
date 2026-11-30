@@ -2,53 +2,33 @@
 //! scales, with a generated stand-in when an advisor has no art yet.
 //!
 //! Portraits are found by convention, `content/portraits/<advisor id>.png`,
-//! so adding or replacing art needs no code or schema change. This is
+//! so adding or replacing art needs no code or schema change. The build
+//! also embeds them (see `assets`), so a missing file still draws. This is
 //! presentation only: nothing here touches the simulation.
 
-use eframe::egui::{self, Color32, Rect, Sense, TextureHandle, TextureOptions, Vec2};
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use crate::assets::{self, Art};
+use crate::style::PALETTE;
+use eframe::egui::{self, Color32, Rect, Vec2};
+use std::path::Path;
 
 /// Native size of a portrait in pixels. Art is drawn at this size and
 /// scaled up by whole numbers.
 pub const NATIVE: u32 = 32;
 
+/// The art key for an advisor's portrait.
+pub fn key(id: &str) -> String {
+    format!("portraits/{id}.png")
+}
+
 pub struct Portraits {
-    dir: Option<PathBuf>,
-    /// `None` = looked for it and there is no usable file.
-    cache: BTreeMap<String, Option<TextureHandle>>,
+    art: Art,
 }
 
 impl Portraits {
     pub fn new(content_dir: Option<&Path>) -> Self {
         Self {
-            dir: content_dir.map(|d| d.join("portraits")),
-            cache: BTreeMap::new(),
+            art: Art::new(content_dir),
         }
-    }
-
-    fn texture(&mut self, ctx: &egui::Context, id: &str) -> Option<TextureHandle> {
-        let dir = self.dir.as_ref();
-        self.cache
-            .entry(id.to_string())
-            .or_insert_with(|| {
-                let path = dir?.join(format!("{id}.png"));
-                if !path.is_file() {
-                    return None;
-                }
-                match load_png(&path) {
-                    Ok(img) => Some(ctx.load_texture(
-                        format!("portrait-{id}"),
-                        img,
-                        TextureOptions::NEAREST,
-                    )),
-                    Err(e) => {
-                        eprintln!("portrait {}: {e}", path.display());
-                        None
-                    }
-                }
-            })
-            .clone()
     }
 
     /// Draws `id`'s portrait at the largest whole-number scale that fits in
@@ -62,29 +42,14 @@ impl Portraits {
         max_points: f32,
         faded: bool,
     ) -> egui::Response {
-        let ppp = ui.ctx().pixels_per_point();
-        let scale = ((max_points * ppp) / NATIVE as f32).floor().max(1.0);
-        let side = NATIVE as f32 * scale / ppp;
-        let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::hover());
-        // Snap to the physical pixel grid so each art pixel covers exactly
-        // `scale` screen pixels.
-        let rect = Rect::from_min_size(
-            egui::pos2(
-                (rect.min.x * ppp).round() / ppp,
-                (rect.min.y * ppp).round() / ppp,
-            ),
-            rect.size(),
-        );
+        let (rect, resp) = assets::allocate(ui, Vec2::splat(NATIVE as f32), max_points);
         let tint = if faded {
             Color32::from_gray(90)
         } else {
             Color32::WHITE
         };
-        match self.texture(ui.ctx(), id) {
-            Some(tex) => {
-                let uv = Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-                ui.painter().image(tex.id(), rect, uv, tint);
-            }
+        match self.art.texture(ui.ctx(), &key(id)) {
+            Some(tex) => assets::paint(ui, &tex, rect, tint),
             None => placeholder(ui, rect, id, name, faded),
         }
         resp.on_hover_text(name)
@@ -107,7 +72,7 @@ fn placeholder(ui: &egui::Ui, rect: Rect, id: &str, name: &str, faded: bool) {
     p.rect_stroke(
         rect,
         0.0,
-        egui::Stroke::new(2.0, Color32::from_rgb(28, 22, 34)),
+        egui::Stroke::new(2.0, PALETTE.outline),
         egui::StrokeKind::Inside,
     );
     p.text(
@@ -132,34 +97,10 @@ pub fn initials(name: &str) -> String {
     }
 }
 
-/// Decodes a PNG into an egui image (any 8-bit colour type).
-pub fn load_png(path: &Path) -> Result<egui::ColorImage, Box<dyn std::error::Error>> {
-    let file = std::io::BufReader::new(std::fs::File::open(path)?);
-    let mut dec = png::Decoder::new(file);
-    dec.set_transformations(
-        png::Transformations::normalize_to_color8() | png::Transformations::ALPHA,
-    );
-    let mut reader = dec.read_info()?;
-    let mut buf = vec![0; reader.output_buffer_size().ok_or("image too large")?];
-    let info = reader.next_frame(&mut buf)?;
-    let bytes = &buf[..info.buffer_size()];
-    let size = [info.width as usize, info.height as usize];
-    let rgba: Vec<u8> = match info.color_type {
-        png::ColorType::Rgba => bytes.to_vec(),
-        png::ColorType::GrayscaleAlpha => bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .flat_map(|&[l, a]| [l, l, l, a])
-            .collect(),
-        other => return Err(format!("unsupported colour type {other:?}").into()),
-    };
-    Ok(egui::ColorImage::from_rgba_unmultiplied(size, &rgba))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     fn content_dir() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content")
@@ -170,8 +111,10 @@ mod tests {
         let dir = content_dir();
         let content = sim::Content::load_dir(&dir).expect("content loads");
         for a in &content.world.advisors {
-            let path = dir.join("portraits").join(format!("{}.png", a.id));
-            let img = load_png(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let path = dir.join(key(&a.id));
+            let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let img =
+                assets::decode_png(&bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
             assert_eq!(
                 img.size,
                 [NATIVE as usize, NATIVE as usize],
@@ -195,6 +138,18 @@ mod tests {
                     path.display()
                 );
             }
+        }
+    }
+
+    #[test]
+    fn every_minister_portrait_is_embedded() {
+        let content = sim::Content::load_dir(content_dir()).expect("content loads");
+        for a in &content.world.advisors {
+            assert!(
+                assets::embedded(&key(&a.id)).is_some(),
+                "{} is not embedded in the binary",
+                key(&a.id)
+            );
         }
     }
 

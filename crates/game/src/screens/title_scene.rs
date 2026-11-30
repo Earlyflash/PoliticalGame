@@ -8,7 +8,9 @@
 //! function of time and pointer position, so screenshots with a fixed time
 //! are byte-stable.
 
-use eframe::egui::{Color32, Painter, Pos2, Rect, Vec2, pos2, vec2};
+use crate::assets;
+use crate::style::PALETTE;
+use eframe::egui::{Color32, Painter, Pos2, Rect, Vec2, vec2};
 
 /// Virtual canvas size in art pixels (16:9).
 pub(crate) const W: f32 = 320.0;
@@ -16,11 +18,11 @@ pub(crate) const H: f32 = 180.0;
 /// Where the plaza meets the sky.
 const GROUND: f32 = 132.0;
 
-pub(crate) const GOLD: Color32 = Color32::from_rgb(247, 196, 106);
-pub(crate) const EMBER: Color32 = Color32::from_rgb(242, 154, 85);
-pub(crate) const NIGHT: Color32 = Color32::from_rgb(20, 15, 38);
-pub(crate) const PLUM: Color32 = Color32::from_rgb(46, 27, 74);
-pub(crate) const PARCHMENT: Color32 = Color32::from_rgb(242, 230, 208);
+pub(crate) const GOLD: Color32 = PALETTE.gold;
+pub(crate) const EMBER: Color32 = PALETTE.ember;
+pub(crate) const NIGHT: Color32 = PALETTE.night;
+pub(crate) const PLUM: Color32 = PALETTE.plum;
+pub(crate) const PARCHMENT: Color32 = PALETTE.parchment;
 
 const SKY: [Color32; 10] = [
     Color32::from_rgb(20, 15, 38),
@@ -76,21 +78,20 @@ impl Canvas<'_> {
     }
 }
 
-/// Where the scene sits on screen: the whole-number scale that covers
-/// `screen`, centred (edges are cropped rather than letterboxed).
-pub(crate) fn layout(screen: Rect) -> (Pos2, f32) {
-    let s = (screen.width() / W)
-        .max(screen.height() / H)
-        .ceil()
-        .max(1.0);
+/// Where the scene sits on screen: the whole-number scale (in physical
+/// pixels, so it stays crisp at any UI scale) that covers `screen`,
+/// centred (edges are cropped rather than letterboxed). Returns the origin
+/// and the size of one art pixel in points.
+pub(crate) fn layout(screen: Rect, ppp: f32) -> (Pos2, f32) {
+    let s = assets::cover_scale(screen.size(), vec2(W, H), ppp) / ppp;
     let origin = screen.center() - vec2(W, H) * s * 0.5;
-    (pos2(origin.x.round(), origin.y.round()), s)
+    (assets::snap(origin, ppp), s)
 }
 
 /// Draws the scene. `t` is seconds; `look` is the pointer offset from the
 /// centre in -1..1, used for a gentle parallax.
 pub(crate) fn draw(painter: &Painter, screen: Rect, t: f32, look: Vec2) {
-    let (origin, s) = layout(screen);
+    let (origin, s) = layout(screen, painter.pixels_per_point());
     let c = Canvas { painter, origin, s };
     painter.rect_filled(screen, 0.0, NIGHT);
     sky(&c);
@@ -461,11 +462,13 @@ mod tests {
             (1920.0, 1080.0),
             (1280.0, 800.0),
         ] {
-            let screen = Rect::from_min_size(Pos2::ZERO, vec2(w, ht));
-            let (origin, s) = layout(screen);
-            assert_eq!(s.fract(), 0.0);
-            let scene = Rect::from_min_size(origin, vec2(W, H) * s);
-            assert!(scene.contains_rect(screen.shrink(0.5)), "{w}x{ht}");
+            for ppp in [1.0, 1.5, 2.0] {
+                let screen = Rect::from_min_size(Pos2::ZERO, vec2(w, ht) / ppp);
+                let (origin, s) = layout(screen, ppp);
+                assert_eq!((s * ppp).fract(), 0.0, "{w}x{ht} @ {ppp}");
+                let scene = Rect::from_min_size(origin, vec2(W, H) * s);
+                assert!(scene.contains_rect(screen.shrink(1.0)), "{w}x{ht} @ {ppp}");
+            }
         }
     }
 

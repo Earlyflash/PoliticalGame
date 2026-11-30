@@ -174,7 +174,7 @@ pub(crate) fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
             .inner_margin(28.0)
             .corner_radius(10.0)
             .show(ui, |ui| {
-                ui.set_width(width - 56.0);
+                ui.set_width((width - 56.0).max(0.0));
                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), add);
             });
     });
