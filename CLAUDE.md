@@ -77,7 +77,7 @@ to be done by automated agents; this file is their contract.
    Priority, then lowest number); `scripts/auto/next-idea.sh --all` prints
    the queue. When you pick one up, set Stage to In progress (or add the
    `in-progress` label) and comment with your branch; the PR body says
-   `Closes #N` (`Part of #N` for one step), so merging closes it. New ideas
+   `Closes #N` (`Part of #N` for one step), so it closes once it reaches `main`. New ideas
    are new issues (Idea form or the MCP `issue_write` tool), never files.
    In a cloud session without an authenticated `gh`, use the GitHub MCP
    tools (`list_issues`, `issue_read`, `issue_write`, `list_pull_requests`).
