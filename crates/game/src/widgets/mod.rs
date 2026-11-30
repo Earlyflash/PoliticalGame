@@ -9,7 +9,7 @@ mod ministry;
 mod polls;
 mod report;
 
-pub(crate) use dilemma::{dilemma_card, select_option};
+pub(crate) use dilemma::{Decision, dilemma_card, select_option};
 pub(crate) use hemicycle::fix_seat_progress;
 pub(crate) use log::log_panel;
 pub(crate) use meters::meters_panel;

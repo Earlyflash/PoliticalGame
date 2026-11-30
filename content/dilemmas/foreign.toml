@@ -5,6 +5,7 @@
 [[dilemma]]
 id = "refugee_boats"
 title = "Boats on the Horizon"
+deferrable = false   # a crisis: it cannot wait
 advisor = "foreign"
 weight = 14
 tags = ["foreign", "migration", "arc:refugees"]
@@ -107,6 +108,7 @@ text = "We'd be handing Durmark a lever over us and a humanitarian scandal to pu
 [[dilemma]]
 id = "camp_fire"
 title = "Fire at Port Arn"
+deferrable = false   # a crisis: it cannot wait
 advisor = "justice"
 requires = { flags = ["refugee_camps"], min_turn = 4 }
 weight = 35

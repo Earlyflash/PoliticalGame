@@ -126,6 +126,14 @@ pub struct TurnReport {
     pub events: Vec<LogEntry>,
     pub election: Option<ElectionResult>,
     pub ending: Option<Ending>,
+    /// True when this turn put the dilemma off ("Sleep on it") instead of
+    /// deciding it.
+    #[serde(default)]
+    pub deferred: bool,
+    /// True when the decision was a returning deferred dilemma, whose
+    /// losses had grown while it waited.
+    #[serde(default)]
+    pub escalated: bool,
 }
 
 /// One number as a poll measured it: a best guess and the range the true
@@ -189,6 +197,8 @@ pub enum GameError {
     GameOver,
     NoDilemma,
     InvalidOption(usize),
+    /// This dilemma can't be put off (see [`Game::can_defer`]).
+    CannotDefer,
 }
 
 impl std::fmt::Display for GameError {
@@ -197,6 +207,7 @@ impl std::fmt::Display for GameError {
             GameError::GameOver => write!(f, "the game is over"),
             GameError::NoDilemma => write!(f, "no dilemma is pending"),
             GameError::InvalidOption(i) => write!(f, "option {i} is not available"),
+            GameError::CannotDefer => write!(f, "this decision can't be put off"),
         }
     }
 }
@@ -252,6 +263,10 @@ pub struct GameState {
     /// Empty in saves made before replays existed.
     #[serde(default)]
     pub actions: Vec<Action>,
+    /// Dilemmas put off with "Sleep on it" and not yet decided. Each comes
+    /// back escalated and can't be put off again.
+    #[serde(default)]
+    pub deferred: BTreeSet<String>,
     scheduled: Vec<Scheduled>,
     /// (due turn, dilemma id)
     queued: Vec<(u32, String)>,
@@ -307,6 +322,7 @@ impl Game {
                 agendas,
                 appointed: BTreeMap::new(),
                 actions: Vec::new(),
+                deferred: BTreeSet::new(),
                 scheduled: Vec::new(),
                 queued: Vec::new(),
                 rng: Rng::new(seed),
@@ -430,6 +446,17 @@ impl Game {
             return Vec::new();
         };
         let mut out = vec![d.text.trim().to_string()];
+        if self.is_returning() {
+            let own = d.deferred.as_ref().map_or("", |x| x.text.trim());
+            let text = if own.is_empty() {
+                self.content.world.defer.returning_text.trim()
+            } else {
+                own
+            };
+            if !text.is_empty() {
+                out.push(text.to_string());
+            }
+        }
         out.extend(
             d.callbacks
                 .iter()
@@ -558,7 +585,7 @@ impl Game {
                 out.push((k.clone(), *d as f64 * f));
             }
         };
-        add(&c.effects, 1.0);
+        add(&self.option_effects(c), 1.0);
         for d in &c.delayed {
             add(&d.effects, d.chance as f64);
         }
@@ -732,6 +759,130 @@ impl Game {
         Ok(poll)
     }
 
+    /// Whether the pending dilemma came back after being put off.
+    pub fn is_returning(&self) -> bool {
+        self.state
+            .current
+            .as_ref()
+            .is_some_and(|id| self.state.deferred.contains(id))
+    }
+
+    /// How much a returning dilemma's losses have grown (1.0 = not at all).
+    pub fn escalation(&self) -> f32 {
+        let Some(d) = self.current_dilemma() else {
+            return 1.0;
+        };
+        if !self.is_returning() {
+            return 1.0;
+        }
+        d.deferred
+            .as_ref()
+            .and_then(|x| x.escalate)
+            .unwrap_or(self.content.world.defer.escalate)
+            .max(1.0)
+    }
+
+    /// `effects` with every loss multiplied by `factor` (gains unchanged).
+    pub fn escalate(effects: &Effects, factor: f32) -> Effects {
+        effects
+            .iter()
+            .map(|(k, v)| {
+                let v = if *v < 0 {
+                    (*v as f32 * factor).round() as i32
+                } else {
+                    *v
+                };
+                (k.clone(), v)
+            })
+            .collect()
+    }
+
+    /// An option's direct effects as they would land now: escalated if
+    /// the dilemma was put off earlier.
+    pub fn option_effects(&self, c: &Choice) -> Effects {
+        match self.escalation() {
+            f if f > 1.0 => Self::escalate(&c.effects, f),
+            _ => c.effects.clone(),
+        }
+    }
+
+    /// Whether "Sleep on it" is open for the pending dilemma: the world
+    /// allows deferring, the dilemma is deferrable, it hasn't been put off
+    /// already, it would come back before the last quarter, and paying the
+    /// cost wouldn't cross a fail line.
+    pub fn can_defer(&self) -> bool {
+        let cfg = &self.content.world.defer;
+        let Some(d) = self.current_dilemma() else {
+            return false;
+        };
+        if self.is_over() || cfg.in_turns == 0 || !d.deferrable || self.is_returning() {
+            return false;
+        }
+        if self.state.turn + cfg.in_turns >= self.content.total_turns() {
+            return false;
+        }
+        cfg.cost.iter().all(|(id, delta)| {
+            let Some(m) = self.content.meter(id) else {
+                return true;
+            };
+            let after = (self.value(id) + delta).clamp(m.min, m.max);
+            !(m.fail_below.is_some_and(|f| after <= f) || m.fail_above.is_some_and(|f| after >= f))
+        })
+    }
+
+    /// "Sleep on it": put the pending dilemma off. You pay the world's
+    /// `defer.cost`, the quarter passes without a decision, and the dilemma
+    /// comes back `defer.in_turns` later with its losses escalated. It
+    /// cannot be put off a second time.
+    pub fn defer(&mut self) -> Result<TurnReport, GameError> {
+        if self.is_over() {
+            return Err(GameError::GameOver);
+        }
+        let content = Arc::clone(&self.content);
+        let id = self.state.current.clone().ok_or(GameError::NoDilemma)?;
+        let dilemma = content.dilemma(&id).ok_or(GameError::NoDilemma)?;
+        if !self.can_defer() {
+            return Err(GameError::CannotDefer);
+        }
+        let cfg = &content.world.defer;
+        self.state.actions.push(Action::Defer {
+            dilemma: dilemma.id.clone(),
+        });
+        let turn = self.state.turn;
+        let changes = self.apply(&cfg.cost);
+        let consequences = changes
+            .iter()
+            .map(|(k, v)| Consequence {
+                meter: k.clone(),
+                delta: *v,
+                why: cfg.why.get(k).cloned().unwrap_or_default(),
+            })
+            .collect();
+        self.state.deferred.insert(id.clone());
+        self.state.queued.push((turn + cfg.in_turns.max(1), id));
+        let outcome = if cfg.text.trim().is_empty() {
+            format!("You put \"{}\" off for now.", dilemma.title)
+        } else {
+            cfg.text.trim().replace("{title}", &dilemma.title)
+        };
+        self.state.log.push(LogEntry {
+            turn,
+            text: format!("{}: put off", dilemma.title),
+            changes: changes.clone(),
+            origin: None,
+        });
+        self.state.current = None;
+        let mut report = TurnReport {
+            outcome,
+            changes,
+            consequences,
+            deferred: true,
+            ..Default::default()
+        };
+        self.advance(&mut report);
+        Ok(report)
+    }
+
     /// Confidence change each minister would feel if `option` were chosen,
     /// from their real views (see [`Self::held_advice`]).
     pub fn cabinet_deltas(&self, dilemma: &Dilemma, option: usize) -> BTreeMap<String, i32> {
@@ -776,6 +927,8 @@ impl Game {
             return Err(GameError::InvalidOption(option));
         }
         let choice = &dilemma.options[option];
+        let effects = self.option_effects(choice);
+        let escalated = self.state.deferred.remove(&id);
         self.state.actions.push(Action::Choose {
             dilemma: dilemma.id.clone(),
             option,
@@ -802,7 +955,7 @@ impl Game {
             .collect();
         let cabinet = self.cabinet_deltas(dilemma, option);
 
-        let direct = self.apply(&choice.effects);
+        let direct = self.apply(&effects);
         let consequences = direct
             .iter()
             .map(|(k, v)| Consequence {
@@ -859,6 +1012,7 @@ impl Game {
             changes,
             consequences,
             callbacks,
+            escalated,
             ..Default::default()
         };
         self.apply_cabinet(cabinet, &mut report);
@@ -1280,7 +1434,7 @@ impl Game {
     }
 
     fn eligible(&self, d: &Dilemma) -> bool {
-        if d.followup_only {
+        if d.followup_only || self.state.deferred.contains(&d.id) {
             return false;
         }
         if let Some(&last) = self.state.seen.get(&d.id)
@@ -1318,10 +1472,11 @@ impl Game {
         self.state.queued.sort();
         if let Some(pos) = self.state.queued.iter().position(|(due, id)| {
             *due <= turn
-                && self
-                    .content
-                    .dilemma(id)
-                    .is_some_and(|d| self.meets(&d.requires))
+                && self.content.dilemma(id).is_some_and(|d| {
+                    // A deferred dilemma always comes back: you only put
+                    // it off, it didn't go away.
+                    self.state.deferred.contains(id) || self.meets(&d.requires)
+                })
         }) {
             let (_, id) = self.state.queued.remove(pos);
             self.state.seen.insert(id.clone(), turn);
