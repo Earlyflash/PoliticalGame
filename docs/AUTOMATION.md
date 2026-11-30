@@ -29,8 +29,8 @@ docs, `balance.toml` targets) and review merged results.
    small and concrete: "new dilemma chain about X", "rebalance dilemma Y
    whose option 2 is dominant", "new mechanic Z (engine)".
 2. **Pick** (`scripts/auto/next-idea.sh`) — the next idea is the open
-   Idea issue that is unclaimed, Overnight-Safe = Yes, whose `Depends on:`
-   issues are all closed, that no open PR closes or links and whose Area no
+   Idea issue that is unclaimed and not in test, Overnight-Safe = Yes, whose
+   `Depends on:` issues are all closed or in test, that no open PR closes or links and whose Area no
    open PR is working in, with the highest Priority, then the lowest issue
    number. Fields are read from the API (`issue_field_values`).
 3. **Implement** (`scripts/auto/implement.sh <issue>`) — in a fresh git

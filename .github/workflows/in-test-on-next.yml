@@ -1,0 +1,49 @@
+name: Mark issues in test on next
+
+# Build PRs merge into `next`, not `main`. Their issues stay open until the
+# batch merge carries the work to `main` (close-issues-on-main.yml closes them
+# then). Meanwhile they are marked "in test": the `in-test` label, and Stage
+# "In test" when the field has that option. Both make build pickers skip
+# them. "Part of #N" deliberately marks nothing.
+on:
+  pull_request:
+    branches: [next]
+    types: [closed]
+
+permissions:
+  issues: write
+
+jobs:
+  mark:
+    name: Mark linked issues in test
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark each "Closes/Fixes/Resolves #N" issue in the PR body
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          # Ignore HTML comments (the template's instructions).
+          body="$(perl -0pe 's/<!--.*?-->//gs' <<<"$BODY")"
+          nums="$(grep -oiE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?) +#[0-9]+' <<<"$body" | grep -oE '[0-9]+$' | sort -un || true)"
+          gh label create in-test -R "$REPO" --color fbca04 \
+            --description "Merged into next; closes when next merges into main" >/dev/null 2>&1 || true
+          for n in $nums; do
+            echo "marking #$n in test"
+            gh issue edit "$n" -R "$REPO" --add-label in-test --remove-label in-progress >/dev/null 2>&1 \
+              || gh issue edit "$n" -R "$REPO" --add-label in-test || true
+            # Stage "In test" needs that option on the org's Stage field; until
+            # it exists this fails and Stage stays "In review".
+            stage="$(gh api "repos/$REPO/issues/$n/issue-field-values" \
+              --jq '.[] | select(.issue_field_name == "Stage") | .issue_field_id' 2>/dev/null || true)"
+            if [[ -n "$stage" ]]; then
+              jq -n --argjson f "$stage" '{issue_field_values: [{field_id: $f, value: "In test"}]}' \
+                | gh api -X POST "repos/$REPO/issues/$n/issue-field-values" --input - >/dev/null 2>&1 \
+                || echo "  could not set Stage to In test (add the option to the Stage field)"
+            fi
+            gh issue comment "$n" -R "$REPO" \
+              -b "Merged into \`next\` in #$PR, so this is now in test. It closes when \`next\` is merged into \`main\`." || true
+          done
