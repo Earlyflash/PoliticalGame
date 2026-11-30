@@ -3,7 +3,7 @@
 
 use crate::content::{
     Advice, Agenda, Callback, Choice, Content, Delayed, Dilemma, Effects, MeterRef, PollTier,
-    Requirements, Stance, SuccessorDef,
+    Requirements, Stance, SuccessorDef, UrgentDef,
 };
 use crate::election::{self, Count};
 use crate::replay::Action;
@@ -148,6 +148,10 @@ pub struct TurnReport {
     /// losses had grown while it waited.
     #[serde(default)]
     pub escalated: bool,
+    /// True when an urgent dilemma's timer ran out and its default option
+    /// was taken for you.
+    #[serde(default)]
+    pub timed_out: bool,
 }
 
 /// One number as a poll measured it: a best guess and the range the true
@@ -213,6 +217,8 @@ pub enum GameError {
     InvalidOption(usize),
     /// This dilemma can't be put off (see [`Game::can_defer`]).
     CannotDefer,
+    /// The pending dilemma has no breaking-news timer.
+    NotUrgent,
 }
 
 impl std::fmt::Display for GameError {
@@ -222,6 +228,7 @@ impl std::fmt::Display for GameError {
             GameError::NoDilemma => write!(f, "no dilemma is pending"),
             GameError::InvalidOption(i) => write!(f, "option {i} is not available"),
             GameError::CannotDefer => write!(f, "this decision can't be put off"),
+            GameError::NotUrgent => write!(f, "this decision has no time limit"),
         }
     }
 }
@@ -962,6 +969,25 @@ impl Game {
         }
         out.retain(|_, v| *v != 0);
         out
+    }
+
+    /// The pending dilemma's breaking-news timer, if it has one.
+    pub fn urgent(&self) -> Option<&UrgentDef> {
+        self.current_dilemma()?.urgent.as_ref()
+    }
+
+    /// Time ran out on an urgent dilemma: events decide for you. Takes the
+    /// dilemma's `urgent.default_option` like [`Self::choose`] (so replays
+    /// and saves see an ordinary choice) and puts the urgent text before
+    /// its outcome. The GUI calls this; bots and `polsim` always choose.
+    pub fn time_out(&mut self) -> Result<TurnReport, GameError> {
+        let u = self.urgent().ok_or(GameError::NotUrgent)?;
+        let text = u.text.trim().to_string();
+        let option = u.default_option.saturating_sub(1);
+        let mut report = self.choose(option)?;
+        report.outcome = format!("{text}\n\n{}", report.outcome);
+        report.timed_out = true;
+        Ok(report)
     }
 
     pub fn choose(&mut self, option: usize) -> Result<TurnReport, GameError> {

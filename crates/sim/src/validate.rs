@@ -307,6 +307,46 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             err(loc, "[deferred] escalate must be >= 1".into());
         }
     }
+    for d in &c.dilemmas {
+        let Some(u) = &d.urgent else {
+            continue;
+        };
+        let loc = format!("dilemma '{}'", d.id);
+        if !(5..=120).contains(&u.seconds) {
+            err(loc.clone(), "urgent seconds must be 5..=120".into());
+        }
+        if d.deferrable {
+            err(
+                loc.clone(),
+                "urgent dilemmas must set deferrable = false".into(),
+            );
+        }
+        if u.text.trim().is_empty() {
+            err(loc.clone(), "urgent text is empty".into());
+        }
+        if u.text.chars().count() > MAX_TEXT_CHARS {
+            err(loc.clone(), "urgent text is too long".into());
+        }
+        match u
+            .default_option
+            .checked_sub(1)
+            .and_then(|i| d.options.get(i))
+        {
+            None => err(
+                loc,
+                format!(
+                    "urgent default_option {} is not an option (1..={})",
+                    u.default_option,
+                    d.options.len()
+                ),
+            ),
+            Some(o) if !o.requires.is_empty() => err(
+                loc,
+                "urgent default_option must have no requires (it must always be available)".into(),
+            ),
+            Some(_) => {}
+        }
+    }
     for f in &c.world.factions {
         if f.weight <= 0.0 {
             err(format!("faction '{}'", f.id), "weight must be > 0".into());

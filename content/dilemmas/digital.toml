@@ -7,6 +7,7 @@
 id = "ransom_note"
 title = "The Ransom Note"
 deferrable = false   # a crisis: it cannot wait
+urgent = { seconds = 30, default_option = 2, text = "Grey Lantern's deadline passed while the cabinet was still arguing. Not paying became the decision." }
 advisor = "health"
 tags = ["security", "health", "arc:digital"]
 requires = { min_turn = 2 }

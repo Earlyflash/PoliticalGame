@@ -4,7 +4,7 @@ use super::game_over::game_over_card;
 use super::office_scene;
 use crate::style::{ACCENT, BAD, GOOD};
 use crate::widgets::{
-    CARD_WIDTH, DILEMMA_WIDTH, Decision, YOUR_MARK, dilemma_card, log_panel, meters_panel,
+    CARD_WIDTH, DILEMMA_WIDTH, Decision, View, YOUR_MARK, dilemma_card, log_panel, meters_panel,
     notebook_frame, polls_section, report_card, vote_word,
 };
 use crate::{LeaderApp, Screen};
@@ -80,7 +80,11 @@ impl LeaderApp {
             ui.add_space(6.0);
         });
 
-        let view = self.view;
+        let view = View {
+            // Countdowns stop while the game is paused or the phone is up.
+            paused: self.pause.open || self.view.phone,
+            ..self.view
+        };
         if egui::Panel::left("meters")
             .exact_size(250.0)
             .show(ui, |ui| {
@@ -121,6 +125,7 @@ impl LeaderApp {
                         let decided = dilemma_card(ui, game, portraits, view).map(|d| match d {
                             Decision::Choose(i) => game.choose(i),
                             Decision::Defer => game.defer(),
+                            Decision::TimeOut => game.time_out(),
                         });
                         if let Some(Ok(report)) = decided {
                             next = Some(Screen::Report(Box::new(report)));
