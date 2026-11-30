@@ -15,8 +15,10 @@ BRANCH="feat/$SLUG"
 WT="$ROOT/.worktrees/$SLUG"
 OUTCOME="/tmp/outcome-$ISSUE.md"
 
-git fetch -q origin main 2>/dev/null || true
-BASE="$(git rev-parse --verify -q origin/main || git rev-parse main)"
+# Builds branch from and merge into the integration branch `next`; Paul
+# merges next into main in batches (CONTRIBUTING.md, "Batching through next").
+git fetch -q origin next main 2>/dev/null || true
+BASE="$(git rev-parse --verify -q origin/next || git rev-parse --verify -q origin/main || git rev-parse main)"
 git worktree add -q -b "$BRANCH" "$WT" "$BASE"
 # Claim the issue so parallel runs skip it (see ideas/README.md). Set the
 # Stage field to In progress by hand if the repo has one; gh can only label.
@@ -75,7 +77,7 @@ if [[ "$NO_PR" == "--no-pr" ]]; then
 fi
 git push -q -u origin "$BRANCH"
 summary() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(" | ".join(f"{k}: win {v["win_rate"]:.0%}, dominant {len(v["dominant_options"])}" for k,v in d.items()))' "$1" 2>/dev/null || echo n/a; }
-gh pr create --base main --head "$BRANCH" --title "feat: ${TITLE}" --body "$(cat <<BODY
+gh pr create --base next --head "$BRANCH" --title "feat: ${TITLE}" --body "$(cat <<BODY
 Closes #${ISSUE}
 
 Automated implementation of idea #${ISSUE}.
@@ -90,3 +92,5 @@ All gates in \`scripts/check.sh\` passed locally.
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 BODY
 )"
+# Squash-merge into next by itself once CI is green. Never for PRs into main.
+gh pr merge "$BRANCH" --auto --squash || echo "could not enable auto-merge; merge into next by hand" >&2
