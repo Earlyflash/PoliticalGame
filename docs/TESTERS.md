@@ -42,6 +42,9 @@ resumes. Saves live in:
 - Windows: `%APPDATA%\the-weight-of-office\`
 - Linux: `~/.local/share/the-weight-of-office/`
 
+When a game ends, the same folder gets `last-game.replay.json`: a replay
+that rebuilds that whole game exactly.
+
 Delete that folder to start completely fresh. A new version may not be able
 to read an older save.
 
@@ -57,8 +60,9 @@ Please include:
 
 - the version (it is in the archive name, e.g. `v0.1.0`) and your OS;
 - what you did, what you expected, and what happened;
-- a screenshot if it's visual, and your save file if the bug is about a game
-  in progress;
+- a screenshot if it's visual, your save file (`autosave.json`) if the bug
+  is about a game in progress, or `last-game.replay.json` if the game had
+  ended;
 - on Linux, any text the terminal printed.
 
 If you can't use GitHub, send the same details to whoever gave you the build.
