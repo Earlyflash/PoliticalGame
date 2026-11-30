@@ -55,8 +55,7 @@ pub(crate) fn cabinet_room(
         })
         .collect();
     spoken.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let xs = bubble_lefts(&spoken, origin.x + 8.0, full - 16.0);
-    let bw = bubble_width(spoken.len(), full - 16.0);
+    let (bw, xs) = bubble_lefts(&spoken, origin.x + 8.0, full - 16.0);
 
     let y0 = origin.y + 10.0;
     let mut bubbles = Vec::new();
@@ -203,11 +202,65 @@ fn bubble_width(count: usize, width: f32) -> f32 {
     ((width - GAP * (count as f32 - 1.0)) / count as f32).min(BUBBLE_MAX)
 }
 
-/// Left edges for bubbles centred over their speakers (`spoken` sorted by
-/// x), nudged apart so they never overlap and never leave `[left, left+width]`.
-fn bubble_lefts(spoken: &[(f32, &Line)], left: f32, width: f32) -> Vec<f32> {
-    let bw = bubble_width(spoken.len(), width);
-    let mut xs: Vec<f32> = spoken.iter().map(|(x, _)| x - bw / 2.0).collect();
+/// Narrowest a bubble is squeezed to before giving up on keeping every
+/// bubble over its speaker.
+const BUBBLE_MIN: f32 = 200.0;
+/// How far in from a bubble's edge its speaker must sit, so the tail drops
+/// straight from the bubble to the head instead of slanting across the room.
+const OVER: f32 = 24.0;
+
+/// Width and left edges for the bubbles of `spoken` (sorted by x): each as
+/// near to centred over its speaker as it can be, never overlapping, never
+/// leaving `[left, left+width]`, and always with its speaker underneath it.
+/// Neighbouring speakers get narrower bubbles if that is what it takes.
+fn bubble_lefts(spoken: &[(f32, &Line)], left: f32, width: f32) -> (f32, Vec<f32>) {
+    let speakers: Vec<f32> = spoken.iter().map(|(x, _)| *x).collect();
+    let mut bw = bubble_width(speakers.len(), width);
+    loop {
+        if let Some(xs) = place(&speakers, bw, left, width) {
+            return (bw, xs);
+        }
+        if bw <= BUBBLE_MIN {
+            return (bw, nudge(&speakers, bw, left, width));
+        }
+        bw = (bw - 20.0).max(BUBBLE_MIN);
+    }
+}
+
+/// Left edges with every speaker at least [`OVER`] inside their bubble, or
+/// `None` if bubbles `bw` wide can't all manage that.
+fn place(speakers: &[f32], bw: f32, left: f32, width: f32) -> Option<Vec<f32>> {
+    let room = (left, left + width - bw);
+    let bounds: Vec<(f32, f32)> = speakers
+        .iter()
+        .map(|s| ((s - bw + OVER).max(room.0), (s - OVER).min(room.1)))
+        .collect();
+    // Leftmost each bubble can go once the ones before it are packed left.
+    let mut least = Vec::with_capacity(speakers.len());
+    let mut floor = f32::NEG_INFINITY;
+    for &(lo, hi) in &bounds {
+        let x = lo.max(floor);
+        if x > hi {
+            return None;
+        }
+        least.push(x);
+        floor = x + bw + GAP;
+    }
+    // Then, right to left, as near centred as the next bubble allows.
+    let mut xs = vec![0.0; speakers.len()];
+    let mut ceil = f32::INFINITY;
+    for i in (0..speakers.len()).rev() {
+        let centred = speakers[i] - bw / 2.0;
+        xs[i] = centred.clamp(least[i], bounds[i].1).min(ceil);
+        ceil = xs[i] - bw - GAP;
+    }
+    Some(xs)
+}
+
+/// Fallback when bubbles can't all sit over their speakers: centred, then
+/// pushed apart and back inside the room.
+fn nudge(speakers: &[f32], bw: f32, left: f32, width: f32) -> Vec<f32> {
+    let mut xs: Vec<f32> = speakers.iter().map(|x| x - bw / 2.0).collect();
     let mut floor = left;
     for x in &mut xs {
         *x = x.max(floor);
@@ -239,8 +292,7 @@ mod tests {
         let (a, b, c) = (line("a"), line("b"), line("c"));
         // Three speakers crowded at one end of an 800-wide room.
         let spoken = [(700.0, &a), (760.0, &b), (790.0, &c)];
-        let xs = bubble_lefts(&spoken, 0.0, 800.0);
-        let bw = bubble_width(3, 800.0);
+        let (bw, xs) = bubble_lefts(&spoken, 0.0, 800.0);
         for w in xs.windows(2) {
             assert!(w[1] - w[0] >= bw + GAP - 0.01, "{xs:?} overlap");
         }
@@ -253,7 +305,25 @@ mod tests {
     #[test]
     fn a_lone_bubble_sits_over_its_speaker() {
         let a = line("a");
-        let xs = bubble_lefts(&[(400.0, &a)], 0.0, 1000.0);
-        assert_eq!(xs[0] + BUBBLE_MAX / 2.0, 400.0);
+        let (bw, xs) = bubble_lefts(&[(400.0, &a)], 0.0, 1000.0);
+        assert_eq!(xs[0] + bw / 2.0, 400.0);
+    }
+
+    #[test]
+    fn neighbours_keep_their_speakers_under_them() {
+        // Two neighbours near the right of a 944-wide room (as in the
+        // 1280x800 screenshot): each bubble must still cover its speaker.
+        let (a, b) = (line("a"), line("b"));
+        let spoken = [(667.0, &a), (787.0, &b)];
+        let (bw, xs) = bubble_lefts(&spoken, 0.0, 944.0);
+        assert!(xs[1] - xs[0] >= bw + GAP - 0.01, "{xs:?} overlap");
+        assert!(xs[1] + bw <= 944.01, "{xs:?} leave the room");
+        for (x, (s, _)) in xs.iter().zip(&spoken) {
+            assert!(
+                *x + OVER <= *s + 0.01 && *s + OVER <= x + bw + 0.01,
+                "speaker at {s} isn't under the bubble at {x}..{}",
+                x + bw
+            );
+        }
     }
 }

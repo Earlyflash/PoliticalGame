@@ -1,8 +1,12 @@
 //! The main game screen: top bar, side panels and the central card.
 
 use super::game_over::game_over_card;
+use super::office_scene;
 use crate::style::{ACCENT, BAD, GOOD};
-use crate::widgets::{YOUR_MARK, dilemma_card, log_panel, meters_panel, report_card, vote_word};
+use crate::widgets::{
+    CARD_WIDTH, DILEMMA_WIDTH, YOUR_MARK, dilemma_card, log_panel, meters_panel, report_card,
+    vote_word,
+};
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, RichText};
 use std::sync::Arc;
@@ -89,6 +93,12 @@ impl LeaderApp {
         let portraits = &mut self.portraits;
         let mut next: Option<Screen> = None;
         egui::CentralPanel::default().show(ui, |ui| {
+            // The dilemma card is wider than the report and game-over cards.
+            let card = match self.screen {
+                Screen::Playing => DILEMMA_WIDTH,
+                _ => CARD_WIDTH,
+            };
+            office_scene::draw(ui.painter(), ui.clip_rect(), card);
             egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.add_space(10.0);
                 match &self.screen {

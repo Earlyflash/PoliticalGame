@@ -2,6 +2,7 @@
 
 mod game;
 mod game_over;
+mod office_scene;
 mod title;
 mod title_scene;
 
