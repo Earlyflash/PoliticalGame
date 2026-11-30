@@ -606,6 +606,14 @@ The Varn river is at its lowest in a century. Farmers want emergency irrigation 
 requires = { flags = ["backed_wilk"] }
 text = "Jonas Wilk, who owes you for standing by him over the villa, has already promised the farmers their water. He assures you it will be 'fine'."
 
+[[dilemma.callbacks]]
+requires = { flags = ["varn_flood"], not_flags = ["flooded_farms"] }
+text = "Yes, the same Varn that stood a metre from the top of the levees at Harl. Hydrologists say the floodwater ran straight off to the sea, and nothing was built to hold any of it back."
+
+[[dilemma.callbacks]]
+requires = { flags = ["flooded_farms"] }
+text = "It is the same Varn that drowned the valley farms on your orders. The silt has baked hard, and the farmers who lost their crop to the floodwater say the state owes them the water now."
+
 [[dilemma.options]]
 label = "Farmers first"
 lean = 1
