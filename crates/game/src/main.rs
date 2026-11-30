@@ -31,7 +31,8 @@ struct Args {
     /// continuing to the next dilemma.
     stop_on_report: bool,
     estimates: bool,
-    /// Start with "Hidden stats" on: words instead of numbers.
+    /// Start with "Hidden stats" on: words instead of numbers. On unless
+    /// `--show-stats` asks for exact numbers.
     hidden_stats: bool,
     /// Commission this poll tier after autoplay (for screenshots).
     poll: Option<String>,
@@ -46,7 +47,10 @@ struct Args {
 
 impl Args {
     fn parse() -> Self {
-        let mut a = Args::default();
+        let mut a = Args {
+            hidden_stats: true,
+            ..Args::default()
+        };
         let mut it = std::env::args().skip(1);
         while let Some(arg) = it.next() {
             match arg.as_str() {
@@ -55,6 +59,7 @@ impl Args {
                 "--report" => a.stop_on_report = true,
                 "--estimates" => a.estimates = true,
                 "--hidden-stats" => a.hidden_stats = true,
+                "--show-stats" => a.hidden_stats = false,
                 "--poll" => a.poll = it.next(),
                 "--continue" => a.resume = true,
                 "--splash" => a.splash = true,
@@ -63,6 +68,9 @@ impl Args {
                 "--help" | "-h" => {
                     println!(
                         "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--screenshot out.png]"
+                    );
+                    println!(
+                        "Hidden stats are on by default; --show-stats starts with exact numbers."
                     );
                     std::process::exit(0);
                 }
