@@ -300,6 +300,9 @@ tags = ["cabinet", "scandal", "arc:agendas"]
 text = """
 A court ruling reveals that someone in your office asked prosecutors to go slow on a case against a party donor. Amara Vos, who has defended you in every cabinet row this year, offers to say the call came from her ministry. It didn't, quite.
 """
+[[dilemma.callbacks]]
+requires = { flags = ["post_execs_charged"] }
+text = "You sent Ruth Halvard to prosecutors over Ledger. The opposition now asks why your office was willing to hand over one party grandee but not this donor."
 
 [[dilemma.options]]
 label = "Let her take the blame"
