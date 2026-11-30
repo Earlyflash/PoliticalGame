@@ -1,10 +1,23 @@
-//! The report card shown after each choice.
+//! The report card shown after each choice: the next morning's front page.
+//!
+//! The choice is the lead story: the dilemma as the kicker, the option as
+//! the headline, its `outcome` as the standfirst and each consequence's
+//! `why` as a paragraph. Exact changes sit in a small "The numbers" box
+//! (left out when stats are hidden). Delayed consequences and echoes of
+//! earlier decisions run as follow-up stories, and the cabinet's mood as a
+//! column, so the turn reads as news from the world rather than a readout.
 
-use super::{advisor_name, big_button, card, changes_row, delta_text, section, when};
+use super::{CARD_WIDTH, advisor_name, big_button, delta_text};
 use crate::portraits::Portraits;
-use crate::style::{BAD, ECHO, GOOD, MUTED};
-use eframe::egui::{self, RichText};
+use crate::style::{BAD, CARD, GOOD, PALETTE};
+use eframe::egui::{self, Color32, RichText, Sense, Stroke, Vec2};
+use sim::content::Effects;
 use sim::{Content, Game, TurnReport};
+
+/// The paper's masthead. Fictional, like everything in Calder.
+const MASTHEAD: &str = "THE CALDER COURIER";
+/// Widest the lead story's column gets beside "The numbers".
+const SIDEBAR_WIDTH: f32 = 190.0;
 
 /// Returns true when the player clicks Continue.
 pub(crate) fn report_card(
@@ -14,13 +27,441 @@ pub(crate) fn report_card(
     r: &TurnReport,
     hidden: bool,
 ) -> bool {
-    let content = &game.content;
     let mut cont = false;
-    card(ui, |ui| {
-        ui.label(RichText::new(&r.outcome).size(21.0));
-        // Election night leads: the result matters more than the quarter.
+    newspaper(ui, |ui| {
+        masthead(ui, game, r);
+        lead_story(ui, game, r, hidden);
         if let Some(el) = &r.election {
-            ui.add_space(14.0);
+            ui.add_space(12.0);
+            election_inset(ui, game, el);
+        }
+        follow_ups(ui, game, r, hidden);
+        cabinet_column(ui, game, portraits, r, hidden);
+        ui.add_space(18.0);
+        let label = if r.ending.is_some() {
+            "The verdict"
+        } else {
+            "Continue"
+        };
+        ui.vertical_centered(|ui| {
+            // The button keeps the game's own dark look on the paper.
+            ui.visuals_mut().override_text_color = None;
+            if big_button(ui, label).clicked() {
+                cont = true;
+            }
+        });
+    });
+    cont
+}
+
+/// A sheet of newsprint, centred, with everything on it in ink.
+fn newspaper(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    const MARGIN: f32 = 26.0;
+    let width = ui.available_width().min(CARD_WIDTH);
+    ui.vertical_centered(|ui| {
+        egui::Frame::new()
+            .fill(PALETTE.newsprint)
+            .stroke(Stroke::new(1.0, PALETTE.ink_faded))
+            .inner_margin(MARGIN)
+            .corner_radius(2.0)
+            .show(ui, |ui| {
+                ui.set_width((width - 2.0 * MARGIN).max(0.0));
+                ui.visuals_mut().override_text_color = Some(PALETTE.ink);
+                ui.with_layout(egui::Layout::top_down(egui::Align::Min), add);
+            });
+    });
+}
+
+/// A printed rule across the column: `thick` for the masthead's double rule.
+fn rule(ui: &mut egui::Ui, thick: bool) {
+    let h = if thick { 6.0 } else { 3.0 };
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), h), Sense::hover());
+    let p = ui.painter();
+    if thick {
+        p.hline(
+            rect.x_range(),
+            rect.top() + 1.0,
+            Stroke::new(2.0, PALETTE.ink),
+        );
+        p.hline(
+            rect.x_range(),
+            rect.bottom() - 1.0,
+            Stroke::new(1.0, PALETTE.ink),
+        );
+    } else {
+        p.hline(
+            rect.x_range(),
+            rect.center().y,
+            Stroke::new(1.0, PALETTE.ink_faded),
+        );
+    }
+}
+
+/// A small heading in capitals, as a newspaper labels its columns.
+fn kicker(ui: &mut egui::Ui, text: &str, color: Color32) {
+    ui.label(
+        RichText::new(text.to_uppercase())
+            .size(13.0)
+            .strong()
+            .color(color),
+    );
+}
+
+fn masthead(ui: &mut egui::Ui, game: &Game, r: &TurnReport) {
+    ui.vertical_centered(|ui| {
+        ui.label(
+            RichText::new(MASTHEAD)
+                .size(30.0)
+                .strong()
+                .color(PALETTE.ink),
+        );
+    });
+    rule(ui, true);
+    let dateline = match decision(game, r) {
+        Some(o) => edition(game, o.turn),
+        None => "Late edition".to_string(),
+    };
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(dateline).size(12.0).color(PALETTE.ink_faded));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.label(
+                RichText::new("Independent since the founding · Two crowns")
+                    .size(12.0)
+                    .color(PALETTE.ink_faded),
+            );
+        });
+    });
+    rule(ui, false);
+    ui.add_space(8.0);
+}
+
+/// "Term 1, Quarter 3 edition" for the quarter a decision was taken in.
+fn edition(game: &Game, turn: u32) -> String {
+    format!("{} edition", quarter(game, turn))
+}
+
+/// "Term 1, Quarter 3".
+fn quarter(game: &Game, turn: u32) -> String {
+    let tpt = game.content.world.game.turns_per_term.max(1);
+    format!("Term {}, Quarter {}", turn / tpt + 1, turn % tpt + 1)
+}
+
+/// The decision this report is about, unless the dilemma was put off.
+fn decision<'a>(game: &'a Game, r: &TurnReport) -> Option<&'a sim::game::Origin> {
+    if r.deferred {
+        None
+    } else {
+        game.state.history.last()
+    }
+}
+
+/// Kicker, headline, standfirst, then a paragraph per consequence, with
+/// "The numbers" beside them when stats are shown.
+fn lead_story(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
+    let content = &game.content;
+    match decision(game, r) {
+        Some(o) => {
+            kicker(ui, &o.title, PALETTE.stamp);
+            ui.label(
+                RichText::new(headline(&o.choice))
+                    .size(26.0)
+                    .strong()
+                    .color(PALETTE.ink),
+            );
+        }
+        None => {
+            kicker(ui, "Held over", PALETTE.stamp);
+            ui.label(
+                RichText::new("Cabinet puts off a decision")
+                    .size(26.0)
+                    .strong()
+                    .color(PALETTE.ink),
+            );
+        }
+    }
+    if r.escalated {
+        ui.label(
+            RichText::new("Critics say the delay made it worse.")
+                .italics()
+                .color(PALETTE.ink_faded),
+        );
+    }
+    ui.add_space(6.0);
+    let paragraphs: Vec<&str> = r
+        .consequences
+        .iter()
+        .map(|c| c.why.trim())
+        .filter(|w| !w.is_empty())
+        .collect();
+    let numbers = !hidden && !r.consequences.is_empty();
+    let body = |ui: &mut egui::Ui| {
+        ui.label(RichText::new(&r.outcome).size(18.0));
+        for p in &paragraphs {
+            ui.add_space(4.0);
+            ui.label(RichText::new(sentence(p)).size(15.0));
+        }
+    };
+    if numbers && ui.available_width() > 3.0 * SIDEBAR_WIDTH {
+        let gap = 18.0;
+        let main = ui.available_width() - SIDEBAR_WIDTH - gap;
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui_with_layout(
+                Vec2::new(main, 0.0),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    ui.set_width(main);
+                    body(ui);
+                },
+            );
+            ui.add_space(gap);
+            ui.allocate_ui_with_layout(
+                Vec2::new(SIDEBAR_WIDTH, 0.0),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| numbers_box(ui, content, r),
+            );
+        });
+    } else {
+        body(ui);
+        if numbers {
+            ui.add_space(8.0);
+            numbers_box(ui, content, r);
+        }
+    }
+}
+
+/// An option label as a headline: "Ration water" stays as it is, with the
+/// first letter capitalised and no trailing full stop.
+fn headline(choice: &str) -> String {
+    let t = choice.trim().trim_end_matches('.');
+    let mut c = t.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().chain(c).collect(),
+        None => String::new(),
+    }
+}
+
+/// A `why` as a printed sentence: capitalised and ending in a full stop.
+fn sentence(why: &str) -> String {
+    let mut s = headline(why);
+    if !s.is_empty() && !s.ends_with(['.', '!', '?', '…', '"', '”']) {
+        s.push('.');
+    }
+    s
+}
+
+/// The boxed "The numbers" panel: every consequence's meter and change.
+fn numbers_box(ui: &mut egui::Ui, content: &Content, r: &TurnReport) {
+    egui::Frame::new()
+        .stroke(Stroke::new(1.5, PALETTE.ink))
+        .inner_margin(10.0)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            kicker(ui, "The numbers", PALETTE.ink);
+            rule(ui, false);
+            for c in &r.consequences {
+                let name = meter_name(content, &c.meter);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(name).size(14.0));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(
+                            RichText::new(format!("{:+}", c.delta))
+                                .size(14.0)
+                                .strong()
+                                .color(ink_for(c.delta)),
+                        );
+                    });
+                });
+            }
+        });
+}
+
+fn meter_name<'a>(content: &'a Content, id: &'a str) -> &'a str {
+    content.meter(id).map(|m| m.name.as_str()).unwrap_or(id)
+}
+
+fn ink_for(delta: i32) -> Color32 {
+    if delta >= 0 {
+        PALETTE.ink_good
+    } else {
+        PALETTE.ink_bad
+    }
+}
+
+/// A one-line tally of a story's effects, in ink: "Treasury −3 · Unions +2".
+fn tally(ui: &mut egui::Ui, content: &Content, fx: &Effects, hidden: bool) {
+    if fx.is_empty() {
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 10.0;
+        for (k, v) in fx {
+            ui.label(
+                RichText::new(format!(
+                    "{} {}",
+                    meter_name(content, k),
+                    delta_text(*v, hidden)
+                ))
+                .size(12.0)
+                .color(ink_for(*v)),
+            );
+        }
+    });
+}
+
+/// Echoes of earlier decisions and delayed consequences, as follow-ups, and
+/// anything else that happened this quarter, in brief.
+fn follow_ups(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
+    let content = &game.content;
+    let (later, other): (Vec<_>, Vec<_>) = r.events.iter().partition(|e| e.origin.is_some());
+    if r.callbacks.is_empty() && later.is_empty() && other.is_empty() {
+        return;
+    }
+    ui.add_space(12.0);
+    rule(ui, true);
+    for cb in &r.callbacks {
+        ui.add_space(6.0);
+        kicker(ui, "Follow-up", PALETTE.stamp);
+        ui.label(
+            RichText::new(sentence(&cb.text))
+                .size(16.0)
+                .strong()
+                .color(PALETTE.ink),
+        );
+        tally(ui, content, &cb.changes, hidden);
+    }
+    for e in later {
+        ui.add_space(6.0);
+        let Some(o) = &e.origin else { continue };
+        kicker(ui, &format!("Follow-up: {}", o.title), PALETTE.stamp);
+        ui.label(
+            RichText::new(sentence(&e.text))
+                .size(16.0)
+                .strong()
+                .color(PALETTE.ink),
+        );
+        ui.label(
+            RichText::new(format!(
+                "Because of “{}”, the government's choice in {}.",
+                o.choice,
+                quarter(game, o.turn)
+            ))
+            .size(13.0)
+            .italics()
+            .color(PALETTE.ink_faded),
+        );
+        tally(ui, content, &e.changes, hidden);
+    }
+    if !other.is_empty() {
+        ui.add_space(6.0);
+        kicker(ui, "In brief", PALETTE.ink);
+        for e in other {
+            ui.label(RichText::new(format!("• {}", e.text)).size(14.0));
+            tally(ui, content, &e.changes, hidden);
+        }
+    }
+}
+
+/// How the ministers took it, and anyone new at the table.
+fn cabinet_column(
+    ui: &mut egui::Ui,
+    game: &Game,
+    portraits: &mut Portraits,
+    r: &TurnReport,
+    hidden: bool,
+) {
+    if r.cabinet.is_empty() && r.appointments.is_empty() {
+        return;
+    }
+    let content = &game.content;
+    ui.add_space(12.0);
+    rule(ui, true);
+    ui.add_space(4.0);
+    kicker(ui, "Cabinet corridors", PALETTE.ink);
+    for c in &r.cabinet {
+        let (mut name, role) = advisor_name(game, &c.advisor);
+        // A resigning minister may already have been replaced.
+        if let Some(ap) = c
+            .resigned
+            .then(|| r.appointments.iter().find(|ap| ap.advisor == c.advisor))
+            .flatten()
+        {
+            name = &ap.replaces;
+        }
+        let face = if name == game.minister_name(&c.advisor) {
+            game.portrait_id(&c.advisor)
+        } else {
+            // The face of whoever held the seat before the newcomer.
+            match game.state.appointed.get(&c.advisor).copied().unwrap_or(0) {
+                0 | 1 => c.advisor.clone(),
+                n => format!("{}_{n}", c.advisor),
+            }
+        };
+        let (verb, color) = if c.resigned {
+            ("has resigned".to_string(), PALETTE.ink_bad)
+        } else if c.delta >= 0 {
+            (
+                format!("felt heard ({} confidence)", delta_text(c.delta, hidden)),
+                PALETTE.ink_good,
+            )
+        } else if c.delta == -content.world.cabinet.sidelined {
+            (
+                format!(
+                    "was passed over ({} confidence)",
+                    delta_text(c.delta, hidden)
+                ),
+                PALETTE.ink_faded,
+            )
+        } else {
+            (
+                format!(
+                    "feels overruled ({} confidence)",
+                    delta_text(c.delta, hidden)
+                ),
+                PALETTE.ink_bad,
+            )
+        };
+        ui.horizontal(|ui| {
+            portraits.show(ui, &face, name, 32.0, c.resigned);
+            ui.label(RichText::new(format!("{name} ({role}) {verb}")).color(color));
+        });
+    }
+    for ap in &r.appointments {
+        ui.add_space(8.0);
+        kicker(ui, &format!("New {}", ap.role), PALETTE.stamp);
+        ui.horizontal(|ui| {
+            portraits.show(ui, &game.portrait_id(&ap.advisor), &ap.name, 48.0, false);
+            ui.vertical(|ui| {
+                ui.label(
+                    RichText::new(&ap.name)
+                        .size(19.0)
+                        .strong()
+                        .color(PALETTE.ink),
+                );
+                ui.label(RichText::new(&ap.bio).italics());
+                ui.label(
+                    RichText::new(format!(
+                        "Replaces {}. Starts with a clean slate: no grudges, no favours owed.",
+                        ap.replaces
+                    ))
+                    .small()
+                    .color(PALETTE.ink_faded),
+                );
+            });
+        });
+    }
+}
+
+/// Election night as a television graphic set into the page: the result
+/// and the chamber, on the game's dark card so the seat colours read.
+fn election_inset(ui: &mut egui::Ui, game: &Game, el: &sim::game::ElectionResult) {
+    let content = &game.content;
+    egui::Frame::new()
+        .fill(CARD)
+        .inner_margin(14.0)
+        .corner_radius(4.0)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.visuals_mut().override_text_color = None;
             let (msg, color) = if el.won {
                 ("RE-ELECTED", GOOD)
             } else {
@@ -31,7 +472,7 @@ pub(crate) fn report_card(
                     "Election day: {} {:.1}% — {msg}",
                     content.world.election.party, el.share
                 ))
-                .size(26.0)
+                .size(24.0)
                 .color(color),
             );
             if let Some(count) = &el.count {
@@ -42,152 +483,21 @@ pub(crate) fn report_card(
                     ui.label(RichText::new(line).size(16.0));
                 }
             }
-        }
-        if !r.consequences.is_empty() {
-            ui.add_space(14.0);
-            section(ui, "CONSEQUENCES");
-            for c in &r.consequences {
-                consequence_line(ui, content, &c.meter, c.delta, &c.why, hidden);
-            }
-        }
-        if !r.callbacks.is_empty() {
-            ui.add_space(14.0);
-            section(ui, "BECAUSE OF WHAT YOU DID BEFORE");
-            for cb in &r.callbacks {
-                ui.label(
-                    RichText::new(format!("↩ {}", cb.text))
-                        .italics()
-                        .color(ECHO),
-                );
-                changes_row(ui, content, &cb.changes, hidden);
-            }
-        }
-        if !r.cabinet.is_empty() {
-            ui.add_space(14.0);
-            section(ui, "THE CABINET");
-            for c in &r.cabinet {
-                let (mut name, role) = advisor_name(game, &c.advisor);
-                // A resigning minister may already have been replaced.
-                if let Some(ap) = c
-                    .resigned
-                    .then(|| r.appointments.iter().find(|ap| ap.advisor == c.advisor))
-                    .flatten()
-                {
-                    name = &ap.replaces;
-                }
-                let face = if name == game.minister_name(&c.advisor) {
-                    game.portrait_id(&c.advisor)
-                } else {
-                    // The face of whoever held the seat before the newcomer.
-                    match game.state.appointed.get(&c.advisor).copied().unwrap_or(0) {
-                        0 | 1 => c.advisor.clone(),
-                        n => format!("{}_{n}", c.advisor),
-                    }
-                };
-                let (verb, color) = if c.resigned {
-                    ("has resigned".to_string(), BAD)
-                } else if c.delta >= 0 {
-                    (
-                        format!("felt heard ({} confidence)", delta_text(c.delta, hidden)),
-                        GOOD,
-                    )
-                } else if c.delta == -content.world.cabinet.sidelined {
-                    (
-                        format!(
-                            "was passed over ({} confidence)",
-                            delta_text(c.delta, hidden)
-                        ),
-                        MUTED,
-                    )
-                } else {
-                    (
-                        format!(
-                            "feels overruled ({} confidence)",
-                            delta_text(c.delta, hidden)
-                        ),
-                        BAD,
-                    )
-                };
-                ui.horizontal(|ui| {
-                    portraits.show(ui, &face, name, 32.0, c.resigned);
-                    ui.label(RichText::new(format!("{name} ({role}) {verb}")).color(color));
-                });
-            }
-        }
-        for ap in &r.appointments {
-            ui.add_space(14.0);
-            section(ui, &format!("NEW {}", ap.role.to_uppercase()));
-            ui.horizontal(|ui| {
-                portraits.show(ui, &game.portrait_id(&ap.advisor), &ap.name, 48.0, false);
-                ui.vertical(|ui| {
-                    ui.label(RichText::new(&ap.name).size(19.0).strong().color(GOOD));
-                    ui.label(RichText::new(&ap.bio).italics());
-                    ui.label(
-                        RichText::new(format!(
-                            "Replaces {}. Starts with a clean slate: no grudges, no favours owed.",
-                            ap.replaces
-                        ))
-                        .small()
-                        .color(MUTED),
-                    );
-                });
-            });
-        }
-        if !r.events.is_empty() {
-            ui.add_space(14.0);
-            section(ui, "MEANWHILE…");
-            for e in &r.events {
-                ui.label(format!("• {}", e.text));
-                if let Some(o) = &e.origin {
-                    ui.label(
-                        RichText::new(format!(
-                            "   ↩ A consequence of “{}” — you chose “{}” ({})",
-                            o.title,
-                            o.choice,
-                            when(game, o.turn)
-                        ))
-                        .small()
-                        .italics()
-                        .color(ECHO),
-                    );
-                }
-                changes_row(ui, content, &e.changes, hidden);
-            }
-        }
-        ui.add_space(20.0);
-        let label = if r.ending.is_some() {
-            "The verdict"
-        } else {
-            "Continue"
-        };
-        if big_button(ui, label).clicked() {
-            cont = true;
-        }
-    });
-    cont
+        });
 }
 
-fn consequence_line(
-    ui: &mut egui::Ui,
-    content: &Content,
-    meter: &str,
-    delta: i32,
-    why: &str,
-    hidden: bool,
-) {
-    let name = content
-        .meter(meter)
-        .map(|m| m.name.as_str())
-        .unwrap_or(meter);
-    let color = if delta >= 0 { GOOD } else { BAD };
-    ui.horizontal_wrapped(|ui| {
-        ui.label(
-            RichText::new(format!("{name} {}", delta_text(delta, hidden)))
-                .color(color)
-                .strong(),
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn headlines_and_sentences_read_as_print() {
+        assert_eq!(headline("ration water to farms."), "Ration water to farms");
+        assert_eq!(
+            sentence("farmers lose a harvest"),
+            "Farmers lose a harvest."
         );
-        if !why.is_empty() {
-            ui.label(RichText::new(format!("— {why}")).color(MUTED));
-        }
-    });
+        assert_eq!(sentence("Is this fair?"), "Is this fair?");
+        assert_eq!(sentence(""), "");
+    }
 }

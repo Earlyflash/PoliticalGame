@@ -195,11 +195,8 @@ pub(crate) fn vote_word(game: &sim::Game) -> &'static str {
 /// Marks the player's own party wherever parties are listed.
 pub(crate) const YOUR_MARK: &str = "★";
 
-pub(crate) fn changes_row(ui: &mut egui::Ui, content: &Content, fx: &Effects, hidden: bool) {
-    changes_row_in(ui, content, fx, hidden, (GOOD, BAD));
-}
-
-/// [`changes_row`] in the given (good, bad) colours, e.g. ink on a paper slip.
+/// A row of meter changes in the given (good, bad) colours, e.g. ink on a
+/// paper slip.
 pub(crate) fn changes_row_in(
     ui: &mut egui::Ui,
     content: &Content,
