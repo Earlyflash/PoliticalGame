@@ -195,6 +195,10 @@ pub struct GameState {
     /// The seed this game was started with (for replays and bug reports).
     #[serde(default)]
     pub seed: u64,
+    /// The starting scenario (see [`Content::with_scenario`]); `None` =
+    /// `world.toml` as written, as in saves made before scenarios.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scenario: Option<String>,
     /// 0-based turn counter.
     pub turn: u32,
     pub values: BTreeMap<String, i32>,
@@ -251,21 +255,33 @@ impl Game {
             .map(|a| (a.id.clone(), a.confidence))
             .collect();
         let agendas = draw_agendas(&content, seed);
+        let flags = content.start_flags().iter().cloned().collect();
+        let log = content
+            .active_scenario()
+            .filter(|s| !s.intro.trim().is_empty())
+            .map(|s| LogEntry {
+                turn: 0,
+                text: s.intro.clone(),
+                changes: Effects::new(),
+                origin: None,
+            })
+            .into_iter()
+            .collect();
         let mut game = Self {
-            content,
             state: GameState {
                 seed,
+                scenario: content.scenario.clone(),
                 turn: 0,
                 values,
                 confidence,
                 resigned: Vec::new(),
                 lean_total: 0,
-                flags: BTreeSet::new(),
+                flags,
                 seen: BTreeMap::new(),
                 current: None,
                 elections: Vec::new(),
                 ending: None,
-                log: Vec::new(),
+                log,
                 history: Vec::new(),
                 polls: Vec::new(),
                 low_quarters: BTreeMap::new(),
@@ -276,6 +292,7 @@ impl Game {
                 queued: Vec::new(),
                 rng: Rng::new(seed),
             },
+            content,
         };
         game.draw_next(&mut Vec::new());
         game

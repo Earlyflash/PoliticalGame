@@ -72,6 +72,13 @@ impl LeaderApp {
                 if i.key_pressed(Key::ArrowUp) || i.key_pressed(Key::W) {
                     self.title.focus = (self.title.focus + items.len() - 1) % items.len();
                 }
+                let n = c.scenarios.len().max(1);
+                if i.key_pressed(Key::ArrowRight) || i.key_pressed(Key::D) {
+                    self.title.scenario = (self.title.scenario + 1) % n;
+                }
+                if i.key_pressed(Key::ArrowLeft) || i.key_pressed(Key::A) {
+                    self.title.scenario = (self.title.scenario + n - 1) % n;
+                }
                 if i.key_pressed(Key::Enter) || i.key_pressed(Key::Space) {
                     chosen = Some(items[self.title.focus]);
                 }
@@ -147,6 +154,9 @@ impl LeaderApp {
                                     {
                                         ui.label(RichText::new(summary).small().color(MUTED));
                                     }
+                                    if *item == MenuItem::NewGame && !c.scenarios.is_empty() {
+                                        scenario_picker(ui, &c.scenarios, &mut self.title.scenario);
+                                    }
                                     ui.add_space(4.0);
                                 }
                                 ui.add_space(6.0);
@@ -180,6 +190,42 @@ impl LeaderApp {
             None => {}
         }
     }
+}
+
+/// "◀ After the crash ▶" with the scenario's one-line description: which
+/// Calder the next new game starts in. Arrow keys cycle it too.
+fn scenario_picker(ui: &mut egui::Ui, scenarios: &[sim::Scenario], pick: &mut usize) {
+    let n = scenarios.len();
+    *pick = (*pick).min(n - 1);
+    ui.add_space(2.0);
+    ui.horizontal(|ui| {
+        let arrow = |ui: &mut egui::Ui, text: &str| {
+            ui.add(
+                egui::Button::new(RichText::new(text).color(GOLD))
+                    .fill(Color32::from_rgb(36, 24, 58))
+                    .stroke(egui::Stroke::new(1.0, fade(GOLD, 0.4)))
+                    .corner_radius(0.0),
+            )
+        };
+        if arrow(ui, "<").on_hover_text("Previous scenario").clicked() {
+            *pick = (*pick + n - 1) % n;
+        }
+        ui.label(
+            RichText::new(&scenarios[*pick].name)
+                .color(PARCHMENT)
+                .strong(),
+        );
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if arrow(ui, ">").on_hover_text("Next scenario").clicked() {
+                *pick = (*pick + 1) % n;
+            }
+        });
+    });
+    ui.label(
+        RichText::new(&scenarios[*pick].description)
+            .small()
+            .color(MUTED),
+    );
 }
 
 /// The game title as a chunky outlined logo with a hard drop shadow,

@@ -1,0 +1,14 @@
+# A harder start: the economy has just fallen over, the treasury is thin
+# and the people who lost their jobs want someone to blame.
+id = "after_the_crash"
+name = "After the crash"
+description = "The banks wobbled, the factories laid off and the treasury is nearly bare."
+order = 2
+intro = "You take office six weeks after the Marrow Savings Bank failed. Two shipyards have laid off their night shifts, the treasury spent its reserves on the rescue, and the workers who paid for it are in no mood to wait."
+
+[start]
+treasury = 32
+economy = 40
+stability = 52
+workers = 50
+business = 49

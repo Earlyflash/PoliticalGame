@@ -39,6 +39,9 @@ pub struct Replay {
     pub format: u32,
     pub content_version: String,
     pub seed: u64,
+    /// The starting scenario, if any (see [`Content::with_scenario`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scenario: Option<String>,
     pub actions: Vec<Action>,
 }
 
@@ -104,7 +107,10 @@ impl Replay {
 
     /// A fresh game at the replay's starting point, before any action.
     /// Refuses replays recorded against other content.
+    /// `content` may be the plain content: the replay's scenario is applied.
     pub fn start(&self, content: Arc<Content>) -> Result<Game, ReplayError> {
+        let content = crate::save::for_scenario(content, self.scenario.as_deref())
+            .ok_or_else(|| ReplayError::Corrupt("unknown scenario".into()))?;
         if self.content_version != content.version() {
             return Err(ReplayError::ContentChanged {
                 saved: self.content_version.clone(),
@@ -169,6 +175,7 @@ impl Game {
             format: REPLAY_FORMAT,
             content_version: self.content.version().to_string(),
             seed: self.state.seed,
+            scenario: self.state.scenario.clone(),
             actions: self.state.actions.clone(),
         })
     }

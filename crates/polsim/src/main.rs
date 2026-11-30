@@ -22,6 +22,10 @@ struct Cli {
     /// Content directory (defaults to auto-discovery of ./content)
     #[arg(long, global = true)]
     content: Option<PathBuf>,
+    /// Start games in this scenario (content/scenarios/<id>.toml) for
+    /// `balance` and `play`. balance.toml targets apply to the default.
+    #[arg(long, global = true)]
+    scenario: Option<String>,
     #[command(subcommand)]
     cmd: Cmd,
 }
@@ -117,11 +121,22 @@ fn main() -> ExitCode {
         }
     };
     let content = match Content::load_dir(&dir) {
-        Ok(c) => Arc::new(c),
+        Ok(c) => c,
         Err(e) => {
             eprintln!("error: {e}");
             return ExitCode::FAILURE;
         }
+    };
+    let content = match cli.scenario.as_deref() {
+        None => Arc::new(content),
+        Some(id) => match content.with_scenario(id) {
+            Some(c) => Arc::new(c),
+            None => {
+                let known: Vec<&str> = content.scenarios.iter().map(|s| s.id.as_str()).collect();
+                eprintln!("no scenario '{id}' (have: {})", known.join(", "));
+                return ExitCode::from(2);
+            }
+        },
     };
 
     match cli.cmd {
@@ -177,6 +192,9 @@ fn main() -> ExitCode {
                 println!("{:<24} {}{}  [{}]", d.id, d.title, kind, d.tags.join(","));
             }
             println!("\n{} dilemmas", content.dilemmas.len());
+            for sc in &content.scenarios {
+                println!("scenario {:<20} {}", sc.id, sc.name);
+            }
             ExitCode::SUCCESS
         }
     }

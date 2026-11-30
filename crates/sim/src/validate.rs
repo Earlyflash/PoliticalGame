@@ -270,6 +270,9 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             settable.insert(format!("loyal_{}", a.id));
         }
     }
+    for sc in &c.scenarios {
+        settable.extend(sc.flags.iter().cloned());
+    }
     let mut note_reads = |r: &Requirements| {
         read.extend(r.flags.iter().cloned());
         read.extend(r.not_flags.iter().cloned());
@@ -294,6 +297,7 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             }
         }
     }
+    check_scenarios(c, &read, &mut err);
     let settable_ref: BTreeSet<&str> = settable.iter().map(String::as_str).collect();
     let settable = settable_ref;
     let referenced: BTreeSet<&str> = c
@@ -628,6 +632,77 @@ fn check_reqs(
             loc.to_string(),
             "min_turn is beyond the end of the game".into(),
         );
+    }
+}
+
+/// Starting scenarios: unique ids, overrides that name real meters and
+/// ministers and stay in range, and flags some dilemma actually reads.
+fn check_scenarios(c: &Content, read: &BTreeSet<String>, err: &mut impl FnMut(String, String)) {
+    let mut ids = BTreeSet::new();
+    for sc in &c.scenarios {
+        let loc = format!("scenario '{}'", sc.id);
+        if !is_ident(&sc.id) {
+            err(
+                loc.clone(),
+                "id must be lowercase letters, digits and _".into(),
+            );
+        }
+        if !ids.insert(sc.id.as_str()) {
+            err(loc.clone(), "duplicate scenario id".into());
+        }
+        if sc.name.trim().is_empty() || sc.description.trim().is_empty() {
+            err(loc.clone(), "name and description are required".into());
+        }
+        if sc.intro.chars().count() > MAX_TEXT_CHARS {
+            err(loc.clone(), format!("intro is over {MAX_TEXT_CHARS} chars"));
+        }
+        let maps = [
+            ("start", &sc.start),
+            ("per_turn", &sc.per_turn),
+            ("fail_below", &sc.fail_below),
+        ];
+        for (field, map) in maps {
+            for (id, v) in map {
+                let Some(m) = c.meter(id) else {
+                    err(loc.clone(), format!("{field}: unknown meter '{id}'"));
+                    continue;
+                };
+                if field != "per_turn" && !(m.min..=m.max).contains(v) {
+                    err(
+                        loc.clone(),
+                        format!("{field}.{id} = {v} is outside {}..={}", m.min, m.max),
+                    );
+                }
+            }
+        }
+        for m in c.meters() {
+            let start = sc.start.get(&m.id).copied().unwrap_or(m.start);
+            let fail = sc.fail_below.get(&m.id).copied().or(m.fail_below);
+            if let Some(fail) = fail.filter(|f| start <= *f) {
+                err(
+                    loc.clone(),
+                    format!("{} starts at {start} but fails at or below {fail}", m.id),
+                );
+            }
+        }
+        for (id, v) in &sc.confidence {
+            if c.advisor(id).is_none() {
+                err(loc.clone(), format!("confidence: unknown minister '{id}'"));
+            } else if !(0..=100).contains(v) {
+                err(
+                    loc.clone(),
+                    format!("confidence.{id} = {v} is outside 0..=100"),
+                );
+            }
+        }
+        for f in &sc.flags {
+            if !read.contains(f) {
+                err(
+                    loc.clone(),
+                    format!("flag '{f}' is never read by any dilemma"),
+                );
+            }
+        }
     }
 }
 

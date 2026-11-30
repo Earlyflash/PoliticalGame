@@ -229,6 +229,31 @@ effects = { press = -12 }
 - Callbacks are evaluated against the state *before* the current choice.
 - Followups take priority over random draws when due.
 
+## `scenarios/*.toml`
+
+One starting scenario per file: a different Calder to begin in, picked on
+the title screen (`--scenario <id>` for `polsim balance`/`play` and the GUI).
+Everything but `id`, `name` and `description` is optional and overrides
+`world.toml` for games started in it. Values are absolute, not deltas.
+
+```toml
+id = "after_the_crash"
+name = "After the crash"
+description = "One line for the picker."
+order = 2                      # picker position, lowest first
+intro = "Opens the chronicle." # optional, < 700 chars
+flags = ["disloyal_finance"]   # set at game start; a dilemma must read each
+[start]                        # meter id -> starting value
+treasury = 25
+[per_turn]                     # meter id -> drift
+[fail_below]                   # meter id -> fail line
+[confidence]                   # minister id -> starting confidence
+```
+
+The scenario with the lowest `order` should have no overrides: it is the
+default game, and `balance.toml` targets apply to it. A game, save or replay
+in a scenario carries its id and its own content version.
+
 ## Validator checks (`polsim validate`)
 
 Errors: duplicate/invalid ids, unknown meters/advisors/followups, flags that
