@@ -28,7 +28,7 @@ pub(crate) fn dilemma_card(
     let key = selection_key(game);
     let mut selected: Option<usize> = ui.data(|m| m.get_temp(key));
     let mut picked = None;
-    card_sized(ui, 1000.0, 20.0, |ui| {
+    card_sized(ui, super::DILEMMA_WIDTH, 20.0, |ui| {
         ui.label(RichText::new(&d.title).size(24.0).color(ACCENT));
         ui.add_space(6.0);
         let briefer = d.advisor.as_deref().and_then(|a| content.advisor(a));

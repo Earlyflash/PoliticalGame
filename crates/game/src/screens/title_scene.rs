@@ -40,7 +40,7 @@ const SKY: [Color32; 10] = [
 const SKY_BANDS: [f32; 10] = [0.0, 22.0, 40.0, 56.0, 70.0, 82.0, 93.0, 103.0, 112.0, 121.0];
 
 /// A cheap deterministic integer hash (no `rand` needed for scenery).
-fn h(a: u32) -> u32 {
+pub(super) fn h(a: u32) -> u32 {
     let mut x = a.wrapping_mul(0x9E37_79B1) ^ 0x5bd1_e995;
     x ^= x >> 15;
     x = x.wrapping_mul(0x85EB_CA77);
@@ -49,26 +49,26 @@ fn h(a: u32) -> u32 {
     x ^ (x >> 16)
 }
 
-fn h2(a: u32, b: u32) -> u32 {
+pub(super) fn h2(a: u32, b: u32) -> u32 {
     h(a ^ h(b).rotate_left(7))
 }
 
 /// Maps art pixels to screen points.
-struct Canvas<'a> {
-    painter: &'a Painter,
-    origin: Pos2,
-    s: f32,
+pub(super) struct Canvas<'a> {
+    pub(super) painter: &'a Painter,
+    pub(super) origin: Pos2,
+    pub(super) s: f32,
 }
 
 impl Canvas<'_> {
-    fn rect(&self, x: f32, y: f32, w: f32, hgt: f32, c: Color32) {
+    pub(super) fn rect(&self, x: f32, y: f32, w: f32, hgt: f32, c: Color32) {
         let min = self.origin + vec2(x.round(), y.round()) * self.s;
         let size = vec2(w.round(), hgt.round()) * self.s;
         self.painter
             .rect_filled(Rect::from_min_size(min, size), 0.0, c);
     }
 
-    fn px(&self, x: f32, y: f32, c: Color32) {
+    pub(super) fn px(&self, x: f32, y: f32, c: Color32) {
         self.rect(x, y, 1.0, 1.0, c);
     }
 
@@ -445,7 +445,7 @@ fn plaza(c: &Canvas, t: f32, look: Vec2) {
     }
 }
 
-fn lerp(a: Color32, b: Color32, k: f32) -> Color32 {
+pub(super) fn lerp(a: Color32, b: Color32, k: f32) -> Color32 {
     let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * k).round() as u8;
     Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
 }

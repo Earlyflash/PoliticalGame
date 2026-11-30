@@ -1,0 +1,346 @@
+//! The pixel-art office behind the game screen: your desk along the bottom
+//! (telephone, reading lamp, in-tray), a panelled wall with a tall window
+//! onto the capital at night, and the Calder flag on its pole.
+//!
+//! The scene is anchored to the panel's edges rather than scaled as one
+//! picture, so the window and flag sit in the margins either side of the
+//! card and the desk peeks out below it at any window size. It is static
+//! (no animation, so it costs no repaints and screenshots are byte-stable)
+//! and drawn with the same whole-number pixel scale as the title scene.
+//! Presentation only: nothing here touches the simulation.
+
+use super::title_scene::{Canvas, h2, lerp};
+use crate::assets;
+use crate::style::PALETTE;
+use eframe::egui::{Color32, Painter, Rect};
+
+/// Art pixels the panel is at least this tall in, which sets the scale.
+const ROWS: f32 = 200.0;
+/// Height of the desk along the bottom, in art pixels.
+const DESK: f32 = 24.0;
+
+const TEAL: Color32 = Color32::from_rgb(31, 138, 138);
+const TEAL_DARK: Color32 = Color32::from_rgb(22, 98, 104);
+const BRASS: Color32 = Color32::from_rgb(200, 150, 60);
+const GLASS_TOP: Color32 = Color32::from_rgb(20, 15, 38);
+const GLASS_LOW: Color32 = Color32::from_rgb(58, 34, 80);
+const CITY: Color32 = Color32::from_rgb(30, 24, 48);
+const LAMP_GREEN: Color32 = Color32::from_rgb(46, 110, 70);
+const PAPER: Color32 = Color32::from_rgb(226, 218, 200);
+const PAPER_SHADE: Color32 = Color32::from_rgb(186, 176, 156);
+
+/// Draws the office into `rect` (the central panel). `card` is the width of
+/// the centred card in front of it, so the window and flag can stand in the
+/// margins either side of it when there is room.
+pub(crate) fn draw(painter: &Painter, rect: Rect, card: f32) {
+    let ppp = painter.pixels_per_point();
+    let s = scale(rect.height(), ppp);
+    let painter = painter.with_clip_rect(rect);
+    let c = Canvas {
+        painter: &painter,
+        origin: assets::snap(rect.min, ppp),
+        s,
+    };
+    let w = (rect.width() / s).ceil();
+    let ht = (rect.height() / s).ceil();
+    let desk = ht - DESK;
+    wall(&c, w, desk);
+    // Centre the window and flag in the margins, but never off the wall.
+    let margin = ((rect.width() - card) / 2.0 / s).max(0.0);
+    let (win_w, flag_w) = (34.0, 22.0);
+    let win_x = (margin / 2.0 - win_w / 2.0).max(12.0);
+    let flag_x = (w - margin / 2.0 - flag_w / 2.0).min(w - flag_w - 6.0);
+    window(&c, win_x, 18.0, win_w, desk - 70.0);
+    flag(&c, flag_x, 22.0, desk);
+    desk_top(&c, w, desk, ht);
+    lamp(&c, 8.0, desk);
+    phone(&c, 30.0, desk);
+    in_tray(&c, w - 46.0, desk);
+}
+
+/// Points per art pixel: the largest whole number of physical pixels that
+/// still fits at least [`ROWS`] art pixels into `height`.
+fn scale(height: f32, ppp: f32) -> f32 {
+    (height * ppp / ROWS).floor().max(1.0) / ppp
+}
+
+/// Striped wallpaper over a panelled wainscot, with a picture rail.
+fn wall(c: &Canvas, w: f32, desk: f32) {
+    let rail = desk - 52.0;
+    c.rect(0.0, 0.0, w, desk, PALETTE.wall);
+    let stripe = lerp(PALETTE.wall, PALETTE.wall_dark, 0.6);
+    let mut x = 3.0;
+    while x < w {
+        c.rect(x, 0.0, 1.0, rail, stripe);
+        // A small diamond between stripes, alternating height.
+        let y = if (x as u32 / 10).is_multiple_of(2) {
+            14.0
+        } else {
+            34.0
+        };
+        let mut d = y;
+        while d < rail - 4.0 {
+            c.px(x + 5.0, d, stripe);
+            c.px(x + 4.0, d + 1.0, stripe);
+            c.px(x + 6.0, d + 1.0, stripe);
+            c.px(x + 5.0, d + 2.0, stripe);
+            d += 40.0;
+        }
+        x += 10.0;
+    }
+    c.rect(0.0, 0.0, w, 3.0, PALETTE.wall_dark);
+    c.rect(0.0, 3.0, w, 1.0, PALETTE.outline);
+    // Wainscot: dark panels under a wooden rail.
+    c.rect(0.0, rail, w, desk - rail, PALETTE.wall_dark);
+    c.rect(0.0, rail, w, 3.0, PALETTE.wood_dark);
+    c.rect(0.0, rail, w, 1.0, PALETTE.wood);
+    let mut x = 4.0;
+    while x + 30.0 < w {
+        outline(c, x, rail + 8.0, 30.0, desk - rail - 14.0, PALETTE.outline);
+        outline(
+            c,
+            x + 1.0,
+            rail + 9.0,
+            28.0,
+            desk - rail - 16.0,
+            lerp(PALETTE.wall_dark, PALETTE.wall, 0.5),
+        );
+        x += 36.0;
+    }
+}
+
+/// A tall sash window onto the capital at night, between red curtains.
+fn window(c: &Canvas, x: f32, y: f32, w: f32, ht: f32) {
+    let ht = ht.max(40.0);
+    // Glass: a night sky in bands, stars, a moon and the city's lights.
+    let bands = 6;
+    for i in 0..bands {
+        let k = i as f32 / (bands - 1) as f32;
+        let top = y + ht * i as f32 / bands as f32;
+        c.rect(
+            x,
+            top,
+            w,
+            ht / bands as f32 + 1.0,
+            lerp(GLASS_TOP, GLASS_LOW, k),
+        );
+    }
+    for i in 0..(w * ht / 40.0) as u32 {
+        let r = h2(i, 7);
+        let (sx, sy) = ((r % w as u32) as f32, ((r >> 8) % (ht as u32 / 2)) as f32);
+        let bright = (r >> 20).is_multiple_of(3);
+        c.px(
+            x + sx,
+            y + sy,
+            if bright {
+                PALETTE.parchment
+            } else {
+                PALETTE.muted
+            },
+        );
+    }
+    // A crescent moon in the upper right pane.
+    let (mx, my) = (x + w - 11.0, y + 8.0);
+    for (dy, span) in [(0.0, 2.0), (1.0, 4.0), (2.0, 4.0), (3.0, 4.0), (4.0, 2.0)] {
+        c.rect(
+            mx + (4.0 - span) / 2.0,
+            my + dy,
+            span,
+            1.0,
+            PALETTE.parchment,
+        );
+    }
+    for (dy, span) in [(1.0, 2.0), (2.0, 2.0), (3.0, 2.0)] {
+        c.rect(
+            mx + 3.0,
+            my + dy,
+            span,
+            1.0,
+            lerp(GLASS_TOP, GLASS_LOW, 0.2),
+        );
+    }
+    // Rooftops with lit windows, and the parliament dome.
+    let base = y + ht;
+    let mut bx = 0.0;
+    let mut i = 0;
+    while bx < w {
+        let bw = 4.0 + (h2(i, 3) % 5) as f32;
+        let bh = 6.0 + (h2(i, 5) % 12) as f32;
+        let bw = bw.min(w - bx);
+        c.rect(x + bx, base - bh, bw, bh, CITY);
+        for wy in (2..bh as u32 - 1).step_by(3) {
+            for wx in (1..bw as u32).step_by(2) {
+                if h2(i * 31 + wx, wy).is_multiple_of(3) {
+                    c.px(x + bx + wx as f32, base - bh + wy as f32, PALETTE.gold);
+                }
+            }
+        }
+        bx += bw;
+        i += 1;
+    }
+    let dx = x + w * 0.35;
+    for (dy, span) in [(0.0, 2.0), (1.0, 4.0), (2.0, 8.0), (3.0, 10.0), (4.0, 10.0)] {
+        c.rect(dx - span / 2.0, base - 22.0 + dy, span, 1.0, CITY);
+    }
+    c.rect(dx - 6.0, base - 17.0, 12.0, 17.0, CITY);
+    c.rect(dx, base - 25.0, 1.0, 3.0, CITY);
+    c.px(dx, base - 26.0, PALETTE.ember);
+    // Frame, glazing bars and sill.
+    let frame = PALETTE.wood_dark;
+    outline(c, x - 2.0, y - 2.0, w + 4.0, ht + 4.0, frame);
+    outline(c, x - 3.0, y - 3.0, w + 6.0, ht + 6.0, PALETTE.outline);
+    c.rect(x + w / 2.0 - 1.0, y, 2.0, ht, frame);
+    c.rect(x, y + ht * 0.45, w, 2.0, frame);
+    c.rect(x - 5.0, y + ht + 1.0, w + 10.0, 3.0, PALETTE.wood);
+    c.rect(x - 5.0, y + ht + 4.0, w + 10.0, 1.0, PALETTE.outline);
+    // Curtains, tied back, with a pelmet across the top.
+    for cx in [x - 9.0, x + w + 2.0] {
+        c.rect(cx, y - 4.0, 7.0, ht + 2.0, PALETTE.leather);
+        for f in [2.0, 5.0] {
+            c.rect(
+                cx + f,
+                y - 4.0,
+                1.0,
+                ht + 2.0,
+                lerp(PALETTE.leather, PALETTE.outline, 0.4),
+            );
+        }
+        c.rect(cx, y + ht * 0.6, 7.0, 2.0, PALETTE.gold);
+    }
+    c.rect(x - 10.0, y - 7.0, w + 20.0, 4.0, PALETTE.leather);
+    c.rect(x - 10.0, y - 4.0, w + 20.0, 1.0, PALETTE.gold);
+}
+
+/// The Calder flag (teal with a gold band) hanging from a brass-topped pole.
+fn flag(c: &Canvas, x: f32, top: f32, floor: f32) {
+    c.rect(x, top, 2.0, floor - top, PALETTE.wood_dark);
+    c.rect(x, top, 1.0, floor - top, PALETTE.wood);
+    c.rect(x - 1.0, top - 3.0, 4.0, 3.0, PALETTE.gold);
+    c.px(x, top - 4.0, PALETTE.gold);
+    // The cloth hangs in folds from a crossbar.
+    let (fx, fw, fh) = (x + 2.0, 18.0, 34.0);
+    c.rect(fx, top + 1.0, fw + 1.0, 1.0, BRASS);
+    for col in 0..fw as u32 {
+        let fold = col % 6;
+        let shaded = fold >= 4;
+        let len = fh + if fold == 2 { 1.0 } else { 0.0 } - (col as f32 * 0.15);
+        for row in 0..len as u32 {
+            let band = (14..19).contains(&row);
+            let color = match (band, shaded) {
+                (true, false) => PALETTE.gold,
+                (true, true) => BRASS,
+                (false, false) => TEAL,
+                (false, true) => TEAL_DARK,
+            };
+            c.px(fx + col as f32, top + 2.0 + row as f32, color);
+        }
+    }
+    // A tassel.
+    c.rect(fx + fw, top + 2.0, 1.0, 10.0, PALETTE.gold);
+    c.rect(fx + fw - 1.0, top + 12.0, 3.0, 3.0, PALETTE.gold);
+}
+
+/// The desk: a lit edge over the dark front, with drawers.
+fn desk_top(c: &Canvas, w: f32, desk: f32, ht: f32) {
+    c.rect(0.0, desk, w, ht - desk, PALETTE.wood_dark);
+    c.rect(0.0, desk, w, 4.0, PALETTE.wood);
+    c.rect(
+        0.0,
+        desk,
+        w,
+        1.0,
+        lerp(PALETTE.wood, PALETTE.parchment, 0.3),
+    );
+    c.rect(0.0, desk + 4.0, w, 1.0, PALETTE.outline);
+    // A green leather writing pad across the middle.
+    c.rect(w * 0.25, desk + 1.0, w * 0.5, 2.0, LAMP_GREEN);
+    let mut x = 6.0;
+    while x + 40.0 < w {
+        outline(c, x, desk + 8.0, 40.0, 10.0, PALETTE.outline);
+        c.rect(x + 18.0, desk + 12.0, 4.0, 2.0, PALETTE.gold);
+        x += 48.0;
+    }
+}
+
+/// A banker's lamp: brass stand, green shade and a pool of warm light.
+fn lamp(c: &Canvas, x: f32, desk: f32) {
+    let glow = Color32::from_rgba_unmultiplied(247, 196, 106, 18);
+    c.rect(x - 4.0, desk - 6.0, 26.0, 6.0, glow);
+    c.rect(x, desk - 2.0, 14.0, 2.0, BRASS);
+    c.rect(x + 6.0, desk - 14.0, 2.0, 12.0, BRASS);
+    c.rect(x, desk - 19.0, 16.0, 5.0, LAMP_GREEN);
+    c.rect(
+        x,
+        desk - 19.0,
+        16.0,
+        1.0,
+        lerp(LAMP_GREEN, PALETTE.parchment, 0.4),
+    );
+    c.rect(x + 1.0, desk - 14.0, 14.0, 1.0, PALETTE.gold);
+}
+
+/// The desk telephone: handset resting on its cradle, and a dial.
+fn phone(c: &Canvas, x: f32, desk: f32) {
+    let body = PALETTE.leather;
+    let dark = lerp(PALETTE.leather, PALETTE.outline, 0.5);
+    c.rect(x, desk - 6.0, 16.0, 6.0, body);
+    c.rect(x + 1.0, desk - 7.0, 14.0, 1.0, body);
+    c.rect(x, desk - 1.0, 16.0, 1.0, dark);
+    c.rect(x + 6.0, desk - 5.0, 4.0, 3.0, PALETTE.parchment);
+    c.px(x + 7.0, desk - 4.0, dark);
+    // Handset.
+    c.rect(x - 1.0, desk - 10.0, 18.0, 2.0, dark);
+    c.rect(x - 2.0, desk - 11.0, 4.0, 3.0, dark);
+    c.rect(x + 14.0, desk - 11.0, 4.0, 3.0, dark);
+    // Cord.
+    for i in 0..5 {
+        c.px(x + 17.0 + i as f32, desk - 3.0 + (i % 2) as f32, dark);
+    }
+}
+
+/// A wire in-tray stacked with papers awaiting your signature.
+fn in_tray(c: &Canvas, x: f32, desk: f32) {
+    for i in 0..4 {
+        let y = desk - 3.0 - i as f32 * 2.0;
+        let off = (i % 2) as f32;
+        c.rect(
+            x + 2.0 + off,
+            y,
+            26.0,
+            2.0,
+            if i % 2 == 0 { PAPER } else { PAPER_SHADE },
+        );
+    }
+    c.rect(x + 5.0, desk - 11.0, 18.0, 1.0, PALETTE.ember);
+    outline(c, x, desk - 8.0, 32.0, 8.0, BRASS);
+    c.rect(
+        x + 1.0,
+        desk - 1.0,
+        30.0,
+        1.0,
+        lerp(BRASS, PALETTE.outline, 0.4),
+    );
+}
+
+/// A one-pixel rectangle outline.
+fn outline(c: &Canvas, x: f32, y: f32, w: f32, ht: f32, color: Color32) {
+    c.rect(x, y, w, 1.0, color);
+    c.rect(x, y + ht - 1.0, w, 1.0, color);
+    c.rect(x, y, 1.0, ht, color);
+    c.rect(x + w - 1.0, y, 1.0, ht, color);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_scale_is_a_whole_number_of_physical_pixels() {
+        for (ht, ppp) in [(755.0, 1.0), (1035.0, 1.0), (755.0, 1.5), (1035.0, 2.0)] {
+            let s = scale(ht, ppp);
+            let phys = s * ppp;
+            assert_eq!(phys, phys.round(), "{ht} at {ppp}");
+            assert!(ht / s >= ROWS, "{ht} at {ppp} shows fewer than {ROWS} rows");
+        }
+    }
+}
