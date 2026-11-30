@@ -1,7 +1,7 @@
 //! Static checks over content. This is the first gate for any automated
 //! change: errors block merging, warnings are surfaced in the PR.
 
-use crate::content::{Content, Delayed, Requirements, Stance};
+use crate::content::{Content, Delayed, Difficulty, Requirements, Stance};
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};
 
@@ -684,6 +684,20 @@ fn check_scenarios(c: &Content, read: &BTreeSet<String>, err: &mut impl FnMut(St
         }
         if sc.intro.chars().count() > MAX_TEXT_CHARS {
             err(loc.clone(), format!("intro is over {MAX_TEXT_CHARS} chars"));
+        }
+        let changes_nothing = sc.start.is_empty()
+            && sc.per_turn.is_empty()
+            && sc.fail_below.is_empty()
+            && sc.confidence.is_empty()
+            && sc.flags.is_empty();
+        if changes_nothing && sc.difficulty != Difficulty::Normal {
+            err(
+                loc.clone(),
+                format!(
+                    "marked {} but overrides nothing",
+                    sc.difficulty.label().to_lowercase()
+                ),
+            );
         }
         let maps = [
             ("start", &sc.start),

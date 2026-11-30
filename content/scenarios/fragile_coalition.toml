@@ -2,8 +2,9 @@
 # your Finance Minister wanted your job.
 id = "fragile_coalition"
 name = "A fragile coalition"
-description = "You won by a whisker, your partners are restless and your Finance Minister wanted the job."
+description = "Hard on your nerves: you won by a whisker, your partners are restless and your Finance Minister wanted the job."
 order = 3
+difficulty = "hard"
 intro = "The count took four days and the coalition talks took six weeks. Ines Moravec ran against you for the party leadership and lost by eleven votes; you gave her the Treasury to keep the party together. She has not yet forgiven you, and the press already knows it."
 
 flags = ["disloyal_finance"]
