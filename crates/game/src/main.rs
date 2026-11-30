@@ -9,12 +9,14 @@ mod replay;
 mod save;
 mod screens;
 mod screenshot;
+mod settings;
 mod style;
 mod widgets;
 
 use eframe::egui::{self, RichText};
 use portraits::Portraits;
 use save::SaveSlot;
+use settings::{Settings, WindowMode};
 use sim::{Content, Game, TurnReport};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -32,9 +34,9 @@ struct Args {
     /// continuing to the next dilemma.
     stop_on_report: bool,
     estimates: bool,
-    /// Start with "Hidden stats" on: words instead of numbers. On unless
-    /// `--show-stats` asks for exact numbers.
-    hidden_stats: bool,
+    /// `--hidden-stats` / `--show-stats`: words or exact numbers for this
+    /// run, whatever the settings say.
+    hidden_stats: Option<bool>,
     /// Commission this poll tier after autoplay (for screenshots).
     poll: Option<String>,
     /// Resume the saved game straight away, skipping the title screen.
@@ -62,6 +64,9 @@ struct Args {
     /// Start with the pause menu open (`--pause`), or its options page
     /// (`--pause-options`), for screenshots.
     pause: Option<screens::Page>,
+    /// Open the options window on this tab (`--options [TAB]`), from the
+    /// title or, with `--pause`, from the pause menu, for screenshots.
+    options: Option<screens::Tab>,
     /// Step through this replay file (`--autoplay N` stops after N decisions).
     replay: Option<std::path::PathBuf>,
     /// Show this much of election night's seat count (0 to 1) instead of
@@ -72,19 +77,16 @@ struct Args {
 
 impl Args {
     fn parse() -> Self {
-        let mut a = Args {
-            hidden_stats: true,
-            ..Args::default()
-        };
-        let mut it = std::env::args().skip(1);
+        let mut a = Args::default();
+        let mut it = std::env::args().skip(1).peekable();
         while let Some(arg) = it.next() {
             match arg.as_str() {
                 "--seed" => a.seed = it.next().and_then(|v| v.parse().ok()),
                 "--autoplay" => a.autoplay = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
                 "--report" => a.stop_on_report = true,
                 "--estimates" => a.estimates = true,
-                "--hidden-stats" => a.hidden_stats = true,
-                "--show-stats" => a.hidden_stats = false,
+                "--hidden-stats" => a.hidden_stats = Some(true),
+                "--show-stats" => a.hidden_stats = Some(false),
                 "--poll" => a.poll = it.next(),
                 "--continue" => a.resume = true,
                 "--splash" => a.splash = true,
@@ -97,6 +99,13 @@ impl Args {
                 "--phone" => a.phone = true,
                 "--pause" => a.pause = Some(screens::Page::Main),
                 "--pause-options" => a.pause = Some(screens::Page::Options),
+                "--options" => {
+                    let tab = it.peek().and_then(|t| screens::Tab::parse(t));
+                    if tab.is_some() {
+                        it.next();
+                    }
+                    a.options = Some(tab.unwrap_or_default());
+                }
                 "--replay" => a.replay = it.next().map(Into::into),
                 "--scenario" => a.scenario = it.next(),
                 "--seats" => a.seats = it.next().and_then(|v| v.parse().ok()),
@@ -104,7 +113,7 @@ impl Args {
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--pause] [--pause-options] [--scenario ID] [--choose-start] [--replay FILE] [--seats F] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--replay FILE] [--seats F] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -116,6 +125,11 @@ impl Args {
         }
         a
     }
+
+    /// Autoplay, screenshot and replay runs: no saving, no settings file.
+    fn automated(&self) -> bool {
+        self.autoplay > 0 || self.screenshot.is_some() || self.replay.is_some()
+    }
 }
 
 /// `1280x720` -> `[1280.0, 720.0]`.
@@ -126,22 +140,34 @@ fn parse_size(v: &str) -> Option<[f32; 2]> {
 
 fn main() -> eframe::Result {
     let args = Args::parse();
+    let settings = settings::settings_dir(args.automated())
+        .map(|d| Settings::load_from(&d))
+        .unwrap_or_default();
     // With --ui-scale, grow the window to match, like a hi-DPI screen.
     let z = args.ui_scale.filter(|z| *z > 0.0).unwrap_or(1.0);
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("The Weight of Office")
-            .with_inner_size({
-                let [w, h] = args.size.unwrap_or([1320.0, 820.0]);
-                [w * z, h * z]
-            })
-            .with_min_inner_size([1000.0 * z, 640.0 * z]),
+    let [w, h] = args.size.unwrap_or(settings.resolution.map(|v| v as f32));
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("The Weight of Office")
+        .with_inner_size([w * z, h * z])
+        .with_min_inner_size([1000.0 * z, 640.0 * z]);
+    match settings.window {
+        WindowMode::Windowed => {}
+        WindowMode::Borderless => {
+            viewport = viewport.with_decorations(false).with_maximized(true);
+        }
+        WindowMode::Fullscreen => viewport = viewport.with_fullscreen(true),
+    }
+    let mut options = eframe::NativeOptions {
+        viewport,
         ..Default::default()
     };
+    if !settings.vsync {
+        options.wgpu_options.surface.present_mode = eframe::wgpu::PresentMode::AutoNoVsync;
+    }
     eframe::run_native(
         "the-weight-of-office",
         options,
-        Box::new(move |cc| Ok(Box::new(LeaderApp::new(cc, args)))),
+        Box::new(move |cc| Ok(Box::new(LeaderApp::new(cc, args, settings)))),
     )
 }
 
@@ -168,23 +194,33 @@ struct LeaderApp {
     portraits: Portraits,
     title: screens::TitleState,
     pause: screens::PauseState,
+    options: screens::OptionsState,
+    /// Video and audio settings; the gameplay ones live in `view` while
+    /// playing and are copied back by `store_settings`.
+    settings: Settings,
 }
 
 impl LeaderApp {
-    fn new(cc: &eframe::CreationContext<'_>, args: Args) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>, args: Args, mut settings: Settings) -> Self {
         setup_style(&cc.egui_ctx);
+        match args.ui_scale.filter(|z| *z > 0.0) {
+            Some(z) => cc.egui_ctx.set_zoom_factor(z),
+            None if settings.ui_scale != 100 => cc.egui_ctx.set_zoom_factor(settings.zoom()),
+            None => {}
+        }
         if let Some(z) = args.ui_scale.filter(|z| *z > 0.0) {
-            cc.egui_ctx.set_zoom_factor(z);
+            settings.ui_scale = (z * 100.0).round() as u32;
         }
         let mut app = Self::load(args.clone());
         app.args = args;
+        let s = &settings;
         app.view = View {
-            estimates: app.args.estimates,
-            hidden_stats: app.args.hidden_stats,
-            chronicle: app.args.chronicle,
+            estimates: app.args.estimates || s.estimates,
+            hidden_stats: app.args.hidden_stats.unwrap_or(s.hidden_stats),
+            chronicle: app.args.chronicle || s.chronicle,
             phone: app.args.phone,
-            classic: app.args.classic,
-            no_timers: app.args.no_timers,
+            classic: app.args.classic || s.classic,
+            no_timers: app.args.no_timers || !s.timers,
             paused: false,
             still: app.args.screenshot.is_some(),
         };
@@ -218,10 +254,32 @@ impl LeaderApp {
         if let (Some(n), Some(game)) = (app.args.select, &app.game) {
             widgets::select_option(&cc.egui_ctx, game, n);
         }
+        app.settings = settings;
         if let (Some(page), Some(_)) = (app.args.pause, &app.game) {
             app.pause.open_at(page);
         }
+        if let Some(tab) = app.args.options {
+            app.options.tab = tab;
+            if app.pause.open {
+                app.pause.page = screens::Page::Options;
+            } else {
+                app.title.options = true;
+            }
+        }
         app
+    }
+
+    /// Save the settings, gameplay ones taken from the current view.
+    fn store_settings(&mut self) {
+        let s = &mut self.settings;
+        s.hidden_stats = self.view.hidden_stats;
+        s.estimates = self.view.estimates;
+        s.chronicle = self.view.chronicle;
+        s.classic = self.view.classic;
+        s.timers = !self.view.no_timers;
+        if let Some(dir) = settings::settings_dir(self.args.automated()) {
+            s.save_to(&dir);
+        }
     }
 
     /// Deterministic autoplay: cycles through option indices.
@@ -275,6 +333,8 @@ impl LeaderApp {
                 portraits,
                 title: Default::default(),
                 pause: Default::default(),
+                options: Default::default(),
+                settings: Settings::default(),
             },
             Err(e) => Self {
                 content: None,
@@ -290,6 +350,8 @@ impl LeaderApp {
                 portraits,
                 title: Default::default(),
                 pause: Default::default(),
+                options: Default::default(),
+                settings: Settings::default(),
             },
         }
     }
@@ -323,7 +385,14 @@ impl eframe::App for LeaderApp {
             }
             Screen::Title => self.title_screen(ui),
             _ => {
+                // The top bar's checkboxes are settings too: keep them.
+                let v = &self.view;
+                let before = (v.classic, v.chronicle, v.hidden_stats, v.estimates);
                 self.game_screen(ui);
+                let v = &self.view;
+                if before != (v.classic, v.chronicle, v.hidden_stats, v.estimates) {
+                    self.store_settings();
+                }
                 self.pause_menu(ui);
             }
         }

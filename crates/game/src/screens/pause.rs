@@ -1,9 +1,9 @@
 //! The pause menu: Escape during play opens it over a dimmed game.
 //!
-//! Resume, save, a few options, and the ways out (back to the title or to
-//! the desktop, each confirmed). The game autosaves after every decision, so
-//! "Save game" is reassurance rather than a necessity. #43 grows the options
-//! page into the full settings screen.
+//! Resume, save, options (the same window as the title's, in `options`),
+//! and the ways out (back to the title or to the desktop, each confirmed).
+//! The game autosaves after every decision, so "Save game" is reassurance
+//! rather than a necessity.
 
 use crate::style::{MUTED, PALETTE};
 use crate::{LeaderApp, Screen};
@@ -47,11 +47,6 @@ enum Item {
     Options,
     ToTitle,
     Quit,
-    HiddenStats,
-    Estimates,
-    Chronicle,
-    Timers,
-    Fullscreen,
     Back,
     Confirm(Leave),
 }
@@ -64,11 +59,6 @@ impl Item {
             Item::Options => "Options",
             Item::ToTitle => "Return to title",
             Item::Quit => "Quit to desktop",
-            Item::HiddenStats => "Hidden stats",
-            Item::Estimates => "Advisor estimates",
-            Item::Chronicle => "Chronicle",
-            Item::Timers => "Countdown timers",
-            Item::Fullscreen => "Fullscreen",
             Item::Back => "Back",
             Item::Confirm(Leave::Title) => "Yes, return to title",
             Item::Confirm(Leave::Desktop) => "Yes, quit",
@@ -85,14 +75,7 @@ fn items(page: Page) -> Vec<Item> {
             Item::ToTitle,
             Item::Quit,
         ],
-        Page::Options => vec![
-            Item::HiddenStats,
-            Item::Estimates,
-            Item::Chronicle,
-            Item::Timers,
-            Item::Fullscreen,
-            Item::Back,
-        ],
+        Page::Options => vec![Item::Back],
         Page::Confirm(leave) => vec![Item::Confirm(leave), Item::Back],
     }
 }
@@ -140,8 +123,13 @@ impl LeaderApp {
         if !self.pause.open {
             return;
         }
+        if self.pause.page == Page::Options {
+            if self.options_window(&ctx) {
+                self.pause.go(Page::Main);
+            }
+            return;
+        }
 
-        let fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
         let list = items(self.pause.page);
         self.pause.focus = self.pause.focus.min(list.len() - 1);
         let mut chosen = None;
@@ -178,15 +166,7 @@ impl LeaderApp {
                 });
                 ui.add_space(14.0);
                 for (n, item) in list.iter().enumerate() {
-                    let value = match item {
-                        Item::HiddenStats => Some(self.view.hidden_stats),
-                        Item::Estimates => Some(self.view.estimates),
-                        Item::Chronicle => Some(self.view.chronicle),
-                        Item::Timers => Some(!self.view.no_timers),
-                        Item::Fullscreen => Some(fullscreen),
-                        _ => None,
-                    };
-                    let resp = menu_button(ui, item.label(), value, n == self.pause.focus);
+                    let resp = menu_button(ui, item.label(), n == self.pause.focus);
                     if resp.hovered() {
                         self.pause.focus = n;
                     }
@@ -212,7 +192,7 @@ impl LeaderApp {
             });
 
         if let Some(item) = chosen {
-            self.pause_choose(&ctx, item, fullscreen);
+            self.pause_choose(&ctx, item);
         }
     }
 
@@ -234,7 +214,7 @@ impl LeaderApp {
                 })
                 .unwrap_or_default(),
             ),
-            Page::Options => ("OPTIONS", "Video, audio and text size come later.".into()),
+            Page::Options => ("OPTIONS", String::new()),
             Page::Confirm(leave) => {
                 let title = match leave {
                     Leave::Title => "RETURN TO TITLE?",
@@ -250,7 +230,7 @@ impl LeaderApp {
         }
     }
 
-    fn pause_choose(&mut self, ctx: &egui::Context, item: Item, fullscreen: bool) {
+    fn pause_choose(&mut self, ctx: &egui::Context, item: Item) {
         match item {
             Item::Resume => self.pause.open = false,
             Item::Save => {
@@ -264,16 +244,12 @@ impl LeaderApp {
                     "Saved. It also saves after every decision.".into()
                 });
             }
-            Item::Options => self.pause.go(Page::Options),
+            Item::Options => {
+                self.options = Default::default();
+                self.pause.go(Page::Options);
+            }
             Item::ToTitle => self.pause.go(Page::Confirm(Leave::Title)),
             Item::Quit => self.pause.go(Page::Confirm(Leave::Desktop)),
-            Item::HiddenStats => self.view.hidden_stats = !self.view.hidden_stats,
-            Item::Estimates => self.view.estimates = !self.view.estimates,
-            Item::Chronicle => self.view.chronicle = !self.view.chronicle,
-            Item::Timers => self.view.no_timers = !self.view.no_timers,
-            Item::Fullscreen => {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!fullscreen));
-            }
             Item::Back => self.pause.go(Page::Main),
             Item::Confirm(Leave::Title) => {
                 self.autosave();
@@ -293,14 +269,8 @@ impl LeaderApp {
     }
 }
 
-/// A pixel-styled menu row, like the title menu's. `value` adds an On/Off
-/// switch on the right for options.
-fn menu_button(
-    ui: &mut egui::Ui,
-    text: &str,
-    value: Option<bool>,
-    focused: bool,
-) -> egui::Response {
+/// A pixel-styled menu row, like the title menu's.
+fn menu_button(ui: &mut egui::Ui, text: &str, focused: bool) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
     let on = focused || resp.hovered();
     let p = ui.painter();
@@ -332,19 +302,5 @@ fn menu_button(
         FontId::proportional(18.0),
         ink,
     );
-    if let Some(v) = value {
-        let (word, col) = if v {
-            ("ON", PALETTE.good)
-        } else {
-            ("OFF", MUTED)
-        };
-        p.text(
-            pos2(rect.right() - 14.0, rect.center().y),
-            Align2::RIGHT_CENTER,
-            word,
-            FontId::monospace(16.0),
-            col,
-        );
-    }
     resp
 }

@@ -1317,7 +1317,9 @@ version = "0.0.2"
 dependencies = [
  "eframe",
  "png",
+ "serde",
  "sim",
+ "toml",
 ]
 
 [[package]]
