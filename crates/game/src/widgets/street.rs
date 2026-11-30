@@ -1,0 +1,231 @@
+//! Voices from the street on the report card: two or three ordinary people
+//! from the factions a decision moved most, as quote cards with a small
+//! generated pixel portrait, a name and job, and a mood colour. The angriest
+//! leads, biggest. Cards fade in one after another, unless the view is
+//! still (screenshots).
+//!
+//! The people and their words come from `content/voices.toml`, picked
+//! deterministically by `sim::Game::street_voices`.
+
+use crate::assets;
+use crate::style::PALETTE;
+use eframe::egui::{self, Color32, Rect, RichText, Stroke, Vec2};
+use sim::voices::{Mood, StreetVoice};
+use sim::{Game, TurnReport};
+
+/// Native size of a street portrait, in art pixels.
+const NATIVE: f32 = 16.0;
+/// Seconds for one card to fade in, and the gap before the next starts.
+const FADE_SECS: f64 = 0.35;
+const STAGGER_SECS: f64 = 0.18;
+
+/// The "Voices from the street" column. Draws nothing if no faction moved.
+pub(crate) fn voices_column(ui: &mut egui::Ui, game: &Game, r: &TurnReport, still: bool) {
+    let mut voices = game.street_voices(r);
+    if voices.is_empty() {
+        return;
+    }
+    // Angriest first: the biggest fall leads the column, biggest.
+    voices.sort_by_key(|v| v.delta);
+    super::report::section_rule(ui);
+    super::report::kicker(ui, "Voices from the street", PALETTE.ink);
+    let key = egui::Id::unique(("street_voices", game.state.turn, game.state.history.len()));
+    let now = ui.input(|i| i.time);
+    let start = ui.ctx().data_mut(|m| *m.get_temp_mut_or(key, now));
+    for (k, v) in voices.iter().enumerate() {
+        let t = if still {
+            1.0
+        } else {
+            ((now - start - k as f64 * STAGGER_SECS) / FADE_SECS).clamp(0.0, 1.0) as f32
+        };
+        if t < 1.0 {
+            ui.ctx().request_repaint();
+        }
+        ui.add_space(6.0);
+        ui.scope(|ui| {
+            ui.multiply_opacity(t);
+            quote_card(ui, game, v, k == 0);
+        });
+    }
+}
+
+fn mood_style(mood: Mood) -> (Color32, &'static str) {
+    match mood {
+        Mood::Pleased => (PALETTE.ink_good, "▲ pleased"),
+        Mood::Worried => (PALETTE.ink_worried, "● worried"),
+        Mood::Angry => (PALETTE.ink_bad, "▼ angry"),
+    }
+}
+
+fn quote_card(ui: &mut egui::Ui, game: &Game, v: &StreetVoice, lead: bool) {
+    let (color, mood) = mood_style(v.mood);
+    let faction = game
+        .content
+        .meter(v.faction)
+        .map_or(v.faction, |m| m.name.as_str());
+    let l = v.line;
+    let card = egui::Frame::new()
+        .fill(PALETTE.parchment)
+        .stroke(Stroke::new(if lead { 2.5 } else { 1.5 }, color))
+        .inner_margin(egui::Margin {
+            left: 14,
+            right: 12,
+            top: 10,
+            bottom: 10,
+        })
+        .corner_radius(3.0)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_top(|ui| {
+                let size = if lead { 64.0 } else { 48.0 };
+                citizen(
+                    ui,
+                    &format!("{}|{}", l.name, l.place),
+                    v.faction,
+                    v.mood,
+                    size,
+                );
+                ui.add_space(6.0);
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new(format!("“{}”", l.text.trim()))
+                            .size(if lead { 20.0 } else { 16.0 })
+                            .strong()
+                            .color(PALETTE.ink),
+                    );
+                    ui.add_space(2.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            RichText::new(format!("{}, {}, {}", l.name, l.job, l.place))
+                                .size(13.0)
+                                .italics()
+                                .color(PALETTE.ink_faded),
+                        );
+                        ui.label(
+                            RichText::new(format!("{faction} · {mood}"))
+                                .size(13.0)
+                                .strong()
+                                .color(color),
+                        );
+                    });
+                });
+            });
+        });
+    // A thick mood bar down the left edge.
+    let r = card.response.rect;
+    ui.painter().rect_filled(
+        Rect::from_min_size(r.min, Vec2::new(5.0, r.height())),
+        egui::CornerRadius {
+            nw: 3,
+            sw: 3,
+            ne: 0,
+            se: 0,
+        },
+        color,
+    );
+}
+
+/// FNV-1a: stable across runs and platforms.
+fn hash(s: &str) -> u64 {
+    s.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ b as u64).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+/// A 16×16 pixel-art bust generated from `who`: skin, hair, hairstyle and
+/// clothes vary by person, the expression by mood. The military wear caps.
+fn citizen(ui: &mut egui::Ui, who: &str, faction: &str, mood: Mood, max_points: f32) {
+    let (rect, _) = assets::allocate(ui, Vec2::splat(NATIVE), max_points);
+    let p = ui.painter();
+    let px = rect.width() / NATIVE;
+    let h = hash(who);
+    let pick = |n: usize, shift: u32| ((h >> shift) as usize) % n;
+    let skin = PALETTE.skin[pick(PALETTE.skin.len(), 0)];
+    let hair = PALETTE.hair[pick(PALETTE.hair.len(), 8)];
+    let military = faction == "military";
+    let clothes = if military {
+        PALETTE.clothes[2]
+    } else {
+        PALETTE.clothes[pick(PALETTE.clothes.len(), 16)]
+    };
+    let style = if military { 3 } else { pick(3, 24) };
+    let ink = PALETTE.outline;
+    let dot = |x: i32, y: i32, c: Color32| {
+        let min = rect.min + Vec2::new(x as f32 * px, y as f32 * px);
+        p.rect_filled(Rect::from_min_size(min, Vec2::splat(px)), 0.0, c);
+    };
+    let fill = |x0: i32, x1: i32, y0: i32, y1: i32, c: Color32| {
+        for y in y0..y1 {
+            for x in x0..x1 {
+                dot(x, y, c);
+            }
+        }
+    };
+    p.rect_filled(rect, 0.0, PALETTE.newsprint);
+    // Shoulders and neck.
+    fill(2, 14, 13, 16, clothes);
+    fill(3, 13, 12, 13, clothes);
+    fill(7, 9, 11, 13, skin);
+    // Long hair falls behind the head.
+    if style == 1 {
+        fill(3, 13, 4, 12, hair);
+    }
+    // Head, with the corners cut off.
+    fill(4, 12, 3, 11, skin);
+    for (x, y) in [(4, 3), (11, 3), (4, 10), (11, 10)] {
+        dot(x, y, if style == 1 { hair } else { PALETTE.newsprint });
+    }
+    match style {
+        // Short: a fringe and sides.
+        0 | 1 => {
+            fill(4, 12, 2, 4, hair);
+            fill(4, 5, 4, 6, hair);
+            fill(11, 12, 4, 6, hair);
+        }
+        // Receding: sides only.
+        2 => {
+            fill(4, 5, 4, 7, hair);
+            fill(11, 12, 4, 7, hair);
+        }
+        // A cap with a brim.
+        _ => {
+            fill(4, 12, 1, 4, clothes);
+            fill(3, 13, 4, 5, ink);
+        }
+    }
+    // Eyes.
+    dot(6, 6, ink);
+    dot(9, 6, ink);
+    // Brows and mouth carry the mood.
+    match mood {
+        Mood::Pleased => {
+            dot(6, 8, ink);
+            dot(9, 8, ink);
+            fill(7, 9, 9, 10, ink);
+        }
+        Mood::Worried => {
+            dot(5, 5, ink);
+            dot(10, 5, ink);
+            fill(7, 9, 9, 10, ink);
+        }
+        Mood::Angry => {
+            dot(7, 5, ink);
+            dot(8, 5, ink);
+            dot(6, 9, ink);
+            dot(9, 9, ink);
+            fill(7, 9, 8, 9, ink);
+        }
+    }
+    p.rect_stroke(rect, 0.0, Stroke::new(1.0, ink), egui::StrokeKind::Inside);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_same_person_always_looks_the_same() {
+        assert_eq!(hash("Mara|Selm"), hash("Mara|Selm"));
+        assert_ne!(hash("Mara|Selm"), hash("Mara|Harl"));
+    }
+}

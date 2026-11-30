@@ -12,6 +12,7 @@ mod polls;
 mod report;
 mod results_map;
 mod run_chart;
+mod street;
 mod swingometer;
 
 pub(crate) use dilemma::{Decision, dilemma_card, select_option};

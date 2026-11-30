@@ -726,6 +726,7 @@ pub fn validate(c: &Content) -> Vec<Issue> {
     }
     check_history(c, &settable, &mut err, &mut warnings);
     check_press(c, &mut err);
+    check_voices(c, &mut err);
     for d in &c.dilemmas {
         for (a, b) in pareto_dominated(c, d) {
             warnings.push(Issue {
@@ -962,6 +963,67 @@ fn check_press(c: &Content, err: &mut impl FnMut(String, String)) {
                         format!("a headline override must be 1..{MAX_HEADLINE} chars"),
                     );
                 }
+            }
+        }
+    }
+}
+
+/// `voices.toml`: real factions, dilemmas and options, a name, job, place
+/// and line for everyone, and (once there are any lines) a pool line for
+/// every faction in every mood, so any decision can be heard in the street.
+fn check_voices(c: &Content, err: &mut impl FnMut(String, String)) {
+    use crate::voices::Mood;
+    let lines = &c.voices.line;
+    if lines.is_empty() {
+        return;
+    }
+    for (i, l) in lines.iter().enumerate() {
+        let loc = format!("voices line {} ({})", i + 1, l.name);
+        if c.world.factions.iter().all(|f| f.id != l.faction) {
+            err(loc.clone(), format!("unknown faction '{}'", l.faction));
+        }
+        for (field, v) in [
+            ("name", &l.name),
+            ("job", &l.job),
+            ("place", &l.place),
+            ("text", &l.text),
+        ] {
+            if v.trim().is_empty() {
+                err(loc.clone(), format!("needs a {field}"));
+            }
+        }
+        if l.text.chars().count() > 200 {
+            err(
+                loc.clone(),
+                "text is over 200 chars; keep it to a quote".into(),
+            );
+        }
+        match (&l.dilemma, &l.choice) {
+            (None, Some(_)) => err(loc.clone(), "`choice` needs a `dilemma`".into()),
+            (None, None) if l.mood.is_none() => err(loc.clone(), "pool lines need a mood".into()),
+            (Some(d), choice) => match c.dilemma(d) {
+                None => err(loc.clone(), format!("unknown dilemma '{d}'")),
+                Some(dl) => {
+                    if let Some(ch) = choice
+                        && dl.options.iter().all(|o| &o.label != ch)
+                    {
+                        err(loc.clone(), format!("'{d}' has no option '{ch}'"));
+                    }
+                }
+            },
+            _ => {}
+        }
+    }
+    for f in &c.world.factions {
+        for m in Mood::ALL {
+            let has = lines
+                .iter()
+                .any(|l| l.dilemma.is_none() && l.faction == f.id && l.mood == Some(m));
+            if !has {
+                err(
+                    "voices".into(),
+                    format!("faction '{}' has no {m:?} line", f.id).to_lowercase(),
+                );
             }
         }
     }

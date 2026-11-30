@@ -1,0 +1,420 @@
+# Voices from the street. After each decision the report card quotes two or
+# three ordinary people from the factions it moved most (see
+# crates/sim/src/voices.rs and docs/CONTENT.md).
+#
+# Pool lines: one person per line, keyed by faction and mood (pleased,
+# worried, angry). Every faction needs at least one line per mood; more
+# lines mean less repetition. Keep them general enough to fit any decision
+# that moved that faction that way: people react to how it lands on them,
+# not to the policy's name.
+#
+# Dilemma lines (`dilemma = "id"`, optionally `choice = "option label"`)
+# replace the pool for that faction after that decision. Leave out `mood`
+# to use the line whichever way the faction moved.
+
+# ── Workers ───────────────────────────────────────────────────────────────
+
+[[line]]
+faction = "workers"
+mood = "pleased"
+name = "Mara"
+job = "docker"
+place = "Selm"
+text = "First time in years I've watched the news and not shouted at it. Somebody up there remembered us."
+
+[[line]]
+faction = "workers"
+mood = "pleased"
+name = "Jonas"
+job = "bus driver"
+place = "Harl"
+text = "The lads in the depot are buying the first round tonight. Won't last, but we'll take it."
+
+[[line]]
+faction = "workers"
+mood = "pleased"
+name = "Ilse"
+job = "care assistant"
+place = "the northern mill towns"
+text = "My mum said the government never does anything for people like us. I'm ringing her tonight."
+
+[[line]]
+faction = "workers"
+mood = "worried"
+name = "Pavel"
+job = "machinist"
+place = "the northern mill towns"
+text = "They say it won't touch our jobs. They said that about the last three things too."
+
+[[line]]
+faction = "workers"
+mood = "worried"
+name = "Rosa"
+job = "cleaner"
+place = "Harl"
+text = "I do two shifts already. If prices go up again I don't know where the third one comes from."
+
+[[line]]
+faction = "workers"
+mood = "worried"
+name = "Teo"
+job = "apprentice welder"
+place = "Selm"
+text = "My dad says keep your head down and wait. I'm twenty. I don't want to wait."
+
+[[line]]
+faction = "workers"
+mood = "angry"
+name = "Gerda"
+job = "shop steward"
+place = "Selm"
+text = "We built this country with our backs. Today they told us exactly what they think that's worth."
+
+[[line]]
+faction = "workers"
+mood = "angry"
+name = "Milan"
+job = "warehouse picker"
+place = "Harl"
+text = "Nobody who decided this has ever had to choose between the heating and the shopping. You can tell."
+
+[[line]]
+faction = "workers"
+mood = "angry"
+name = "Hanna"
+job = "school cook"
+place = "the northern mill towns"
+text = "I voted for them. I knocked on doors for them. Never again."
+
+# ── Business ──────────────────────────────────────────────────────────────
+
+[[line]]
+faction = "business"
+mood = "pleased"
+name = "Viktor"
+job = "haulage firm owner"
+place = "Selm"
+text = "For once I can plan past next quarter. I might even hire the two drivers I've been putting off."
+
+[[line]]
+faction = "business"
+mood = "pleased"
+name = "Lena"
+job = "software founder"
+place = "Harl"
+text = "Investors called me this morning, which they haven't done since spring. That's the whole review."
+
+[[line]]
+faction = "business"
+mood = "pleased"
+name = "Otto"
+job = "bakery owner"
+place = "Ostra"
+text = "Twelve staff, thin margins. Anything that doesn't make my life harder this year, I'll call a win."
+
+[[line]]
+faction = "business"
+mood = "worried"
+name = "Klara"
+job = "accountant"
+place = "Harl"
+text = "My clients all asked the same question today: what does this cost us? Honestly, nobody knows yet."
+
+[[line]]
+faction = "business"
+mood = "worried"
+name = "Bruno"
+job = "restaurant owner"
+place = "Ostra"
+text = "I've put the new kitchen on hold. Not cancelled. On hold. Let's see what they do next."
+
+[[line]]
+faction = "business"
+mood = "worried"
+name = "Sofie"
+job = "export manager"
+place = "Selm"
+text = "Our buyers abroad read the same papers we do. I spent all morning reassuring them."
+
+[[line]]
+faction = "business"
+mood = "angry"
+name = "Anton"
+job = "factory owner"
+place = "the northern mill towns"
+text = "Three generations my family has paid wages in this town. They've just made the fourth one think twice."
+
+[[line]]
+faction = "business"
+mood = "angry"
+name = "Mirela"
+job = "shopkeeper"
+place = "Harl"
+text = "They talk about small business in every speech, then do this. I'd like one of them to try running my till."
+
+[[line]]
+faction = "business"
+mood = "angry"
+name = "Henrik"
+job = "investor"
+place = "Harl"
+text = "Capital doesn't argue, it just leaves. They'll find that out by the summer."
+
+# ── Rural Calder ──────────────────────────────────────────────────────────
+
+[[line]]
+faction = "rural"
+mood = "pleased"
+name = "Agnes"
+job = "dairy farmer"
+place = "the Varn valley"
+text = "Usually the capital forgets we exist until there's an election. This time somebody was listening."
+
+[[line]]
+faction = "rural"
+mood = "pleased"
+name = "Emil"
+job = "vet"
+place = "the Kessel border"
+text = "Good news travels slowly out here, but it got to the market by lunchtime."
+
+[[line]]
+faction = "rural"
+mood = "pleased"
+name = "Marta"
+job = "village postmistress"
+place = "the Varn valley"
+text = "Folk came in smiling today. That's rarer than you'd think in a post office."
+
+[[line]]
+faction = "rural"
+mood = "worried"
+name = "Karel"
+job = "wheat farmer"
+place = "the Varn valley"
+text = "Every decision from the capital lands on us a year late and twice as heavy. I'll wait and see."
+
+[[line]]
+faction = "rural"
+mood = "worried"
+name = "Dana"
+job = "school bus driver"
+place = "the Kessel border"
+text = "Our school's down to forty children. Things like this decide whether it's thirty next year."
+
+[[line]]
+faction = "rural"
+mood = "worried"
+name = "Stefan"
+job = "orchard owner"
+place = "Marrow"
+text = "My son wants to take on the orchard. Days like this I'm not sure I should let him."
+
+[[line]]
+faction = "rural"
+mood = "angry"
+name = "Bertil"
+job = "pig farmer"
+place = "the Varn valley"
+text = "They've never mucked out a barn at five in the morning, and it shows in every word."
+
+[[line]]
+faction = "rural"
+mood = "angry"
+name = "Ruth"
+job = "farm co-op chair"
+place = "the Kessel border"
+text = "We feed this country. Today it told us to be grateful for the scraps."
+
+[[line]]
+faction = "rural"
+mood = "angry"
+name = "Lukas"
+job = "forester"
+place = "Marrow"
+text = "Put the tractors on the motorway, that's the only language the capital understands."
+
+# ── Progressives ──────────────────────────────────────────────────────────
+
+[[line]]
+faction = "progressives"
+mood = "pleased"
+name = "Noor"
+job = "student"
+place = "Harl"
+text = "I didn't think they had it in them. I'm still sceptical, but I'm less sceptical."
+
+[[line]]
+faction = "progressives"
+mood = "pleased"
+name = "Felix"
+job = "junior doctor"
+place = "Harl"
+text = "It's a small step. It's also the first one in the right direction since I qualified."
+
+[[line]]
+faction = "progressives"
+mood = "pleased"
+name = "Yara"
+job = "climate campaigner"
+place = "Ostra"
+text = "We marched for this. It's strange when they actually listen. Good strange."
+
+[[line]]
+faction = "progressives"
+mood = "worried"
+name = "Ada"
+job = "teacher"
+place = "Ostra"
+text = "My pupils ask me what the future looks like. Today I gave them a vaguer answer than yesterday."
+
+[[line]]
+faction = "progressives"
+mood = "worried"
+name = "Samir"
+job = "renter"
+place = "Harl"
+text = "Everyone my age is doing the same sum: stay, or leave for somewhere that wants us."
+
+[[line]]
+faction = "progressives"
+mood = "worried"
+name = "Elin"
+job = "nurse"
+place = "Selm"
+text = "I'm not angry yet. I'm watching. A lot of us are watching."
+
+[[line]]
+faction = "progressives"
+mood = "angry"
+name = "Kai"
+job = "graduate barista"
+place = "Harl"
+text = "They told us to be patient. We've been patient our whole lives. Saturday, we march."
+
+[[line]]
+faction = "progressives"
+mood = "angry"
+name = "Lotte"
+job = "legal aid lawyer"
+place = "Harl"
+text = "The people this hurts most are the ones who were never in the room. That's not an accident."
+
+[[line]]
+faction = "progressives"
+mood = "angry"
+name = "Ines"
+job = "art student"
+place = "Ostra"
+text = "I'll remember this when I vote. So will everyone in my year."
+
+# ── Military ──────────────────────────────────────────────────────────────
+
+[[line]]
+faction = "military"
+mood = "pleased"
+name = "Major Brandt"
+job = "retired officer"
+place = "the Kessel border"
+text = "For once the government has acted like it means to govern. The mess approved, quietly."
+
+[[line]]
+faction = "military"
+mood = "pleased"
+name = "Corporal Vida"
+job = "signals corporal"
+place = "Selm"
+text = "Morale in the barracks is up. Don't quote me on that. Actually, do."
+
+[[line]]
+faction = "military"
+mood = "pleased"
+name = "Josef"
+job = "veteran"
+place = "the northern mill towns"
+text = "Thirty years in uniform. It's nice to feel the country remembers what it asked of us."
+
+[[line]]
+faction = "military"
+mood = "worried"
+name = "Sergeant Holm"
+job = "drill sergeant"
+place = "the Kessel border"
+text = "The recruits ask me where this is all heading. I tell them to polish their boots and stop asking."
+
+[[line]]
+faction = "military"
+mood = "worried"
+name = "Anja"
+job = "army wife"
+place = "the Kessel border"
+text = "When the people in charge look unsure, it's our husbands and wives who get sent to fix it."
+
+[[line]]
+faction = "military"
+mood = "worried"
+name = "Captain Roos"
+job = "naval officer"
+place = "Selm"
+text = "Officers don't do politics. But we read the papers, and we don't like what we read."
+
+[[line]]
+faction = "military"
+mood = "angry"
+name = "Colonel Dahl"
+job = "retired colonel"
+place = "Harl"
+text = "Men I served with are asking what they swore an oath to. I no longer know what to tell them."
+
+[[line]]
+faction = "military"
+mood = "angry"
+name = "Private Lenz"
+job = "infantryman"
+place = "the Kessel border"
+text = "We're the first ones they call and the last ones they think about. Today proved it."
+
+[[line]]
+faction = "military"
+mood = "angry"
+name = "Greta"
+job = "veterans' charity worker"
+place = "the northern mill towns"
+text = "I've had the phone ringing all day. Old soldiers, furious. Some of them are frightening me."
+
+# ── Dilemma lines ─────────────────────────────────────────────────────────
+
+[[line]]
+faction = "workers"
+dilemma = "port_strike"
+choice = "Meet the union's demands"
+name = "Mara"
+job = "docker"
+place = "Selm"
+text = "Forty-one days on the picket line, and the cranes are going back in their crates. My kids saw their mum win."
+
+[[line]]
+faction = "workers"
+dilemma = "port_strike"
+choice = "Send the army to run the port"
+name = "Mara"
+job = "docker"
+place = "Selm"
+text = "Soldiers driving our cranes, and my cousin's boy in the uniform. I'll never forgive them for making us look at each other like that."
+
+[[line]]
+faction = "business"
+dilemma = "port_strike"
+choice = "Meet the union's demands"
+name = "Sofie"
+job = "export manager"
+place = "Selm"
+text = "Our ships are moving again, at the price of every port in the region now being cheaper than ours."
+
+[[line]]
+faction = "rural"
+dilemma = "dorn_water"
+name = "Karel"
+job = "wheat farmer"
+place = "the Varn valley"
+text = "We drink from the same river as Dorn, two bends further down. Nobody in the capital ever thinks about that."

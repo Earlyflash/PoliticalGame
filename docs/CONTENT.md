@@ -430,3 +430,37 @@ Warnings: overlong text/labels, missing outcome text, unreachable followups,
 every option gated, **dangling decisions** (a flag set but never read — every
 remembered decision should matter later), **Pareto-dominated options** (one
 option is at least as good on every meter — not a real dilemma).
+
+## `voices.toml`
+
+Voices from the street: after each decision the report card quotes up to
+three people from the factions the decision moved most, angriest first
+(`sim::Game::street_voices`). A faction that rose is **pleased**, one that
+fell by less than 4 is **worried**, and one that fell by 4 or more is
+**angry**. Picking uses its own seeded RNG, so it never changes the game.
+
+```toml
+[[line]]                      # a pool line
+faction = "workers"
+mood = "angry"                # pleased | worried | angry
+name = "Gerda"
+job = "shop steward"
+place = "Selm"
+text = "We built this country with our backs."   # no quotation marks, <= 200 chars
+
+[[line]]                      # a dilemma line: replaces the pool
+faction = "workers"
+dilemma = "port_strike"
+choice = "Meet the union's demands"   # optional: only after this option
+# mood = "pleased"                    # optional: any mood if left out
+name = "Mara"
+job = "docker"
+place = "Selm"
+text = "My kids saw their mum win."
+```
+
+For a faction, an option's own lines win over its dilemma's, which win
+over the pool. The validator wants a pool line for every faction in every
+mood, real factions, dilemmas and option labels, and a name, job and place
+for everyone. Pool lines must fit any decision that moved that faction
+that way, so write how it lands on the person, not the policy's name.

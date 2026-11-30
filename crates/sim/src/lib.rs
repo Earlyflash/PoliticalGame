@@ -12,6 +12,7 @@ pub mod replay;
 pub mod rng;
 pub mod save;
 pub mod validate;
+pub mod voices;
 
 pub use content::{Choice, Content, ContentError, Difficulty, Dilemma, MeterDef, Scenario};
 pub use game::{Ending, Game, GameError, Poll, PollError, PollReading, Snapshot, TurnReport};
