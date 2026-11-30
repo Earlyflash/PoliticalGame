@@ -137,11 +137,11 @@ pub(crate) fn when(game: &Game, turn: u32) -> String {
     format!("T{} Q{}", turn / tpt + 1, turn % tpt + 1)
 }
 
-pub(crate) fn advisor_name<'a>(content: &'a Content, id: &'a str) -> (&'a str, &'a str) {
-    content
-        .advisor(id)
-        .map(|a| (a.name.as_str(), short_role(&a.role)))
-        .unwrap_or((id, ""))
+/// The name of whoever holds `id`'s seat now (a successor after a
+/// resignation), and the ministry's short role.
+pub(crate) fn advisor_name<'a>(game: &'a Game, id: &'a str) -> (&'a str, &'a str) {
+    let role = game.content.advisor(id).map_or("", |a| short_role(&a.role));
+    (game.minister_name(id), role)
 }
 
 /// A change to a meter: `+5`, or with hidden stats just its direction and

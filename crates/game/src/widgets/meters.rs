@@ -69,7 +69,7 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Opti
         let minister = |ui: &mut egui::Ui, a: &sim::content::AdvisorDef| {
             meter_bar(
                 ui,
-                &format!("{} · {}", a.name, short_role(&a.role)),
+                &format!("{} · {}", game.minister_name(&a.id), short_role(&a.role)),
                 game.confidence(&a.id),
                 100,
                 Some(cab.resign_below),
@@ -98,7 +98,7 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Opti
                     minister(ui, a);
                 } else {
                     ui.label(
-                        RichText::new(format!("{} — resigned", a.name))
+                        RichText::new(format!("{} — resigned", game.minister_name(&a.id)))
                             .strikethrough()
                             .color(MUTED),
                     );

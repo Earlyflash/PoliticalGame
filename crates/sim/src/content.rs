@@ -143,6 +143,30 @@ pub struct AdvisorDef {
     /// start from `cabinet.agendas`.
     #[serde(default)]
     pub agenda: Option<Agenda>,
+    /// Who takes over this ministry after a resignation, in order. Each
+    /// starts with a fresh relationship (their own starting confidence, no
+    /// grudge); flags, meters and scheduled effects carry on. Empty: the
+    /// seat stays vacant.
+    #[serde(default)]
+    pub successors: Vec<SuccessorDef>,
+}
+
+/// A replacement minister, appointed when the seat's holder resigns.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SuccessorDef {
+    pub name: String,
+    /// One line for the "New Minister for …" announcement.
+    pub bio: String,
+    /// Starting confidence in you; defaults to the seat's starting value.
+    #[serde(default)]
+    pub confidence: Option<i32>,
+    /// Shown if this minister resigns too.
+    #[serde(default)]
+    pub resign_text: String,
+    /// Hidden agenda. Defaults to loyalist: they owe you the job.
+    #[serde(default)]
+    pub agenda: Option<Agenda>,
 }
 
 /// A minister's hidden personal agenda: how honestly they brief you. Drawn

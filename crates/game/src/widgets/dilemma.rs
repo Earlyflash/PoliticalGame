@@ -39,9 +39,13 @@ pub(crate) fn dilemma_card(
         let briefer = d.advisor.as_deref().and_then(|a| content.advisor(a));
         if let Some(a) = briefer {
             ui.label(
-                RichText::new(format!("{} · {} briefs the cabinet", a.name, a.role))
-                    .color(ACCENT)
-                    .strong(),
+                RichText::new(format!(
+                    "{} · {} briefs the cabinet",
+                    game.minister_name(&a.id),
+                    a.role
+                ))
+                .color(ACCENT)
+                .strong(),
             );
         }
         for (i, para) in game.briefing().iter().enumerate() {
@@ -104,11 +108,10 @@ fn room_lines<'a>(
     selected: Option<usize>,
     briefer: Option<&'a str>,
 ) -> Vec<Line<'a>> {
-    let content = &game.content;
     let Some(&(_, c)) = selected.and_then(|s| options.iter().find(|(i, _)| *i == s)) else {
         return briefer
             .map(|id| {
-                let (name, role) = advisor_name(content, id);
+                let (name, role) = advisor_name(game, id);
                 Line {
                     advisor: id,
                     header: format!("{name} · {role}"),
@@ -121,7 +124,7 @@ fn room_lines<'a>(
     };
     game.advice(c)
         .map(|a| {
-            let (name, role) = advisor_name(content, &a.advisor);
+            let (name, role) = advisor_name(game, &a.advisor);
             let (mark, color) = match a.stance {
                 Stance::For => ("✔ for", GOOD),
                 Stance::Against => ("✘ against", BAD),
@@ -216,8 +219,14 @@ fn option_row(
                         (Stance::For, PALETTE.ink_good),
                     ] {
                         for a in game.advice(c).filter(|a| a.stance == stance) {
-                            let (name, role) = advisor_name(content, &a.advisor);
-                            let face = portraits.show(ui, &a.advisor, name, 26.0, false);
+                            let (name, role) = advisor_name(game, &a.advisor);
+                            let face = portraits.show(
+                                ui,
+                                &game.portrait_id(&a.advisor),
+                                name,
+                                26.0,
+                                false,
+                            );
                             ui.painter().rect_stroke(
                                 face.rect.expand(1.0),
                                 2.0,
