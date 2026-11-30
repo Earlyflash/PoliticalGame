@@ -100,7 +100,21 @@ resign_text = "Shown when they resign."
 disloyal_text = "Shown when they turn disloyal (optional)."
 loyal_text = "Shown when they become a loyal ally (optional)."
 agenda = "plotter"    # optional: fix the hidden agenda instead of drawing it
+
+[[advisors.successors]]  # optional, in order: who takes the seat after a resignation
+name = "Hal Rennick"
+bio = "One line for the 'New Minister for …' announcement."
+confidence = 60       # optional; defaults to the seat's starting confidence
+resign_text = "Shown if they resign too (optional)."
+agenda = "loyalist"   # optional; successors default to loyalist (they owe you the job)
 ```
+
+**Successors.** When a minister resigns, the next `successors` entry takes the
+seat (unless that resignation brings the cabinet down). The newcomer starts a
+fresh relationship: their own starting confidence, no loyalty streak, and
+`loyal_<id>`/`disloyal_<id>` cleared. The resignation still counts toward
+`max_resignations`, `resigned_<id>` stays set, and every other flag, meter and
+scheduled effect carries on. With no successors left, the seat stays empty.
 
 Turning disloyal clears `loyal_<id>` and the reverse. The streak restarts once
 the flag is set, so an option that `clear_flags` it (a minister brought back

@@ -106,15 +106,16 @@ pub(crate) fn cabinet_room(
             egui::StrokeKind::Inside,
         );
         let speaking = spoken.iter().any(|(_, l)| l.advisor == a.id);
-        if !game.state.resigned.contains(&a.id) {
+        if game.in_cabinet(&a.id) {
+            let name = game.minister_name(&a.id);
             let tint = if speaking || spoken.is_empty() {
                 Color32::WHITE
             } else {
                 Color32::from_gray(150)
             };
-            portraits.paint(ui, face, &a.id, &a.name, tint);
+            portraits.paint(ui, face, &game.portrait_id(&a.id), name, tint);
             ui.interact(face, ui.scope_id().with(("seat", i)), egui::Sense::hover())
-                .on_hover_text(format!("{} · {}", a.name, a.role));
+                .on_hover_text(format!("{name} · {}", a.role));
         }
     }
     // The table: a lit top edge over a darker front.
@@ -133,7 +134,8 @@ pub(crate) fn cabinet_room(
     // Name cards along the table's edge, in the speaker's colour.
     for (i, a) in advisors.iter().enumerate() {
         let x = seat_x(i);
-        let surname = a.name.split_whitespace().last().unwrap_or(&a.name);
+        let name = game.minister_name(&a.id);
+        let surname = name.split_whitespace().last().unwrap_or(name);
         let color = spoken
             .iter()
             .find(|(_, l)| l.advisor == a.id)

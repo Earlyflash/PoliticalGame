@@ -1,7 +1,7 @@
 //! The game-over card: how your time in office ended.
 
 use crate::style::{ACCENT, MUTED};
-use crate::widgets::{advisor_name, big_button, card, section, when};
+use crate::widgets::{big_button, card, section, when};
 use eframe::egui::{self, RichText};
 use sim::{Ending, Game};
 
@@ -33,11 +33,8 @@ pub(crate) fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
                     ),
                 )
             }
-            Some(Ending::CabinetCollapse { resigned }) => {
-                let names: Vec<&str> = resigned
-                    .iter()
-                    .map(|r| advisor_name(content, r).0)
-                    .collect();
+            Some(Ending::CabinetCollapse { .. }) => {
+                let names = game.resigned_names();
                 (
                     "Your cabinet has abandoned you".to_string(),
                     format!(
