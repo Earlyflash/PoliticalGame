@@ -55,9 +55,7 @@ impl LeaderApp {
     /// Saving is off for automated runs (`--autoplay` / `--screenshot`)
     /// unless `LEADER_SAVE_DIR` points them somewhere harmless.
     pub(crate) fn saving_enabled(&self) -> bool {
-        let automated =
-            self.args.autoplay > 0 || self.args.screenshot.is_some() || self.args.replay.is_some();
-        !automated || std::env::var_os("LEADER_SAVE_DIR").is_some()
+        !self.args.automated() || std::env::var_os("LEADER_SAVE_DIR").is_some()
     }
 
     /// Look at the save slot (for the title screen).
