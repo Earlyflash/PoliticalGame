@@ -1514,6 +1514,7 @@ impl Game {
             && r.max_turn.is_none_or(|m| t <= m)
             && r.flags.iter().all(|f| self.state.flags.contains(f))
             && !r.not_flags.iter().any(|f| self.state.flags.contains(f))
+            && (r.any_flags.is_empty() || r.any_flags.iter().any(|f| self.state.flags.contains(f)))
             && r.min.iter().all(|(k, v)| self.value(k) >= *v)
             && r.max.iter().all(|(k, v)| self.value(k) <= *v)
     }
