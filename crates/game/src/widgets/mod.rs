@@ -10,6 +10,7 @@ mod report;
 pub(crate) use dilemma::{dilemma_card, select_option};
 pub(crate) use log::log_panel;
 pub(crate) use meters::meters_panel;
+pub(crate) use polls::polls_section;
 pub(crate) use report::report_card;
 
 use crate::style::{ACCENT, BAD, CARD, GOOD, MUTED};
@@ -40,6 +41,8 @@ pub(crate) struct View {
     /// Show the chronicle (log of past events) on the right. Off by default:
     /// useful while developing, clutter in play.
     pub chronicle: bool,
+    /// The pollsters' line is open: the phone on the desk was picked up.
+    pub phone: bool,
 }
 
 /// A meter reduced to a word: which of `count` bands it is in (0 = worst).

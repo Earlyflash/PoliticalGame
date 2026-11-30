@@ -12,12 +12,14 @@
 use super::title_scene::{Canvas, h2, lerp};
 use crate::assets;
 use crate::style::PALETTE;
-use eframe::egui::{Color32, Painter, Rect};
+use eframe::egui::{Color32, Painter, Rect, Stroke, StrokeKind, vec2};
 
 /// Art pixels the panel is at least this tall in, which sets the scale.
 const ROWS: f32 = 200.0;
 /// Height of the desk along the bottom, in art pixels.
 const DESK: f32 = 24.0;
+/// Left edge of the telephone on the desk, in art pixels.
+const PHONE_X: f32 = 30.0;
 
 const TEAL: Color32 = Color32::from_rgb(31, 138, 138);
 const TEAL_DARK: Color32 = Color32::from_rgb(22, 98, 104);
@@ -31,8 +33,9 @@ const PAPER_SHADE: Color32 = Color32::from_rgb(186, 176, 156);
 
 /// Draws the office into `rect` (the central panel). `card` is the width of
 /// the centred card in front of it, so the window and flag can stand in the
-/// margins either side of it when there is room.
-pub(crate) fn draw(painter: &Painter, rect: Rect, card: f32) {
+/// margins either side of it when there is room. Returns where the
+/// telephone is on screen, so the caller can make it clickable.
+pub(crate) fn draw(painter: &Painter, rect: Rect, card: f32) -> Rect {
     let ppp = painter.pixels_per_point();
     let s = scale(rect.height(), ppp);
     let painter = painter.with_clip_rect(rect);
@@ -54,8 +57,25 @@ pub(crate) fn draw(painter: &Painter, rect: Rect, card: f32) {
     flag(&c, flag_x, 22.0, desk);
     desk_top(&c, w, desk, ht);
     lamp(&c, 8.0, desk);
-    phone(&c, 30.0, desk);
+    phone(&c, PHONE_X, desk);
     in_tray(&c, w - 46.0, desk);
+    // The phone's footprint, handset and cord included.
+    Rect::from_min_max(
+        c.origin + vec2(PHONE_X - 2.0, desk - 11.0) * s,
+        c.origin + vec2(PHONE_X + 22.0, desk) * s,
+    )
+}
+
+/// Draws a ring around the telephone when the mouse is over it, so it reads
+/// as something you can pick up. `rect` is what [`draw`] returned.
+pub(crate) fn phone_highlight(painter: &Painter, rect: Rect) {
+    let pad = rect.height() / 11.0;
+    painter.rect_stroke(
+        rect.expand(pad),
+        0.0,
+        Stroke::new(pad, BRASS),
+        StrokeKind::Outside,
+    );
 }
 
 /// Points per art pixel: the largest whole number of physical pixels that

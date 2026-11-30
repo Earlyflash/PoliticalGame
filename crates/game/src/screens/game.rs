@@ -4,8 +4,8 @@ use super::game_over::game_over_card;
 use super::office_scene;
 use crate::style::{ACCENT, BAD, GOOD};
 use crate::widgets::{
-    CARD_WIDTH, DILEMMA_WIDTH, YOUR_MARK, dilemma_card, log_panel, meters_panel, report_card,
-    vote_word,
+    CARD_WIDTH, DILEMMA_WIDTH, YOUR_MARK, dilemma_card, log_panel, meters_panel, polls_section,
+    report_card, vote_word,
 };
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, RichText};
@@ -77,12 +77,13 @@ impl LeaderApp {
         });
 
         let view = self.view;
-        let poll = egui::Panel::left("meters")
+        if egui::Panel::left("meters")
             .exact_size(250.0)
             .show(ui, |ui| meters_panel(ui, game, view.hidden_stats))
-            .inner;
-        // Polls take no turn; save straight away so a reload can't reroll.
-        let polled = poll.is_some_and(|tier| game.commission_poll(&tier).is_ok());
+            .inner
+        {
+            self.view.phone = !self.view.phone;
+        }
 
         if view.chronicle {
             egui::Panel::right("log")
@@ -92,13 +93,14 @@ impl LeaderApp {
 
         let portraits = &mut self.portraits;
         let mut next: Option<Screen> = None;
+        let mut phone = egui::Rect::NOTHING;
         egui::CentralPanel::default().show(ui, |ui| {
             // The dilemma card is wider than the report and game-over cards.
             let card = match self.screen {
                 Screen::Playing => DILEMMA_WIDTH,
                 _ => CARD_WIDTH,
             };
-            office_scene::draw(ui.painter(), ui.clip_rect(), card);
+            phone = office_scene::draw(ui.painter(), ui.clip_rect(), card);
             egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.add_space(10.0);
                 match &self.screen {
@@ -124,7 +126,34 @@ impl LeaderApp {
                     _ => {}
                 }
             });
+            // Registered after the card so it wins where the card's edge
+            // overlaps the handset; only the part you can see matters.
+            let line = ui
+                .interact(phone, egui::Id::unique("desk-phone"), egui::Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text("Ring the pollsters");
+            if line.hovered() {
+                office_scene::phone_highlight(ui.painter(), phone);
+            }
+            if line.clicked() {
+                self.view.phone = !self.view.phone;
+            }
         });
+
+        // The pollsters' line: commission a poll and read the latest one.
+        let mut open = self.view.phone;
+        let mut asked = None;
+        egui::Window::new("The pollsters")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .default_width(260.0)
+            .pivot(egui::Align2::LEFT_BOTTOM)
+            .default_pos(phone.left_top() + egui::vec2(0.0, -8.0))
+            .show(ui.ctx(), |ui| asked = polls_section(ui, game));
+        self.view.phone = open;
+        // Polls take no turn; save straight away so a reload can't reroll.
+        let polled = asked.is_some_and(|tier| game.commission_poll(&tier).is_ok());
         if polled && next.is_none() {
             self.autosave();
         }
