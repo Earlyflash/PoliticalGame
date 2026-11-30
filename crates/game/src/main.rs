@@ -55,6 +55,9 @@ struct Args {
     phone: bool,
     /// Step through this replay file (`--autoplay N` stops after N decisions).
     replay: Option<std::path::PathBuf>,
+    /// Show this much of election night's seat count (0 to 1) instead of
+    /// animating it. `--screenshot` defaults to the full count.
+    seats: Option<f32>,
     screenshot: Option<std::path::PathBuf>,
 }
 
@@ -83,10 +86,11 @@ impl Args {
                 "--phone" => a.phone = true,
                 "--replay" => a.replay = it.next().map(Into::into),
                 "--scenario" => a.scenario = it.next(),
+                "--seats" => a.seats = it.next().and_then(|v| v.parse().ok()),
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--phone] [--scenario ID] [--replay FILE] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--phone] [--scenario ID] [--replay FILE] [--seats F] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -186,6 +190,10 @@ impl LeaderApp {
             }
             app.autoplay();
             app.autosave();
+        }
+        let seats = app.args.seats.or(app.args.screenshot.as_ref().map(|_| 1.0));
+        if let Some(p) = seats {
+            widgets::fix_seat_progress(&cc.egui_ctx, p);
         }
         if let (Some(n), Some(game)) = (app.args.select, &app.game) {
             widgets::select_option(&cc.egui_ctx, game, n);
