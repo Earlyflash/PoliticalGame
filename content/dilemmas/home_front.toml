@@ -1,0 +1,391 @@
+# ARC: The home front. Everyday pressures that land on ordinary
+# households: classrooms, heating bills, a station camera, a drug crisis.
+# Flags: teachers_paid (read by "The Winter Bill"), price_cap (read by
+# "The Annual Budget"), face_scanners (read by "The Room on Kade Street").
+
+[[dilemma]]
+id = "teachers_strike"
+title = "Exam Season"
+advisor = "labour"
+requires = { min_turn = 3 }
+weight = 10
+tags = ["labour", "education"]
+text = """
+Calder's teachers walk out six weeks before the national exams. Their pay has fallen a fifth behind inflation in a decade and a third of new teachers quit within five years. Parents of 80,000 school-leavers want to know whether their children will sit the papers at all.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["caved_selm"] }
+text = "The teachers' union has framed a front page from last year on its office wall: the day you paid the Selm dockers."
+
+[[dilemma.options]]
+label = "Meet their pay claim in full"
+lean = -2
+outcome = "The strike ends overnight and the exams go ahead. In the Treasury, someone starts a spreadsheet titled 'Who's next'."
+effects = { treasury = -7, workers = 6, progressives = 3, business = -3 }
+set_flags = ["teachers_paid"]
+[dilemma.options.why]
+treasury = "A tenth more pay for every teacher in the country."
+workers = "A union win, and a public one."
+progressives = "Schools come first."
+business = "They expect the bill to arrive as tax."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "These are people who stay late for other people's children. Pay them what they're worth."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "Nurses, then doctors, then the police. Whatever we give the teachers, we give everyone."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.5
+text = "The nurses' union lodges a claim citing the teachers' settlement, word for word."
+effects = { treasury = -4, stability = -2 }
+
+[[dilemma.options]]
+label = "Offer half, tied to a new appraisal scheme"
+lean = 1
+outcome = "The union calls the offer 'performance pay by the back door' but puts it to a ballot. The exams go ahead under a cloud."
+effects = { treasury = -4, workers = -3, business = 2, stability = -2 }
+[dilemma.options.why]
+treasury = "Half the cost, still a cost."
+workers = "Unions hate appraisal schemes."
+business = "Reform in return for money."
+stability = "Weeks of picket lines before the ballot closes."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "If we pay more, we should get something for it."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "You'll be judging teachers by the exam results of children they had for eight months. They'll leave."
+
+[[dilemma.options]]
+label = "Cancel the exams and use teachers' grades"
+lean = -1
+outcome = "Nobody sits a paper this year. Grades come out high, and the universities say quietly they no longer know what an A means."
+effects = { stability = 2, progressives = 2, economy = -2, press = -4 }
+[dilemma.options.why]
+stability = "The strike loses its leverage, and the protests stop."
+progressives = "No child punished for a dispute between adults."
+economy = "Employers stop trusting a year of grades."
+press = "'The Lost Year.'"
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "Eighteen-year-olds sitting exams in a strike is a mental-health crisis we'd be choosing."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "You'll have dodged the strike and inflated every grade in the country. Parents will notice both."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.6
+text = "The universities, unable to tell applicants apart, are swamped. Thousands lose places they were promised."
+effects = { progressives = -3, press = -3 }
+
+[[dilemma.options]]
+label = "Bring in agency staff and invigilators"
+lean = 2
+outcome = "Exams go ahead in sports halls, supervised by temps and retired officers. The picket lines outside are the longest Calder has seen."
+effects = { treasury = -3, workers = -8, business = 3, stability = -3 }
+[dilemma.options.why]
+treasury = "Agency rates are not cheap."
+workers = "Strike-breaking, in schools."
+business = "A government that won't be pushed around."
+stability = "Picket lines at every school gate."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "The exams happen. That's the government's job."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "You'll win this week and lose the profession. Teachers remember who crossed the line."
+[[dilemma.options.delayed]]
+in_turns = 5
+chance = 0.5
+text = "A wave of early retirements follows the strike. Several rural schools can't staff a full timetable."
+effects = { rural = -4, workers = -2 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "winter_bill"
+title = "The Winter Bill"
+advisor = "finance"
+requires = { min_turn = 5 }
+weight = 10
+tags = ["economy", "energy"]
+text = """
+Wholesale gas prices have tripled after a cold spring across the continent. Household bills are about to double in November. Pensioners on fixed incomes are already writing to say they will heat one room. The energy firms say they are losing money too.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["teachers_paid"] }
+text = "The pensioners' association points out that you found money for the teachers in a week."
+[[dilemma.callbacks]]
+requires = { flags = ["backed_castell"] }
+text = "Durmark gas flows through the pipeline Castell's treaty was meant to secure. Its price has not fallen."
+
+[[dilemma.options]]
+label = "Cap household bills; the state pays the gap"
+lean = -2
+outcome = "Bills are frozen at last winter's level. Nobody knows what it will cost, because nobody knows the price of gas in March."
+effects = { treasury = -10, workers = 6, rural = 3, progressives = -2 }
+set_flags = ["price_cap"]
+[dilemma.options.why]
+treasury = "An open-ended bill for the difference."
+workers = "Nobody has to choose between heating and eating."
+rural = "Draughty farmhouses use the most gas."
+progressives = "Subsidising fossil fuel, at scale."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "People will die in cold homes. That's not a figure of speech."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "You're writing a blank cheque to the gas market. If prices stay high, the cheque is the budget."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "Gas prices keep climbing through the winter. The cap now costs twice what the Treasury budgeted."
+effects = { treasury = -4, economy = -2 }
+
+[[dilemma.options]]
+label = "Pay the poorest households directly"
+lean = 0
+outcome = "Means-tested payments go out to a million homes. A million more, just above the line, get nothing and say so."
+effects = { treasury = -6, workers = 2, press = -3, business = -1 }
+[dilemma.options.why]
+treasury = "Cheaper than a cap, still a lot."
+workers = "The poorest are protected; the nearly poor are not."
+press = "Stories of the family who missed out by a few crowns."
+business = "Firms get no help with their own bills."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "Target the money at the people who'll freeze without it. Nobody else."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "Means tests miss the people we most need to reach: the old woman who never claims anything."
+
+[[dilemma.options]]
+label = "Tax the energy firms' windfall to fund help"
+lean = -1
+outcome = "The levy passes. Two firms announce they are 'reviewing' new gas fields in Calder's waters."
+effects = { treasury = 1, business = -6, workers = 4, economy = -2 }
+[dilemma.options.why]
+treasury = "The levy raises a little more than the help costs."
+business = "A tax on profits, introduced after the fact."
+workers = "Someone else pays for once."
+economy = "Investment in domestic supply stalls."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "They're making fortunes from a war of prices. Let them pay for it."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "Change the tax rules mid-game and nobody will invest in Calder energy for a decade."
+[[dilemma.options.delayed]]
+in_turns = 5
+chance = 0.45
+text = "With no new fields drilled, Calder imports more of its gas next winter, at higher prices."
+effects = { economy = -3, standing = -2 }
+
+[[dilemma.options]]
+label = "Let prices rise and urge people to save energy"
+lean = 2
+outcome = "A public campaign tells households to turn down the thermostat. The market finds its level, and some homes find theirs at freezing."
+effects = { treasury = 2, workers = -7, rural = -3, press = -3 }
+[dilemma.options.why]
+treasury = "No new spending at all."
+workers = "Families are left to absorb the bill."
+rural = "Old houses, long winters, no help."
+press = "'Wear a jumper,' says the government."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "High prices are the signal that makes people use less. Subsidise it and nobody saves anything."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "Cold homes fill hospitals by January. You'll pay the bill in my department instead."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.6
+text = "A cold snap in January. Hospitals report a spike in elderly admissions for hypothermia and pneumonia."
+effects = { stability = -3, workers = -2, press = -3 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "face_scanners"
+title = "Cameras at Central Station"
+advisor = "interior"
+requires = { min_turn = 3 }
+weight = 10
+tags = ["security", "liberty"]
+text = """
+After a stabbing at Calder Central, the police want live facial-recognition cameras at every major station. They say it would have caught the attacker, who was already wanted. A pilot elsewhere misidentified darker-skinned and older passengers far more often than anyone else.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["surveillance"] }
+text = "Your surveillance law is already on the books. The cameras would plug straight into it."
+
+[[dilemma.options]]
+label = "Roll the cameras out nationwide"
+lean = 2
+outcome = "Cameras go up in forty stations by spring. Arrests of wanted suspects rise. So do complaints from people stopped for being someone else."
+effects = { treasury = -4, military = 4, stability = 3, progressives = -6 }
+set_flags = ["face_scanners"]
+[dilemma.options.why]
+treasury = "Cameras, servers and the contract to run them."
+military = "Security hawks approve."
+stability = "Commuters feel safer, at least at first."
+progressives = "Mass biometric surveillance of innocent people."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "A known suspect walked past three cameras that couldn't recognise him. This fixes that."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "A system that gets some citizens wrong more often than others isn't a tool. It's a liability in every courtroom."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.5
+text = "A young man spends a night in a cell after the cameras mistake him for a fugitive. His mother's interview goes everywhere."
+effects = { progressives = -4, press = -4 }
+
+[[dilemma.options]]
+label = "Pilot it at two stations, with warrants"
+lean = 0
+outcome = "Two stations, every match checked by a person, every search signed by a judge. The police call it 'surveillance with the handbrake on'."
+effects = { treasury = -2, military = -1, progressives = -1, stability = 1 }
+[dilemma.options.why]
+treasury = "A smaller contract, plus judges' time."
+military = "Half-measures on public safety."
+stability = "Commuters see something being done, carefully."
+progressives = "Still cameras, but with a leash."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "If it works with safeguards, we'll have the evidence to expand it. If it doesn't, we'll know."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "Warrants take hours. A suspect on a train takes minutes."
+
+[[dilemma.options]]
+label = "Refuse, and put more officers on the platforms"
+lean = -1
+outcome = "Two hundred more officers patrol the stations. They're visible, and expensive, and they can't be everywhere."
+effects = { treasury = -5, progressives = 3, military = -3 }
+[dilemma.options.why]
+treasury = "Officers cost more than cameras."
+progressives = "No biometric dragnet."
+military = "'Ignoring the technology that works.'"
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "Real people on the platforms. Commuters trust a face more than a camera."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "Two hundred salaries, forever, to avoid buying cameras once."
+[[dilemma.options.delayed]]
+in_turns = 5
+chance = 0.35
+text = "Another attack, at a smaller station with no patrols. The police union says the cameras would have been there."
+effects = { stability = -4, military = -3 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "overdose_room"
+title = "The Room on Kade Street"
+advisor = "health"
+requires = { min_turn = 4 }
+weight = 10
+tags = ["health", "drugs"]
+text = """
+Overdose deaths in Port Arn have doubled in two years, mostly from a cheap synthetic opioid. Doctors want to open a supervised room where users inject under medical care. The parents' group on Kade Street, where it would open, says their children walk past that door to school.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["face_scanners"] }
+text = "Since the cameras went up at Central Station, the dealers have moved two streets east. Kade Street is one of them."
+
+[[dilemma.options]]
+label = "Open the room on Kade Street"
+lean = -2
+outcome = "The room opens in a former clinic. In its first month, staff reverse eleven overdoses. Outside, the street notices the queue."
+effects = { treasury = -3, progressives = 4, rural = -3, stability = -2 }
+[dilemma.options.why]
+treasury = "Staff around the clock."
+progressives = "Evidence over moral panic."
+rural = "'The capital hands out needles.'"
+stability = "Residents protest outside every week."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "Every overdose in that room is one my staff can reverse. Every one on the street is a coroner's case."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "A legal building for illegal drugs. The dealers will open shop on the corner."
+[[dilemma.options.delayed]]
+in_turns = 5
+chance = 0.5
+text = "Port Arn's overdose deaths fall by a third. The parents' group still pickets the door every Monday."
+effects = { progressives = 2, stability = -1 }
+
+[[dilemma.options]]
+label = "Open it, but at the hospital, away from homes"
+lean = -1
+outcome = "The service opens in a hospital wing across town. It is safe, quiet and two bus rides from where people use."
+effects = { treasury = -4, progressives = 1, stability = 1 }
+[dilemma.options.why]
+treasury = "Hospital space is dearer than a shopfront."
+progressives = "A compromise, and a cautious one."
+stability = "No protests on anyone's doorstep."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "We save lives and nobody's child walks past it. That's a headline I can defend."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "Users in crisis don't take two buses. We'll build a service and wonder why it's empty."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.6
+text = "The hospital room sees a few dozen visits a month. On Kade Street, the deaths continue."
+effects = { press = -3, stability = -1 }
+
+[[dilemma.options]]
+label = "No room: a crackdown on the dealers instead"
+lean = 2
+outcome = "Police raids close three stash houses in a fortnight. The drug comes back cheaper, and stronger, within the month."
+effects = { treasury = -3, military = 3, rural = 2, progressives = -4 }
+[dilemma.options.why]
+treasury = "Raids, overtime and court time."
+military = "Tough on crime."
+rural = "The provinces want order, not clinics."
+progressives = "Policing a health crisis."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Take out the supply. A room doesn't stop one gram coming into Port Arn."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "When supply drops, users buy whatever's left, and what's left is stronger. You'll see it in my morgues."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.55
+text = "A batch of an even stronger opioid hits Port Arn after the raids. Nineteen people die in a single weekend."
+effects = { stability = -3, press = -4, progressives = -2 }

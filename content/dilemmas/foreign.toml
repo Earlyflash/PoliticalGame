@@ -261,11 +261,12 @@ Among the refugees you resettled are 140 doctors and 300 nurses. Rural hospitals
 label = "Fast-track their licences"
 lean = -2
 outcome = "Within months, refugee doctors staff a dozen rural clinics. Waiting lists in the provinces fall by a third."
-effects = { rural = 5, progressives = 3, stability = 2 }
+effects = { rural = 5, progressives = 3, stability = 2, press = -3 }
 [dilemma.options.why]
 rural = "The provinces get doctors they haven't had in years."
 progressives = "Integration that works."
 stability = "Public services improve where it matters."
+press = "'Unchecked doctors on our wards', says every tabloid."
 [[dilemma.options.advice]]
 advisor = "health"
 stance = "for"
@@ -276,7 +277,7 @@ stance = "against"
 text = "If one fast-tracked doctor makes a fatal mistake, it'll sink the whole resettlement policy."
 [[dilemma.options.delayed]]
 in_turns = 4
-chance = 0.2
+chance = 0.3
 text = "A fast-tracked doctor misdiagnoses a child in a rural clinic. The child survives, but the story goes national."
 effects = { press = -6, rural = -4 }
 
@@ -329,6 +330,9 @@ The Northern Trade Bloc has invited Calder to join. Tariff-free access to a mark
 [[dilemma.callbacks]]
 requires = { flags = ["allied_guarantee"] }
 text = "Castell notes that the security guarantee Calder accepted during the Durmark crisis came with an expectation: that Calder would say yes to this."
+[[dilemma.callbacks]]
+requires = { flags = ["castell_sacked"] }
+text = "Castell's replacement is still learning the bloc's acronyms. The bloc's negotiators, who liked Castell, have noticed."
 
 [[dilemma.options]]
 label = "Sign the treaty"
@@ -350,6 +354,11 @@ text = "Small countries outside blocs end up as other people's markets."
 advisor = "agriculture"
 stance = "against"
 text = "You'll be signing the death warrant of every family farm in the Varn valley."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.5
+text = "Bloc competition rules end the state aid at the Harlen steelworks and two northern mills. Three thousand jobs go in a month."
+effects = { workers = -4, stability = -2 }
 
 [[dilemma.options]]
 label = "Hold a referendum"

@@ -17,6 +17,9 @@ Ines Moravec lays out the coming year's budget. The numbers don't add up, as usu
 requires = { flags = ["leaned_on_bank"] }
 text = "Since your clash with the central bank, Calder pays a 'political risk' premium on its borrowing. Moravec has a chart. It goes up."
 [[dilemma.callbacks]]
+requires = { flags = ["price_cap"] }
+text = "The energy price cap is now the third-largest line in the budget. Moravec has circled it twice."
+[[dilemma.callbacks]]
 requires = { flags = ["fiscal_rule"] }
 text = "The fiscal rule you gave Moravec binds this budget. Whatever you choose has to fit under her cap, and she reminds you of it twice."
 [[dilemma.callbacks]]
