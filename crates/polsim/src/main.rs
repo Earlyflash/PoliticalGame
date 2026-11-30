@@ -570,11 +570,17 @@ fn print_report(r: &BalanceReport) {
         println!("   never fired: {}", r.never_fired.join(", "));
     }
     for (d, i, s) in &r.dominant_options {
-        println!(
-            "   dominant: {d} option {} picked {:.0}% of the time",
-            i + 1,
-            s * 100.0
-        );
+        // An index past the last option means "Sleep on it".
+        let deferred = r.dilemmas.get(d).is_some_and(|x| *i == x.pick_share.len());
+        if deferred {
+            println!("   dominant: {d} put off {:.0}% of the time", s * 100.0);
+        } else {
+            println!(
+                "   dominant: {d} option {} picked {:.0}% of the time",
+                i + 1,
+                s * 100.0
+            );
+        }
     }
     println!();
 }
