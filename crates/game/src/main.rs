@@ -49,6 +49,8 @@ struct Args {
     select: Option<usize>,
     /// Start with the chronicle panel shown.
     chronicle: bool,
+    /// Start in the classic (plain) layout.
+    classic: bool,
     /// Start new games in this scenario (an id from content/scenarios).
     scenario: Option<String>,
     /// Start with the pollsters' window open (the phone picked up).
@@ -80,13 +82,14 @@ impl Args {
                 "--size" => a.size = it.next().and_then(|v| parse_size(&v)),
                 "--select" => a.select = it.next().and_then(|v| v.parse().ok()),
                 "--chronicle" => a.chronicle = true,
+                "--classic" => a.classic = true,
                 "--phone" => a.phone = true,
                 "--replay" => a.replay = it.next().map(Into::into),
                 "--scenario" => a.scenario = it.next(),
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--phone] [--scenario ID] [--replay FILE] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--phone] [--scenario ID] [--replay FILE] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -164,6 +167,7 @@ impl LeaderApp {
             hidden_stats: app.args.hidden_stats,
             chronicle: app.args.chronicle,
             phone: app.args.phone,
+            classic: app.args.classic,
         };
         if let Some(seed) = app.args.seed {
             app.seed = seed;

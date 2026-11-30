@@ -2,13 +2,14 @@
 
 mod cabinet;
 mod dilemma;
+mod gauges;
 mod log;
 mod meters;
 mod polls;
 mod report;
 
 pub(crate) use dilemma::{dilemma_card, select_option};
-pub(crate) use log::log_panel;
+pub(crate) use log::{log_panel, notebook_frame};
 pub(crate) use meters::meters_panel;
 pub(crate) use polls::polls_section;
 pub(crate) use report::report_card;
@@ -43,6 +44,9 @@ pub(crate) struct View {
     pub chronicle: bool,
     /// The pollsters' line is open: the phone on the desk was picked up.
     pub phone: bool,
+    /// The classic layout: plain panels and cards instead of the pixel-art
+    /// office, folder, notebook and gauges. Easier to read for some players.
+    pub classic: bool,
 }
 
 /// A meter reduced to a word: which of `count` bands it is in (0 = worst).
@@ -89,17 +93,15 @@ pub(crate) fn meter_tip(m: &MeterDef, effect: &str) -> String {
     tip
 }
 
-pub(crate) fn meter_bar(
-    ui: &mut egui::Ui,
-    name: &str,
+/// A meter's fill (0..1), its label and its colour, from its value or, with
+/// hidden stats, its band.
+fn meter_reading(
     value: i32,
     max: i32,
     fail: Option<i32>,
-    desc: &str,
-    band: Option<Band>,
-) {
-    let (frac, text, color) = match band {
-        // Hidden stats: a stepped bar and a word, coloured by band only.
+    band: Option<&Band>,
+) -> (f32, String, egui::Color32) {
+    match band {
         Some(b) => {
             let color = if b.index == 0 {
                 BAD
@@ -123,7 +125,19 @@ pub(crate) fn meter_bar(
             let frac = (value as f32 / max.max(1) as f32).clamp(0.0, 1.0);
             (frac, value.to_string(), color)
         }
-    };
+    }
+}
+
+pub(crate) fn meter_bar(
+    ui: &mut egui::Ui,
+    name: &str,
+    value: i32,
+    max: i32,
+    fail: Option<i32>,
+    desc: &str,
+    band: Option<Band>,
+) {
+    let (frac, text, color) = meter_reading(value, max, fail, band.as_ref());
     ui.label(name);
     ui.add(
         egui::ProgressBar::new(frac)

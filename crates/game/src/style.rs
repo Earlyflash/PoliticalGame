@@ -42,6 +42,11 @@ pub(crate) struct Palette {
     pub ink_bad: Color32,
     /// Red rubber-stamp ink.
     pub stamp: Color32,
+    /// The chronicle notebook: its faint blue rules, red margin line and
+    /// the blue-black ink of the "because of" notes.
+    pub rule: Color32,
+    pub margin: Color32,
+    pub ink_echo: Color32,
 }
 
 impl Palette {
@@ -71,6 +76,9 @@ impl Palette {
         ink_good: Color32::from_rgb(30, 104, 52),
         ink_bad: Color32::from_rgb(160, 40, 32),
         stamp: Color32::from_rgb(178, 44, 40),
+        rule: Color32::from_rgb(176, 196, 214),
+        margin: Color32::from_rgb(214, 120, 110),
+        ink_echo: Color32::from_rgb(40, 66, 130),
     };
 
     /// Hook for the colourblind option (#63): good/bad become blue/orange,

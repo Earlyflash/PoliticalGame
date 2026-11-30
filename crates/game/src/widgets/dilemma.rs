@@ -33,7 +33,7 @@ pub(crate) fn dilemma_card(
     let mut selected: Option<usize> = ui.data(|m| m.get_temp(key));
     let mut picked = None;
     let tab = format!("CABINET PAPER · No. {}", game.state.turn + 1);
-    folder(ui, super::DILEMMA_WIDTH, &tab, |ui| {
+    let body = |ui: &mut egui::Ui| {
         ui.label(RichText::new(&d.title).size(24.0).color(ACCENT));
         ui.add_space(6.0);
         let briefer = d.advisor.as_deref().and_then(|a| content.advisor(a));
@@ -62,7 +62,12 @@ pub(crate) fn dilemma_card(
         ui.add_space(10.0);
         option_list(ui, game, portraits, &options, view, &mut selected);
         picked = decide(ui, &options, selected);
-    });
+    };
+    if view.classic {
+        super::card_sized(ui, super::DILEMMA_WIDTH, 28.0, body);
+    } else {
+        folder(ui, super::DILEMMA_WIDTH, &tab, body);
+    }
     ui.data_mut(|m| match selected {
         Some(s) => {
             m.insert_temp(key, s);
