@@ -289,6 +289,7 @@ id = "after_the_crash"
 name = "After the crash"
 description = "One line for the picker."
 order = 2                      # picker position, lowest first
+difficulty = "hard"            # easy | normal (default) | hard
 intro = "Opens the chronicle." # optional, < 700 chars
 flags = ["disloyal_finance"]   # set at game start; a dilemma must read each
 [start]                        # meter id -> starting value
@@ -301,6 +302,10 @@ treasury = 25
 The scenario with the lowest `order` should have no overrides: it is the
 default game, and `balance.toml` targets apply to it. A game, save or replay
 in a scenario carries its id and its own content version.
+
+`difficulty` labels the scenario on the "Choose your start" screen that
+follows "Take the oath"; say how hard it is in the `description` too. A
+scenario marked easy or hard must override something.
 
 ## Validator checks (`polsim validate`)
 

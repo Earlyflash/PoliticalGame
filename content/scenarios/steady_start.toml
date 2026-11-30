@@ -2,8 +2,9 @@
 # streets and a cabinet that trusts you.
 id = "steady_start"
 name = "A steady hand"
-description = "For a first term: fuller coffers, calmer streets and a forgiving cabinet."
+description = "The gentlest way in, for a first term: fuller coffers, calmer streets and a cabinet that forgives your mistakes."
 order = 1
+difficulty = "easy"
 intro = "Your predecessor left the books in order and the country in a patient mood. The cabinet you inherited is eager to help, and the opposition is still arguing about who should lead it. You will not get a calmer start than this."
 
 [start]
