@@ -42,6 +42,12 @@ struct Args {
     splash: bool,
     /// UI zoom factor (1.0 = 100%), e.g. to check art stays crisp at 150%.
     ui_scale: Option<f32>,
+    /// Window size in points, e.g. `1280x720`, to check small screens.
+    size: Option<[f32; 2]>,
+    /// Select this option (0-based) of the current dilemma, for screenshots.
+    select: Option<usize>,
+    /// Start with the chronicle panel shown.
+    chronicle: bool,
     screenshot: Option<std::path::PathBuf>,
 }
 
@@ -64,10 +70,13 @@ impl Args {
                 "--continue" => a.resume = true,
                 "--splash" => a.splash = true,
                 "--ui-scale" => a.ui_scale = it.next().and_then(|v| v.parse().ok()),
+                "--size" => a.size = it.next().and_then(|v| parse_size(&v)),
+                "--select" => a.select = it.next().and_then(|v| v.parse().ok()),
+                "--chronicle" => a.chronicle = true,
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -81,6 +90,12 @@ impl Args {
     }
 }
 
+/// `1280x720` -> `[1280.0, 720.0]`.
+fn parse_size(v: &str) -> Option<[f32; 2]> {
+    let (w, h) = v.split_once('x')?;
+    Some([w.parse().ok()?, h.parse().ok()?])
+}
+
 fn main() -> eframe::Result {
     let args = Args::parse();
     // With --ui-scale, grow the window to match, like a hi-DPI screen.
@@ -88,7 +103,10 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("The Weight of Office")
-            .with_inner_size([1320.0 * z, 820.0 * z])
+            .with_inner_size({
+                let [w, h] = args.size.unwrap_or([1320.0, 820.0]);
+                [w * z, h * z]
+            })
             .with_min_inner_size([1000.0 * z, 640.0 * z]),
         ..Default::default()
     };
@@ -134,6 +152,7 @@ impl LeaderApp {
         app.view = View {
             estimates: app.args.estimates,
             hidden_stats: app.args.hidden_stats,
+            chronicle: app.args.chronicle,
         };
         if let Some(seed) = app.args.seed {
             app.seed = seed;
@@ -148,6 +167,9 @@ impl LeaderApp {
             }
             app.autoplay();
             app.autosave();
+        }
+        if let (Some(n), Some(game)) = (app.args.select, &app.game) {
+            widgets::select_option(&cc.egui_ctx, game, n);
         }
         app
     }

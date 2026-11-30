@@ -32,6 +32,8 @@ impl LeaderApp {
                     .size(16.0),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.checkbox(&mut self.view.chronicle, "Chronicle")
+                        .on_hover_text("Show the log of past events on the right");
                     ui.checkbox(&mut self.view.hidden_stats, "Hidden stats")
                         .on_hover_text("Words and rough bars instead of exact numbers");
                     ui.checkbox(&mut self.view.estimates, "Advisor estimates");
@@ -62,21 +64,23 @@ impl LeaderApp {
 
         let view = self.view;
         let poll = egui::Panel::left("meters")
-            .exact_size(300.0)
+            .exact_size(250.0)
             .show(ui, |ui| meters_panel(ui, game, view.hidden_stats))
             .inner;
         // Polls take no turn; save straight away so a reload can't reroll.
         let polled = poll.is_some_and(|tier| game.commission_poll(&tier).is_ok());
 
-        egui::Panel::right("log")
-            .exact_size(300.0)
-            .show(ui, |ui| log_panel(ui, game, view.hidden_stats));
+        if view.chronicle {
+            egui::Panel::right("log")
+                .exact_size(280.0)
+                .show(ui, |ui| log_panel(ui, game, view.hidden_stats));
+        }
 
         let portraits = &mut self.portraits;
         let mut next: Option<Screen> = None;
         egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.add_space(24.0);
+                ui.add_space(10.0);
                 match &self.screen {
                     Screen::Playing => {
                         if let Some(choice) = dilemma_card(ui, game, portraits, view)
