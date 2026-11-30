@@ -92,6 +92,61 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         }
     }
 
+    // Regions: real factions, and every faction's voters add up to its
+    // weight so the regions add up to the national vote.
+    if !el.regions.is_empty() {
+        let mut region_ids = BTreeSet::new();
+        let mut keys = BTreeSet::new();
+        for r in &el.regions {
+            let loc = format!("region '{}'", r.id);
+            if !is_ident(&r.id) || !region_ids.insert(r.id.as_str()) {
+                err(loc.clone(), "region ids must be unique snake_case".into());
+            }
+            if r.key == '.' || r.key.is_whitespace() || !keys.insert(r.key) {
+                err(loc.clone(), "key must be unique and not '.'".into());
+            }
+            if r.voters.values().all(|v| *v <= 0.0) {
+                err(loc.clone(), "needs some voters".into());
+            }
+            for (f, v) in &r.voters {
+                if !c.world.factions.iter().any(|m| &m.id == f) {
+                    err(loc.clone(), format!("voters of unknown faction '{f}'"));
+                }
+                if *v < 0.0 {
+                    err(loc.clone(), format!("negative voters for '{f}'"));
+                }
+            }
+            if !el.map.iter().any(|row| row.contains(r.key)) {
+                err(loc, format!("key '{}' is not on the map", r.key));
+            }
+        }
+        for f in &c.world.factions {
+            let total: f32 = el.regions.iter().filter_map(|r| r.voters.get(&f.id)).sum();
+            if (total - f.weight).abs() > 0.001 {
+                err(
+                    format!("faction '{}'", f.id),
+                    format!(
+                        "its voters across the regions add up to {total}, not its weight {}",
+                        f.weight
+                    ),
+                );
+            }
+        }
+    }
+    let width = el.map.first().map_or(0, |r| r.chars().count());
+    for (i, row) in el.map.iter().enumerate() {
+        let loc = format!("world.election.map row {}", i + 1);
+        if row.chars().count() != width {
+            err(loc.clone(), "every row must be the same length".into());
+        }
+        for ch in row.chars().filter(|ch| *ch != '.') {
+            if !el.regions.iter().any(|r| r.key == ch) {
+                err(loc.clone(), format!("'{ch}' is not a region's key"));
+                break;
+            }
+        }
+    }
+
     // Unique ids across meters, advisors and dilemmas.
     let mut ids: HashMap<&str, &str> = HashMap::new();
     let all_ids = c

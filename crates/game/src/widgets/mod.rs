@@ -10,6 +10,7 @@ mod meters;
 mod ministry;
 mod polls;
 mod report;
+mod results_map;
 mod run_chart;
 mod swingometer;
 
