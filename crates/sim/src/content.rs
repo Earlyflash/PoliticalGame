@@ -732,6 +732,9 @@ pub struct Content {
     /// The scenario applied to `world` (see [`Content::with_scenario`]).
     /// `None` = `world.toml` as written.
     pub scenario: Option<String>,
+    /// `history.toml`: how the history books remember a finished game
+    /// (see [`crate::legacy`]). Text only, so not part of the version.
+    pub history: crate::legacy::History,
     dilemma_index: HashMap<String, usize>,
     meter_index: HashMap<String, MeterRef>,
     version: String,
@@ -779,6 +782,10 @@ impl Content {
         }
         let mut content = Self::from_parts(world, dilemmas);
         content.set_scenarios(scenarios);
+        let history_path = dir.join("history.toml");
+        if history_path.is_file() {
+            content.history = parse_file(&history_path)?;
+        }
         Ok(content)
     }
 
@@ -827,6 +834,7 @@ impl Content {
         }
         let mut out = Self::from_parts(world, self.dilemmas.clone());
         out.scenarios = self.scenarios.clone();
+        out.history = self.history.clone();
         out.scenario = Some(sc.id);
         out.refresh_version();
         Some(out)
@@ -886,6 +894,7 @@ impl Content {
             dilemmas,
             scenarios: Vec::new(),
             scenario: None,
+            history: Default::default(),
             dilemma_index,
             meter_index,
             version,

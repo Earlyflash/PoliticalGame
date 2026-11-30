@@ -863,6 +863,12 @@ fn play_loop(content: &Arc<Content>, game: &mut Game, reveal: bool) -> ExitCode 
         for line in game.agenda_reveal() {
             println!("  {line}");
         }
+        for a in sim::legacy::legacy(game) {
+            println!("\n── {} ── {}", a.title, a.byline);
+            for p in &a.paragraphs {
+                println!("  {p}");
+            }
+        }
     }
     ExitCode::SUCCESS
 }
