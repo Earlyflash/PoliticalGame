@@ -121,7 +121,11 @@ shows it beside their speech bubbles and in the cabinet report.
 - 32×32 pixel art, transparent background, any 8-bit PNG colour type.
   Drawn at whole-number scales with nearest-neighbour filtering, so pixels
   stay sharp.
-- A missing file falls back to a coloured tile with the minister's initials.
+- The build embeds every portrait into the binary; a file here overrides
+  the embedded copy at run time, so replacing art needs no rebuild.
+- An advisor with no portrait at all gets a coloured tile with their
+  initials.
+- Art rules (palette, scaling, naming): `docs/ART.md`.
 - `cargo test -p game` checks that every advisor has a 32×32 portrait and
   that no PNG is orphaned.
 - The current set are placeholders from `scripts/gen-placeholder-portraits.py`.

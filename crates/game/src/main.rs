@@ -3,6 +3,7 @@
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod assets;
 mod portraits;
 mod save;
 mod screens;
@@ -38,6 +39,8 @@ struct Args {
     resume: bool,
     /// With `--screenshot`, capture the splash instead of the main menu.
     splash: bool,
+    /// UI zoom factor (1.0 = 100%), e.g. to check art stays crisp at 150%.
+    ui_scale: Option<f32>,
     screenshot: Option<std::path::PathBuf>,
 }
 
@@ -55,10 +58,11 @@ impl Args {
                 "--poll" => a.poll = it.next(),
                 "--continue" => a.resume = true,
                 "--splash" => a.splash = true,
+                "--ui-scale" => a.ui_scale = it.next().and_then(|v| v.parse().ok()),
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--screenshot out.png]"
                     );
                     std::process::exit(0);
                 }
@@ -71,11 +75,13 @@ impl Args {
 
 fn main() -> eframe::Result {
     let args = Args::parse();
+    // With --ui-scale, grow the window to match, like a hi-DPI screen.
+    let z = args.ui_scale.filter(|z| *z > 0.0).unwrap_or(1.0);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("The Weight of Office")
-            .with_inner_size([1320.0, 820.0])
-            .with_min_inner_size([1000.0, 640.0]),
+            .with_inner_size([1320.0 * z, 820.0 * z])
+            .with_min_inner_size([1000.0 * z, 640.0 * z]),
         ..Default::default()
     };
     eframe::run_native(
@@ -112,6 +118,9 @@ struct LeaderApp {
 impl LeaderApp {
     fn new(cc: &eframe::CreationContext<'_>, args: Args) -> Self {
         setup_style(&cc.egui_ctx);
+        if let Some(z) = args.ui_scale.filter(|z| *z > 0.0) {
+            cc.egui_ctx.set_zoom_factor(z);
+        }
         let mut app = Self::load(args.clone());
         app.args = args;
         app.view = View {
