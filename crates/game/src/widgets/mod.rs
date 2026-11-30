@@ -174,13 +174,24 @@ pub(crate) fn vote_word(game: &sim::Game) -> &'static str {
 pub(crate) const YOUR_MARK: &str = "★";
 
 pub(crate) fn changes_row(ui: &mut egui::Ui, content: &Content, fx: &Effects, hidden: bool) {
+    changes_row_in(ui, content, fx, hidden, (GOOD, BAD));
+}
+
+/// [`changes_row`] in the given (good, bad) colours, e.g. ink on a paper slip.
+pub(crate) fn changes_row_in(
+    ui: &mut egui::Ui,
+    content: &Content,
+    fx: &Effects,
+    hidden: bool,
+    (good, bad): (egui::Color32, egui::Color32),
+) {
     if fx.is_empty() {
         return;
     }
     ui.horizontal_wrapped(|ui| {
         for (k, v) in fx {
             let name = content.meter(k).map(|m| m.name.as_str()).unwrap_or(k);
-            let color = if *v >= 0 { GOOD } else { BAD };
+            let color = if *v >= 0 { good } else { bad };
             let prefix = match content.meter_ref(k) {
                 // The pawn glyph looks like ▲ at this size; skip it next to arrows.
                 Some(MeterRef::Faction(_)) if !hidden => "♟ ",
