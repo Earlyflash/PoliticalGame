@@ -1,5 +1,6 @@
 //! Reusable pieces of the game screen: side panels, cards and small helpers.
 
+mod breaking;
 mod cabinet;
 mod dilemma;
 mod gauges;
@@ -10,6 +11,7 @@ mod ministry;
 mod polls;
 mod report;
 mod run_chart;
+mod swingometer;
 
 pub(crate) use dilemma::{Decision, dilemma_card, select_option};
 pub(crate) use hemicycle::fix_seat_progress;
@@ -18,6 +20,7 @@ pub(crate) use meters::meters_panel;
 pub(crate) use polls::polls_section;
 pub(crate) use report::report_card;
 pub(crate) use run_chart::run_chart;
+pub(crate) use swingometer::{Outlook, swingometer};
 
 use crate::style::{ACCENT, BAD, CARD, GOOD, MUTED};
 use eframe::egui::{self, RichText, Vec2};
@@ -52,6 +55,12 @@ pub(crate) struct View {
     /// The classic layout: plain panels and cards instead of the pixel-art
     /// office, folder, notebook and gauges. Easier to read for some players.
     pub classic: bool,
+    /// No countdown on breaking-news dilemmas (an accessibility option).
+    pub no_timers: bool,
+    /// The game is paused or the phone is up: countdowns stop.
+    pub paused: bool,
+    /// Skip arrival animations (set for `--screenshot`).
+    pub still: bool,
 }
 
 /// A meter reduced to a word: which of `count` bands it is in (0 = worst).
