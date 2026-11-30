@@ -53,6 +53,20 @@ pub struct ElectionResult {
     pub count: Option<Count>,
 }
 
+/// Every meter and the projected vote at one point in the game, for the
+/// end-of-run charts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Snapshot {
+    pub turn: u32,
+    /// meter id -> value
+    pub values: BTreeMap<String, i32>,
+    /// Your projected share of the vote (no swing), 0-100.
+    pub vote: f32,
+    /// Ministers who had resigned by then.
+    #[serde(default)]
+    pub resignations: u32,
+}
+
 /// A past decision, as the player would recognise it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Origin {
@@ -252,6 +266,11 @@ pub struct GameState {
     /// Empty in saves made before replays existed.
     #[serde(default)]
     pub actions: Vec<Action>,
+    /// The meters at the start of each turn (index = turn), the last entry
+    /// being the state at the end of the game once it is over. Empty in
+    /// saves made before it existed; [`Game::snapshot_turns`] fills on.
+    #[serde(default)]
+    pub trend: Vec<Snapshot>,
     scheduled: Vec<Scheduled>,
     /// (due turn, dilemma id)
     queued: Vec<(u32, String)>,
@@ -307,6 +326,7 @@ impl Game {
                 agendas,
                 appointed: BTreeMap::new(),
                 actions: Vec::new(),
+                trend: Vec::new(),
                 scheduled: Vec::new(),
                 queued: Vec::new(),
                 rng: Rng::new(seed),
@@ -314,7 +334,34 @@ impl Game {
             content,
         };
         game.draw_next(&mut Vec::new());
+        game.snapshot_turns();
         game
+    }
+
+    /// The meters and projected vote now.
+    pub fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            turn: self.state.turn,
+            values: self.state.values.clone(),
+            vote: self.projected_election(0.0).yours().votes,
+            resignations: self.state.resigned.len() as u32,
+        }
+    }
+
+    /// Bring `trend` up to the current turn, and once the game is over make
+    /// its last entry the final state. Reads state only; no randomness.
+    fn snapshot_turns(&mut self) {
+        let now = self.snapshot();
+        while (self.state.trend.len() as u32) <= self.state.turn {
+            let mut s = now.clone();
+            s.turn = self.state.trend.len() as u32;
+            self.state.trend.push(s);
+        }
+        if self.is_over()
+            && let Some(last) = self.state.trend.last_mut()
+        {
+            *last = now;
+        }
     }
 
     pub fn is_over(&self) -> bool {
@@ -863,6 +910,7 @@ impl Game {
         };
         self.apply_cabinet(cabinet, &mut report);
         self.advance(&mut report);
+        self.snapshot_turns();
         Ok(report)
     }
 
