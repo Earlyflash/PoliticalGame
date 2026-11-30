@@ -4,9 +4,10 @@
 //! leave an empty chair. Presentation only: nothing here touches the
 //! simulation.
 
+use super::ministry::{self, ICON};
 use crate::assets;
 use crate::portraits::{NATIVE, Portraits};
-use crate::style::{BUBBLE, MUTED, PALETTE};
+use crate::style::{BUBBLE, PALETTE};
 use eframe::egui::{self, Color32, Rect, RichText, Shape, Stroke, pos2, vec2};
 use sim::Game;
 
@@ -79,7 +80,12 @@ pub(crate) fn cabinet_room(
     let head = NATIVE as f32 * scale / ppp;
     let table_top = heads_top + head * 0.8;
     let table_front = table_top + 8.0;
-    let bottom = table_front + 26.0;
+    // Name cards stand on the table in front of each seat.
+    let px = (3.0 * ppp).round().max(1.0) / ppp;
+    let card_top = table_top + 4.0;
+    let card_h = ICON as f32 * px + 38.0;
+    let card_w = (seat_w - 10.0).min(124.0);
+    let bottom = card_top + card_h + 10.0;
     let p = ui.painter().clone();
     for (i, a) in advisors.iter().enumerate() {
         let x = seat_x(i);
@@ -124,21 +130,51 @@ pub(crate) fn cabinet_room(
         egui::StrokeKind::Inside,
     );
 
-    // Name cards along the table's edge, in the speaker's colour.
+    // Name cards: the ministry's icon, then the minister's name and their
+    // ministry, edged in the speaker's colour.
     for (i, a) in advisors.iter().enumerate() {
         let x = seat_x(i);
-        let name = game.minister_name(&a.id);
-        let surname = name.split_whitespace().last().unwrap_or(name);
-        let color = spoken
+        let card = Rect::from_center_size(pos2(x, card_top + card_h / 2.0), vec2(card_w, card_h));
+        let card = Rect::from_min_size(assets::snap(card.min, ppp), card.size());
+        let edge = spoken
             .iter()
             .find(|(_, l)| l.advisor == a.id)
-            .map_or(MUTED, |(_, l)| l.color);
+            .map_or(PALETTE.outline, |(_, l)| l.color);
+        p.rect_filled(card, 2.0, PALETTE.parchment);
+        p.rect_stroke(card, 2.0, Stroke::new(2.0, edge), egui::StrokeKind::Inside);
+        let icon_w = ICON as f32 * px;
+        ministry::paint_icon(&p, &a.id, pos2(x - icon_w / 2.0, card.top() + 5.0), px, ppp);
+        let ink = if game.in_cabinet(&a.id) {
+            PALETTE.ink
+        } else {
+            PALETTE.manila_dark
+        };
+        let name = game.minister_name(&a.id);
+        let font = egui::FontId::proportional(12.0);
+        let fits = ui
+            .fonts_mut(|f| f.layout_no_wrap(name.into(), font.clone(), ink))
+            .size()
+            .x
+            <= card_w - 8.0;
+        let shown = if fits {
+            name
+        } else {
+            name.split_whitespace().last().unwrap_or(name)
+        };
+        let text_top = card.top() + icon_w + 9.0;
         p.text(
-            pos2(x, table_front + 13.0),
-            egui::Align2::CENTER_CENTER,
-            surname,
-            egui::FontId::proportional(12.0),
-            color,
+            pos2(x, text_top),
+            egui::Align2::CENTER_TOP,
+            shown,
+            font,
+            ink,
+        );
+        p.text(
+            pos2(x, text_top + 15.0),
+            egui::Align2::CENTER_TOP,
+            ministry::card_name(&a.role),
+            egui::FontId::proportional(10.5),
+            PALETTE.manila_dark,
         );
     }
 
