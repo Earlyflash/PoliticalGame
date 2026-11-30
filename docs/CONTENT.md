@@ -165,6 +165,29 @@ cost = {}             # meter changes when commissioned; never positive
 cooldown = 4          # turns before this tier can be used again (default 1)
 ```
 
+## `world.toml` — sleep on it
+
+Any dilemma can be put off ("Sleep on it") unless it sets
+`deferrable = false`. Deferring pays `cost` at once, the quarter passes with
+no decision, and the dilemma comes back `in_turns` later (even if its
+`requires` no longer hold) with every **loss** on its options multiplied by
+`escalate`; gains stay as they were. A dilemma can be put off only once, and
+not when it would return after the last quarter or when paying the cost would
+cross a fail line. Balance bots: greedy and populist defer when the cost now
+plus the escalated best option (lightly discounted) beats deciding; random
+never defers. A dilemma deferred nearly every time it lands counts as a
+dominant option.
+
+```toml
+[defer]
+in_turns = 2          # quarters until it returns (0 = no deferring at all)
+escalate = 1.5        # losses on return are multiplied by this (>= 1)
+cost = { stability = -2, press = -3 }   # never positive; at least one
+why = { stability = "...", press = "..." }  # one per cost entry
+text = "You send \"{title}\" back for more work."  # outcome; {title} = dilemma
+returning_text = "Back on your desk ..."   # briefing line on return
+```
+
 ## `portraits/<advisor id>.png`
 
 Each minister's face, found by naming convention (no TOML field). The GUI
@@ -201,6 +224,11 @@ cooldown = 4                    # min turns between repeats (repeatable only)
 followup_only = false           # true = only reachable via `followup`
 text = """2-4 sentences. A real dilemma: people on both sides have a point."""
 requires = { min_turn = 3, flags = ["x"], not_flags = ["y"], min = { stability = 20 } }
+deferrable = true               # default; false = a crisis that can't wait
+
+[dilemma.deferred]              # optional: how it reads if you slept on it
+text = "What got worse while you waited (briefing paragraph)."
+escalate = 2.0                  # overrides [defer] escalate for this one
 
 [[dilemma.callbacks]]           # briefing text that only appears if...
 requires = { flags = ["caved_selm"] }
@@ -281,7 +309,9 @@ are required but never set, < 2 or > 5 options, start outside bounds or past
 a fail line, empty text, bad turn ranges, **an effect without a `why`**,
 **an option no minister argues against**, **fewer than two ministers on a
 dilemma**, **free lunches** (an option with no cost now, later or via the
-past), lean outside -3..3, chance outside (0, 1].
+past), lean outside -3..3, chance outside (0, 1], a `[defer]` that pays you
+or has a cost without a `why`, a `[dilemma.deferred]` block on a dilemma with
+`deferrable = false`.
 
 Warnings: overlong text/labels, missing outcome text, unreachable followups,
 every option gated, **dangling decisions** (a flag set but never read — every

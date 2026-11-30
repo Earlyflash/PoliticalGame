@@ -8,6 +8,7 @@
 [[dilemma]]
 id = "varn_flood"
 title = "The River at Varn"
+deferrable = false   # a crisis: it cannot wait
 advisor = "interior"
 requires = { min_turn = 4 }
 weight = 14
@@ -622,6 +623,10 @@ text = "The capital's hotels and breweries are still counting the cost of the wa
 [[dilemma.callbacks]]
 requires = { flags = ["durmark_water"] }
 text = "Durmark has written to say that next summer's water will cost twice as much. Mira Castell thinks they've read the same report."
+
+[dilemma.deferred]
+text = "Another summer came and went without a plan. The reservoirs closed the season lower than ever, and Dr. Lind has stopped returning the Treasury's calls."
+escalate = 2.0
 
 [[dilemma.options]]
 label = "A carbon levy and a water-recycling law"

@@ -297,6 +297,55 @@ pub struct World {
     pub polls: PollConfig,
     #[serde(default)]
     pub election: ElectionConfig,
+    #[serde(default)]
+    pub defer: DeferConfig,
+}
+
+/// "Sleep on it": putting a decision off for a while, at a price. See
+/// [`crate::game::Game::defer`].
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct DeferConfig {
+    /// Quarters until a deferred dilemma lands on the desk again
+    /// (0 = no deferring in this world).
+    pub in_turns: u32,
+    /// Paid the moment you defer: the cost of being seen to dither.
+    pub cost: Effects,
+    /// meter id -> why it moved, one per `cost` entry.
+    pub why: BTreeMap<String, String>,
+    /// When a deferred dilemma returns, every loss its options cause is
+    /// multiplied by this (gains are not): waiting raised the stakes.
+    pub escalate: f32,
+    /// Outcome line when you defer. `{title}` is the dilemma's title.
+    pub text: String,
+    /// Briefing paragraph on a returning dilemma that has no
+    /// `[dilemma.deferred]` text of its own.
+    pub returning_text: String,
+}
+
+impl Default for DeferConfig {
+    fn default() -> Self {
+        Self {
+            in_turns: 0,
+            cost: Effects::new(),
+            why: BTreeMap::new(),
+            escalate: 1.0,
+            text: String::new(),
+            returning_text: String::new(),
+        }
+    }
+}
+
+/// `[dilemma.deferred]`: how a dilemma reads when it comes back after you
+/// slept on it.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeferredDef {
+    /// Extra briefing paragraph: what got worse while you waited.
+    pub text: String,
+    /// Overrides `defer.escalate` for this dilemma.
+    #[serde(default)]
+    pub escalate: Option<f32>,
 }
 
 /// How approval becomes votes, seats and a government. See [`crate::election`].
@@ -555,6 +604,14 @@ pub struct Dilemma {
     /// Briefing paragraphs that appear only if earlier decisions match.
     #[serde(default)]
     pub callbacks: Vec<Callback>,
+    /// Whether "Sleep on it" is offered (default true). Set false for
+    /// crises that can't wait.
+    #[serde(default = "yes")]
+    pub deferrable: bool,
+    /// How the dilemma returns if deferred. Optional: without it the world's
+    /// `defer.returning_text` and `defer.escalate` apply.
+    #[serde(default)]
+    pub deferred: Option<DeferredDef>,
     pub options: Vec<Choice>,
     /// Filled in by the loader, not authored.
     #[serde(skip)]

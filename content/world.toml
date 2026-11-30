@@ -117,6 +117,20 @@ description = "Large samples and focus groups in every region. Close to the trut
 margin = 1.0
 cost = { treasury = -3 }
 
+# "Sleep on it": put a decision off for a while. You pay now for being seen
+# to dither, the quarter passes, and the paper comes back later with every
+# loss bigger. A dilemma can only be put off once, never so late that it
+# would return after the last quarter, and not at all if it sets
+# `deferrable = false`. A dilemma's own `[dilemma.deferred]` block can add
+# what went wrong while it waited.
+[defer]
+in_turns = 2
+escalate = 1.5
+cost = { stability = -2, press = -3 }
+why = { stability = "Ministries wait on a decision that doesn't come.", press = "Columnists ask whether anyone is in charge." }
+text = "You send \"{title}\" back for more work. The problem doesn't wait with it."
+returning_text = "Back on your desk after you slept on it. The options are the same; the price of each has gone up."
+
 # ---------------------------------------------------------------- stats ---
 
 [[stats]]
