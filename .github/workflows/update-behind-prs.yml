@@ -59,6 +59,13 @@ jobs:
               echo "::warning::#$n did not move after update-branch; skipping CI dispatch."
               continue
             fi
-            gh api -X POST "repos/$REPO/actions/workflows/ci.yml/dispatches" -f ref="$ref" -f "inputs[gates_only]=true" --silent
+            # A branch from before ci.yml had the gates_only input rejects it,
+            # so fall back to a plain run there.
+            api="repos/$REPO/actions/workflows/ci.yml/dispatches"
+            if ! gh api -X POST "$api" -f ref="$ref" -f "inputs[gates_only]=true" --silent \
+              && ! gh api -X POST "$api" -f ref="$ref" --silent; then
+              echo "::warning::#$n ($ref) was updated but CI could not be started; push to it or run CI by hand."
+              continue
+            fi
             echo "#$n ($ref) merged next in (was $behind behind) and CI restarted on ${new:0:7}"
           done
