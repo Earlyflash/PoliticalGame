@@ -2,7 +2,8 @@
 # choose who gets wet, who pays to rebuild, and whether to tame the river.
 # Reads: cut_services, durmark_channel, durmark_standoff.
 # Flags: varn_flood, flooded_farms, flooded_town, owe_durmark,
-# state_flood_cover, flood_priced, managed_retreat.
+# state_flood_cover, flood_priced, managed_retreat, oskel_dam,
+# wetlands_restored.
 
 [[dilemma]]
 id = "varn_flood"
@@ -275,6 +276,7 @@ label = "Build the dam"
 lean = 1
 outcome = "Bailiffs cut the chains on the church door. In two years Oskel will be forty metres under water, and the Varn will never flood Harl again."
 effects = { treasury = -5, economy = 5, stability = 3, rural = -3, progressives = -4 }
+set_flags = ["oskel_dam"]
 [dilemma.options.why]
 treasury = "The biggest infrastructure project in a generation."
 economy = "Cheap power and a safe valley."
@@ -308,6 +310,7 @@ label = "Refuse the dam and restore the wetlands"
 lean = -1
 outcome = "The church bells ring in Oskel. Upstream, the state starts buying riverside fields to let the Varn spread when it floods."
 effects = { treasury = -2, rural = 3, progressives = 4, economy = -2 }
+set_flags = ["wetlands_restored"]
 [dilemma.options.why]
 treasury = "Buying land to give back to the river."
 rural = "Oskel survives."
@@ -330,3 +333,371 @@ effects = { stability = -3, press = -3, workers = -1 }
 requires = { flags = ["managed_retreat"] }
 text = "With the floodplain bought out, the restored wetlands join up into one long marsh that can hold a whole spring's rain."
 effects = { stability = 3 }
+
+# ======================================================================
+# ARC: The dry years. The other half of the climate story on the Varn:
+# after the drought, the river fails again, and the state has to decide
+# who goes without and what Calder does about a warming climate.
+# Reads: varn_drought, drought_farms_first, water_rationed,
+# drought_compensated, flooded_farms, managed_retreat, oskel_dam,
+# wetlands_restored, owe_durmark, durmark_channel, durmark_standoff,
+# velorum_built.
+# Flags: water_crisis, capital_water_ban, water_metered, desal_plant,
+# durmark_water, water_to_farms, water_to_industry, water_to_homes.
+
+[[dilemma]]
+id = "third_dry_year"
+title = "The Third Dry Year"
+advisor = "interior"
+requires = { flags = ["varn_drought"], min_turn = 8 }
+weight = 30
+tags = ["environment", "rural", "arc:climate"]
+text = """
+For the third summer running the Varn reservoirs are below a fifth of capacity, and the hydrologists no longer call it a drought. They call it the climate. The capital has eight weeks of drinking water left. Tomas Brand has four plans on the table and none of them is cheap.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["drought_farms_first"] }
+text = "The capital remembers whose fields got the water last time. The city papers call it 'the summer the taps went dry for the wheat'."
+
+[[dilemma.callbacks]]
+requires = { flags = ["water_rationed"] }
+text = "Rationing worked once. Brand says people will put up with it again, but not forever."
+
+[[dilemma.callbacks]]
+requires = { flags = ["drought_compensated"] }
+text = "Ines Moravec reminds you that the last drought's crop payments are still being claimed. 'We can't buy every dry summer.'"
+
+[[dilemma.callbacks]]
+requires = { flags = ["wetlands_restored"] }
+text = "The marshes you gave back to the Varn are holding some water, and the valley wells upstream of Harl are the only ones still full."
+
+[[dilemma.options]]
+label = "Ban industrial and garden use in the capital"
+lean = 0
+outcome = "Car washes, golf courses and two breweries shut their taps. Hosepipe wardens patrol the suburbs, and the reservoirs hold."
+effects = { business = -4, stability = -2, rural = 3, progressives = 2 }
+set_flags = ["water_crisis", "capital_water_ban"]
+[dilemma.options.why]
+business = "Factories and hotels in the capital lose their water."
+stability = "Neighbours reporting each other's lawns."
+rural = "The farms keep their share for once."
+progressives = "Everyone in the city shares the cost."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "Shut the breweries and the bottling plants and you shut the tax receipts with them."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "It's blunt, but it's fast, and I can enforce it by Monday."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "Two food-processing firms have moved their bottling lines over the border, where the water still comes out of the tap."
+effects = { economy = -2, workers = -1 }
+
+[[dilemma.options]]
+label = "Meter every home and price heavy use steeply"
+lean = 1
+outcome = "The first litres stay cheap. Above that the price climbs fast. Swimming pools empty across the capital's richer suburbs."
+effects = { treasury = 2, workers = -4, business = 2, progressives = 1 }
+set_flags = ["water_crisis", "water_metered"]
+[dilemma.options.why]
+treasury = "Water charges now cover the cost of the network."
+workers = "Large families in old flats with leaky pipes pay the most."
+business = "A price signal instead of a ban."
+progressives = "Waste finally costs something."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "A family of six in a tower block uses more than a couple with a pool. Guess who pays."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "Price it and people save it. It's the only thing that has ever worked."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.5
+text = "The water company has cut off two thousand households for unpaid bills. One of them had a child on home dialysis."
+effects = { press = -3, workers = -2 }
+
+[[dilemma.options]]
+label = "Build an emergency desalination plant"
+lean = 0
+outcome = "A plant on the coast at Selm will turn seawater into drinking water within a year. It will use as much power as a small city."
+effects = { treasury = -6, stability = 3, workers = 2, progressives = -2 }
+set_flags = ["water_crisis", "desal_plant"]
+[dilemma.options.why]
+treasury = "The most expensive water Calder has ever drunk."
+stability = "Nobody has to go without."
+workers = "Construction jobs, and no bans."
+progressives = "Burning gas to make water, in a climate crisis."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "We'd be paying four times the price for every litre, for ever, to avoid one hard conversation."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "A ribbon to cut and no rationing. I can sell that."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "Fishermen at Selm say the brine pumped back into the bay has killed the oyster beds."
+effects = { rural = -2, press = -2 }
+
+[[dilemma.options]]
+label = "Buy water from Durmark's reservoirs"
+lean = -1
+outcome = "Mira Castell agrees a price for Durmark to release water down the Varn. The capital's taps keep running on a neighbour's goodwill."
+effects = { standing = -3, treasury = -3, stability = 3 }
+set_flags = ["water_crisis", "durmark_water"]
+[dilemma.options.why]
+standing = "Calder buys its drinking water from a rival."
+treasury = "Durmark does not give water away."
+stability = "No bans and no new plant to wait for."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "Our capital's water in the hands of a government that moved tanks to the border. Think about that in a crisis."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "It's their reservoirs and our river. Trade beats war over water."
+[[dilemma.options.callbacks]]
+requires = { flags = ["owe_durmark"] }
+text = "Durmark remembers the flood favour, and adds it to the bill."
+effects = { treasury = -2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["durmark_channel"] }
+text = "The back channel gets you a neighbourly price, and the water arrives within a week."
+effects = { treasury = 2, standing = 2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["durmark_standoff"] }
+text = "After last year's standoff, Durmark sends a third of what it promised and blames the heat."
+effects = { stability = -3 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "water_allocation"
+title = "Who Gets the Water?"
+advisor = "agriculture"
+requires = { flags = ["water_crisis"] }
+weight = 40
+tags = ["environment", "rural", "economy", "arc:climate"]
+text = """
+The water board has set this year's allocation from the Varn, and it is a third smaller than last year's. Farms, factories and households cannot all keep their share. Jonas Wilk wants it settled before planting; Petra Halloran wants it settled before the factory rosters are drawn up.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["velorum_built"] }
+text = "Velorum's gigafactory at Dorn uses as much water as a town of eighty thousand. Its lawyers have already written to ask where it stands."
+
+[[dilemma.callbacks]]
+requires = { flags = ["flooded_farms"] }
+text = "Some of the farmers asking for water are the same ones whose fields you flooded to save Harl. They mention it."
+
+[[dilemma.callbacks]]
+requires = { flags = ["desal_plant"] }
+text = "The desalination plant at Selm is still a building site. It will not help this year."
+
+[[dilemma.options]]
+label = "Farms keep their full share"
+lean = 1
+outcome = "The harvest goes in. Factories along the Varn cut a shift each, and households get a hosepipe ban."
+effects = { rural = 6, economy = -2, workers = -3, business = -2 }
+set_flags = ["water_to_farms"]
+[dilemma.options.why]
+rural = "A harvest in a dry year."
+economy = "Factories running below capacity."
+workers = "Lost shifts and lost overtime."
+business = "Industry is told to wait its turn."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "Every cut shift is a family short of rent. The farms got the water last time too."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "Factories can catch up next year. A field that misses planting is a year lost."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "With the factories on short time, young workers from the river towns are moving to the capital looking for jobs."
+effects = { stability = -2, workers = -1 }
+
+[[dilemma.options]]
+label = "Industry keeps its share"
+lean = 2
+outcome = "The factories run full shifts. Across the valley, farmers plough in seed they can't water."
+effects = { economy = 4, business = 4, rural = -7 }
+set_flags = ["water_to_industry"]
+[dilemma.options.why]
+economy = "Production and exports hold up."
+business = "The state keeps its word to investors."
+rural = "A second failed harvest in three years."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "You'll be importing bread by spring, and the farms that close now won't reopen."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "Industry pays the wages and the taxes. Agriculture is four percent of the economy."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.6
+text = "Brush fires spread across the abandoned fields of the dry valley. Two villages are evacuated."
+effects = { rural = -2, stability = -2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["velorum_built"] }
+text = "Velorum gets its water. The Dorn farmers whose wells have dropped ten metres since it opened are furious."
+effects = { rural = -2, progressives = -2, business = 2 }
+
+[[dilemma.options]]
+label = "Households first; farms and industry share the cut"
+lean = -1
+outcome = "Every home gets its water. Farms and factories split a smaller allocation and both say they've been sacrificed."
+effects = { workers = 3, progressives = 2, stability = 2, rural = -4, business = -3, economy = -2 }
+set_flags = ["water_to_homes"]
+[dilemma.options.why]
+workers = "No hosepipe bans for families."
+progressives = "Drinking water before profit."
+stability = "Taps keep running across the country."
+rural = "Half a harvest."
+business = "Every plant on the Varn cuts production."
+economy = "A dry year with nobody at full capacity."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "You've managed to hurt both the farms and the factories. That's the worst of both."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "Drinking water and sanitation come first. Everything else is a business decision."
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "climate_plan"
+title = "A Plan for a Hotter Calder"
+advisor = "health"
+requires = { flags = ["water_crisis"], min_turn = 13 }
+weight = 25
+tags = ["environment", "economy", "arc:climate"]
+text = """
+Three dry summers and a hundred-year flood in four years. The climate scientists' report lands on your desk: Calder will be two degrees warmer by 2050, with the Varn losing a quarter of its flow. Dr. Lind wants a plan before the next summer, and every minister has a different one.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["oskel_dam"] }
+text = "The reservoir behind the Oskel dam is half full. Engineers say it could be raised to store more."
+
+[[dilemma.callbacks]]
+requires = { flags = ["managed_retreat"] }
+text = "The floodplain buyouts have already moved two thousand families. The report calls it the only adaptation Calder has done."
+
+[[dilemma.callbacks]]
+requires = { flags = ["water_metered"] }
+text = "Since the meters went in, household use in the capital has fallen by a fifth."
+
+[[dilemma.callbacks]]
+requires = { flags = ["water_to_industry"] }
+text = "Rural members of your own party say the farms were sacrificed last summer and want this plan to make it up to them."
+
+[[dilemma.callbacks]]
+requires = { flags = ["water_to_farms"] }
+text = "The factory towns along the Varn lost a shift a week last summer so the farms could water. Their unions want this plan to protect jobs first."
+
+[[dilemma.callbacks]]
+requires = { flags = ["water_to_homes"] }
+text = "Farmers and factory owners, who agree on almost nothing, have written a joint letter: neither will accept another summer of being cut first."
+
+[[dilemma.callbacks]]
+requires = { flags = ["capital_water_ban"] }
+text = "The capital's hotels and breweries are still counting the cost of the water ban, and their lobby wants a promise there won't be another."
+
+[[dilemma.callbacks]]
+requires = { flags = ["durmark_water"] }
+text = "Durmark has written to say that next summer's water will cost twice as much. Mira Castell thinks they've read the same report."
+
+[[dilemma.options]]
+label = "A carbon levy and a water-recycling law"
+lean = -2
+outcome = "Fuel and power carry a carbon levy from January, and every new building must recycle its grey water. The scientists applaud. The hauliers block a motorway."
+effects = { treasury = 2, progressives = 5, business = -5, workers = -2 }
+[dilemma.options.why]
+treasury = "Levy revenue, before any rebates."
+progressives = "Calder finally acts on the cause, not just the symptoms."
+business = "Higher energy costs and new building rules."
+workers = "Petrol and heating bills rise."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "A levy on diesel is a levy on every lorry driver and every commuter without a train."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "Every other plan treats the symptoms. This one treats the disease."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "Hauliers and farmers' co-ops drive tractors and lorries into the capital in protest at the fuel levy."
+effects = { stability = -2, rural = -2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["desal_plant"] }
+text = "The levy lands hardest on the desalination plant at Selm, which burns gas around the clock."
+effects = { treasury = -2 }
+
+[[dilemma.options]]
+label = "Adapt only: firebreaks, cooling centres, hardy crops"
+lean = 1
+outcome = "The state funds firebreaks, cooling centres and drought-hardy seed. Nobody's bills go up. The report's authors call it 'buying umbrellas for a rising sea'."
+effects = { treasury = -4, rural = 4, stability = 2, progressives = -4 }
+[dilemma.options.why]
+treasury = "Grants for seed, firebreaks and cooling centres."
+rural = "Help for the farms, without new taxes."
+stability = "Practical measures people can see."
+progressives = "Coping with the heat instead of cutting emissions."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "Cooling centres are where we'll be counting the heat deaths in ten years."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "Calder is half a percent of the world's emissions. Our farmers need seed that grows, not a levy."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.5
+text = "A wildfire in the dry hills above the Varn burns for nine days. The firebreaks held at the villages, but not at the forest."
+effects = { rural = -2, stability = -1 }
+
+[[dilemma.options]]
+label = "Dam a second valley for a new reservoir"
+lean = 0
+outcome = "Surveyors start work on a reservoir in the Lesk valley, enough to see the capital through five dry summers. The Lesk farmers start a campaign."
+effects = { treasury = -5, economy = 3, workers = 2, rural = -3 }
+[dilemma.options.why]
+treasury = "A second great reservoir."
+economy = "Water security for industry and the capital."
+workers = "Construction jobs for a decade."
+rural = "Another valley drowned for the cities."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Another compulsory purchase of a whole valley. The courts haven't finished with the last one."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "Storage is the one thing that works whatever the climate does. Build it once and it's there."
+[[dilemma.options.callbacks]]
+requires = { flags = ["oskel_dam"] }
+text = "Raising the existing dam at Oskel does half the job, at half the cost."
+effects = { treasury = 2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["wetlands_restored"] }
+text = "The groups who cheered the restored wetlands feel betrayed by a new dam."
+effects = { progressives = -3 }
