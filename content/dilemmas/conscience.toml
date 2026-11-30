@@ -287,7 +287,7 @@ requires = { min_turn = 5 }
 weight = 9
 tags = ["health", "arc:conscience"]
 text = """
-There is one course of a new antiviral in Calder, and the next shipment is six weeks away. Two patients will die without it: Mila, eight, and Dr. Hana Elm, who caught the infection running an intensive-care ward. Her colleagues say she will save dozens if she lives. Mila's father says nobody gets to weigh his daughter.
+There is one course of a new antiviral in Calder, and the next shipment is six weeks away. Two patients will die without it: Mila, eight, and Dr. Hana Elm, who caught the infection running an intensive-care ward. Her colleagues say she will save dozens if she lives. Mila's father says no one has the right to decide his daughter's life is worth less than a doctor's.
 """
 
 [[dilemma.callbacks]]
@@ -295,7 +295,7 @@ requires = { flags = ["fever_wave"] }
 text = "Since the fever wave, Calder has lost a fifth of its intensive-care doctors. Hana Elm trained most of the ones who are left."
 [[dilemma.callbacks]]
 requires = { flags = ["raske_unit"] }
-text = "The dose is being held at the Raske Unit. Edvin Raske has offered to pay for an emergency shipment, if it is named after his daughter."
+text = "The dose is being held at the Raske Unit, the transplant ward Edvin Raske paid for. He offers to fly in a second dose at his own expense, if the government thanks him for it in public."
 
 [[dilemma.options]]
 label = "Give it to the child"
@@ -323,7 +323,7 @@ effects = { stability = -2, workers = -1 }
 [[dilemma.options]]
 label = "Give it to the doctor"
 lean = 1
-outcome = "Hana Elm is back on the ward in a month. Mila dies on a Tuesday. Her father gives one interview, and it is enough."
+outcome = "Hana Elm is back on the ward in a month. Mila dies on a Tuesday. Her father goes on television to ask why his daughter was worth less than a doctor, and the whole country hears him."
 effects = { stability = 2, rural = 1, workers = -2, press = -2 }
 [dilemma.options.why]
 stability = "The hospitals keep the doctor who holds them together."
@@ -341,7 +341,7 @@ text = "So a doctor's life is worth more than a docker's daughter's. That's what
 [[dilemma.options.delayed]]
 in_turns = 4
 chance = 0.5
-text = "Mila's father starts a campaign called 'Weighed'. It asks every candidate one question: who would you have let die?"
+text = "Mila's father starts a campaign called 'Worth Less'. It asks every candidate one question: whose child would you have let die?"
 effects = { workers = -2, progressives = -1 }
 
 [[dilemma.options]]
