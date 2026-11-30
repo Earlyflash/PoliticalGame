@@ -1,0 +1,423 @@
+# ARC: Digital. Hackers, deepfakes and data. A ransomed health service asks
+# who did it; a faked video asks who polices the truth; a cheap algorithm
+# asks who gets watched. Flags: paid_ransom, hacked_back, named_durmark,
+# cyber_retaliation, disinfo_law, fraud_algorithm.
+
+[[dilemma]]
+id = "ransom_note"
+title = "The Ransom Note"
+advisor = "health"
+tags = ["security", "health", "arc:digital"]
+requires = { min_turn = 2 }
+text = """
+At 3 a.m. every screen in the national health records system went black, then showed a note from a group calling itself Grey Lantern: two million in untraceable currency, or the records stay locked and start leaking. Hospitals are back on paper. Two dialysis units have already turned patients away.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["surveillance"] }
+text = "The services you gave everyone's encryption keys to were locked out of the health system like everyone else. Grey Lantern's note mentions that, too."
+[[dilemma.callbacks]]
+requires = { flags = ["fraud_algorithm"] }
+text = "The stolen files include the benefits data the fraud algorithm runs on. Every flagged family's file is in Grey Lantern's hands."
+
+[[dilemma.options]]
+label = "Pay quietly"
+lean = 0
+outcome = "The money moves through three brokers in a night. By morning the screens come back. Nobody outside the room is told."
+effects = { treasury = -5, stability = 3, workers = 2 }
+set_flags = ["paid_ransom"]
+followup = "who_did_it"
+followup_in = 3
+[dilemma.options.why]
+treasury = "Two million, plus the brokers and the forensic firm to check nothing was left behind."
+stability = "Hospitals are working again within a day."
+workers = "Nurses and porters go back to normal shifts instead of running paper wards."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "Every day on paper is a dialysis patient sent home. Pay it."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "We would be funding their next attack, and every other gang will read the price list."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.5
+text = "A broker talks. The headline is that the government paid criminals, and kept it secret."
+effects = { press = -6, progressives = -1 }
+[[dilemma.options.delayed]]
+in_turns = 7
+chance = 0.3
+text = "Grey Lantern is back, this time in the tax office. They know Calder pays."
+effects = { treasury = -3, economy = -2 }
+
+[[dilemma.options]]
+label = "Refuse and rebuild"
+lean = 0
+outcome = "You go on air and say Calder does not pay ransoms. Engineers start rebuilding from backups that are six weeks old."
+effects = { stability = -5, standing = 3, treasury = -2 }
+followup = "who_did_it"
+followup_in = 3
+[dilemma.options.why]
+stability = "Weeks of cancelled operations and lost test results."
+standing = "Allies quote your broadcast; refusing to pay is what they ask of everyone."
+treasury = "Rebuilding the system costs nearly as much as the ransom would have."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "Paying sets a price on every system we run. Rebuilding is a one-off."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "Principles are cheap from here. I have patients who can't wait six weeks."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.4
+text = "Grey Lantern publishes ten thousand patient records out of spite. Some are psychiatric notes."
+effects = { press = -4, progressives = -2 }
+
+[[dilemma.options]]
+label = "Let the services hack back"
+lean = 2
+outcome = "The cyber unit gets the order it has wanted for years. Within two days Grey Lantern's servers go dark, and the health system's keys come with them."
+effects = { military = 4, stability = 2, standing = -3, progressives = -3 }
+set_flags = ["hacked_back"]
+followup = "who_did_it"
+followup_in = 3
+[dilemma.options.why]
+military = "The security services finally get to use their offensive tools."
+stability = "The system is back quickly and the public likes the story."
+standing = "Allies are uneasy: the servers sat in three neutral countries."
+progressives = "Nobody voted on Calder starting to attack other people's networks."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "We have the tools and the people. Let them do their jobs."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "Those servers were in countries we need. I'll be apologising for this for a year."
+[[dilemma.options.delayed]]
+in_turns = 5
+chance = 0.35
+text = "Part of the cyber unit's tool turns up for sale online. Someone uses it on the Varn water works."
+effects = { economy = -3, stability = -3 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "who_did_it"
+title = "Who Did It?"
+advisor = "interior"
+followup_only = true
+tags = ["security", "foreign", "arc:digital"]
+text = """
+Intelligence traced Grey Lantern to an office block in Durmark's capital, rented by a front company with links to Durmark's military. The analysts are sure. They cannot show their evidence without burning the sources who found it. Durmark denies everything.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["paid_ransom"] }
+text = "Analysts think some of the ransom you paid went straight to Durmark's military budget."
+[[dilemma.callbacks]]
+requires = { flags = ["hacked_back"] }
+text = "Durmark says Calder attacked it first, and is showing reporters the damage from your counterattack."
+[[dilemma.callbacks]]
+requires = { flags = ["durmark_standoff"] }
+text = "With troops still facing each other on the border, every word you say will be read as a threat."
+[[dilemma.callbacks]]
+requires = { flags = ["durmark_appeased"] }
+text = "Durmark's hawks say this proves your earlier concessions bought nothing."
+
+[[dilemma.options]]
+label = "Accuse Durmark publicly"
+lean = 1
+outcome = "You name Durmark from the podium. Its ambassador walks out of the briefing room in front of the cameras."
+effects = { military = 3, workers = 2, standing = -3 }
+set_flags = ["named_durmark"]
+[dilemma.options.why]
+military = "The services feel their work has been backed in public."
+workers = "Voters like a government that names who attacked their hospitals."
+standing = "Without evidence to show, allies hesitate to back you."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "If we don't name them, they'll do it again."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "An accusation we can't prove is a gift to Durmark. They get to play the victim."
+[[dilemma.options.callbacks]]
+requires = { flags = ["durmark_channel"] }
+text = "Because you went public, the quiet channel to Durmark's foreign ministry goes silent."
+effects = { standing = -2 }
+
+[[dilemma.options]]
+label = "Brief allies, attribute together later"
+lean = -1
+outcome = "Mira Castell shows the evidence privately to six capitals. In four months, they promise, a joint statement."
+effects = { standing = 4, military = -2, press = -2 }
+[dilemma.options.why]
+standing = "Allies appreciate being trusted with sources."
+military = "The services see four months of silence as weakness."
+press = "Journalists know who did it and wonder why you won't say."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "Seven countries saying it is a fact. One country saying it is an opinion."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "Four months is a long time to let them think they got away with it."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.6
+text = "The joint statement comes out. Durmark is named by seven governments at once."
+effects = { standing = 2, stability = 1 }
+
+[[dilemma.options]]
+label = "Say nothing, harden defences"
+lean = 0
+outcome = "No accusation, no statement. The budget gets a new line for cyber defence, and the rest stays secret."
+effects = { treasury = -4, press = -2, stability = 3 }
+[dilemma.options.why]
+treasury = "New defences for every ministry and hospital."
+press = "Silence looks to the papers like you don't know who did it."
+stability = "Systems are visibly tougher; the next attack bounces off."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Nobody votes on attribution. They vote on whether the hospitals work."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "Defending every system at once is the most expensive way to do this."
+
+[[dilemma.options]]
+label = "Retaliate in secret"
+lean = 2
+outcome = "Durmark's rail signalling fails for a weekend. Nobody in Calder says a word about it."
+effects = { military = 4, standing = -2, stability = -1 }
+set_flags = ["cyber_retaliation"]
+[dilemma.options.why]
+military = "The services are given a free hand."
+standing = "Allies' intelligence services know exactly who did it."
+stability = "Durmark's state media promises a reply."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "They'll understand this message. That's the point of it."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "A secret act of war with no vote and no oversight. I want to know where that stops."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.35
+text = "A Durmark newspaper prints the Calder cyber unit's internal codenames. The secret is out."
+effects = { standing = -5, press = -3 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["hacked_back"] }
+text = "Because Calder already hacked back once, Durmark treats this as a pattern and hits back at the ports."
+effects = { economy = -3 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "deepfake"
+title = "The Deepfake"
+advisor = "labour"
+tags = ["media", "rights", "arc:digital"]
+requires = { min_turn = 4 }
+text = """
+Four days before the Halden by-election, a video of Petra Halloran laughing about "lazy strikers" has been seen two million times. She never said it; the lab says it is fake. The platforms say it does not break their rules. Your candidate's lead is shrinking.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["named_durmark"] }
+text = "Durmark state channels are sharing the video. Analysts call it payback for your accusation."
+[[dilemma.callbacks]]
+requires = { flags = ["cyber_retaliation"] }
+text = "The video first appeared on accounts the cyber unit links to Durmark. They have not forgotten their rail network."
+
+[[dilemma.options]]
+label = "Order the platforms to remove it"
+lean = 1
+outcome = "Under emergency powers, the video comes down within hours. Copies stay up on smaller sites, along with a new clip about censorship."
+effects = { workers = 3, press = -4, progressives = -4 }
+confidence = { labour = 4 }
+[dilemma.options.why]
+workers = "The lie about the minister is stopped before the vote."
+press = "Editors see the government deciding what can be shown."
+progressives = "Civil liberties groups call it censorship, even of a fake."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "It's a forgery of my face and my voice. Take it down."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Emergency powers for a by-election. Next time someone will use them on something true."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.4
+text = "A platform cites your order when it removes footage of a real police charge at a protest."
+effects = { progressives = -3, press = -2 }
+
+[[dilemma.options]]
+label = "Rebut it and let it run"
+lean = 0
+outcome = "Halloran does a live interview with the forensic lab beside her. Some people believe her, but the video keeps spreading."
+effects = { workers = -3, press = 2 }
+confidence = { labour = -5 }
+[dilemma.options.why]
+workers = "Many union members saw the fake and not the rebuttal."
+press = "Journalists respect a government that answers with evidence."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "A fight about censorship lasts longer than a fake video."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "Two million people heard me insult them. A rebuttal won't reach half of them."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.5
+text = "Your candidate loses Halden by four hundred votes."
+effects = { stability = -2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["named_durmark"] }
+text = "Because Durmark is amplifying it, the fake spreads further than any rebuttal."
+effects = { workers = -2 }
+
+[[dilemma.options]]
+label = "Rush through a disinformation law"
+lean = -1
+outcome = "Platforms must label or remove proven fakes within a day, or pay heavy fines. It passes before the by-election."
+effects = { business = -3, press = -2, workers = 3, stability = 2, treasury = -1 }
+set_flags = ["disinfo_law"]
+[dilemma.options.why]
+business = "Platforms and advertisers face new costs and new fines."
+press = "Journalists worry about who decides what counts as 'proven'."
+workers = "The fake gets a warning label before polling day."
+stability = "People feel someone is finally in charge of the information mess."
+treasury = "A new regulator to staff."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "A law with a court test is better than an emergency order."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "Every tech firm in Calder will add this to its list of reasons to move abroad."
+[[dilemma.options.delayed]]
+in_turns = 5
+chance = 0.35
+text = "The first prosecution under the disinformation law is against a satirist. The case collapses, loudly."
+effects = { press = -4, progressives = -2 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "data_for_safety"
+title = "The Algorithm"
+advisor = "finance"
+tags = ["economy", "rights", "arc:digital"]
+requires = { min_turn = 3 }
+text = """
+Orrin Analytics offers a system that predicts benefit fraud and street crime from data the state already holds. Its pilot found three times more fraud than human inspectors did. It cannot explain why it flags anyone, and the company will not show its code.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["disinfo_law"] }
+text = "Campaigners who fought your disinformation law see a pattern: first speech, now data."
+
+[[dilemma.options]]
+label = "Sign it for fraud and crime"
+lean = 2
+outcome = "The contract is signed. By the end of the quarter, ten thousand households have a letter asking them to explain themselves."
+effects = { treasury = 6, stability = 2, progressives = -6, workers = -3 }
+set_flags = ["fraud_algorithm"]
+[dilemma.options.why]
+treasury = "Fraud recovered and fewer inspectors needed."
+stability = "Police target patrols where the system says crime will happen."
+progressives = "A secret algorithm deciding who gets watched."
+workers = "The letters land mostly in poorer streets."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "Three times the fraud found at a quarter of the cost. I can't argue with that."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "If nobody can explain why someone was flagged, nobody can appeal it."
+[[dilemma.options.delayed]]
+in_turns = 5
+chance = 0.5
+text = "The system wrongly flagged two thousand families, most of them recent migrants. Some lost their benefits for months."
+effects = { workers = -4, press = -4 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["disinfo_law"] }
+text = "Because of the disinformation law, campaigners call this the second step to a watched society."
+effects = { progressives = -2 }
+
+[[dilemma.options]]
+label = "Fraud only, with a human check"
+lean = 0
+outcome = "The algorithm suggests; an inspector decides. Most of the savings survive, and so does an appeal process."
+effects = { treasury = 2, progressives = -1 }
+set_flags = ["fraud_algorithm"]
+[dilemma.options.why]
+treasury = "Some fraud recovered, but each flag costs an inspector's time."
+progressives = "Still a black box, even with a person at the end."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Most of the money, and an answer for every journalist who asks."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "Inspectors under pressure will sign whatever the machine says. My members know how that goes."
+[[dilemma.options.delayed]]
+in_turns = 6
+chance = 0.3
+text = "Inspectors approve nine in ten of the system's flags without reading them, and an audit says so."
+effects = { press = -3, workers = -2 }
+
+[[dilemma.options]]
+label = "Build an open one in public"
+lean = -1
+outcome = "The civil service will build its own system, with published code and an independent audit. It will take a year."
+effects = { treasury = -4, progressives = 3, stability = 2, business = -3 }
+[dilemma.options.why]
+treasury = "A year of building what you could have bought."
+progressives = "Open code that anyone can check."
+stability = "People trust a system they can see inside."
+business = "Orrin and its investors say Calder is closed to new technology."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "If the state is going to judge people by a formula, the formula should be public."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "A year of building, and fraud carries on the whole time."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.4
+text = "The in-house system is late and over budget, like most of them."
+effects = { treasury = -2 }
+
+[[dilemma.options]]
+label = "Reject it"
+lean = -2
+outcome = "No algorithm. The inspectors carry on with clipboards."
+effects = { progressives = 4, treasury = -2, business = -2 }
+[dilemma.options.why]
+progressives = "No black box judging people."
+treasury = "Fraud you could have caught carries on."
+business = "Investors see a country that turns down technology."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "My members are the ones who'd get the letters. Good."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "The police wanted the crime half of this. You've sent them back to guessing."
