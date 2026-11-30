@@ -195,8 +195,13 @@ pub(crate) fn changes_row(ui: &mut egui::Ui, content: &Content, fx: &Effects, hi
     });
 }
 
+/// Widest a report or game-over card gets.
+pub(crate) const CARD_WIDTH: f32 = 720.0;
+/// Widest the dilemma card gets: it holds the whole cabinet.
+pub(crate) const DILEMMA_WIDTH: f32 = 1000.0;
+
 pub(crate) fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
-    card_sized(ui, 720.0, 28.0, add);
+    card_sized(ui, CARD_WIDTH, 28.0, add);
 }
 
 /// A centred card at most `max_width` wide with `margin` inside.

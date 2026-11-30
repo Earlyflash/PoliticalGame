@@ -2,7 +2,7 @@
 # long enough turns disloyal (the sim sets disloyal_<id>); one who stays
 # content becomes a loyal ally (loyal_<id>). See [cabinet] in world.toml.
 # Flags: fiscal_rule, union_seat (read by budget_review), party_vote,
-# leak_hunt, vos_took_fall.
+# leak_hunt, vos_took_fall, winter_plan, leadership_won.
 
 [[dilemma]]
 id = "finance_briefing"
@@ -19,6 +19,12 @@ Three papers carry the same anonymous line this morning: a 'senior cabinet sourc
 [[dilemma.callbacks]]
 requires = { flags = ["vos_took_fall"] }
 text = "Moravec has watched Amara Vos take a fall for you. She has let it be known that she does not intend to be next."
+[[dilemma.callbacks]]
+requires = { flags = ["winter_plan"] }
+text = "She dates it, privately, to the night you gave Lind his winter money without asking the Treasury."
+[[dilemma.callbacks]]
+requires = { flags = ["leadership_won"] }
+text = "You won the leadership contest Fenn's friends forced on you. Moravec voted for you, and wants you to remember it."
 
 [[dilemma.options]]
 label = "Sack her"
@@ -208,6 +214,9 @@ text = "With your leak inquiry still running, half the cabinet assumes their pho
 [[dilemma.callbacks]]
 requires = { flags = ["party_vote"] }
 text = "She abstained in the party confidence vote, and everyone noticed."
+[[dilemma.callbacks]]
+requires = { flags = ["leadership_won"] }
+text = "Ashby's challengers counted on the unions in the leadership contest, and lost. Halloran has decided the unions need a louder voice inside the government instead."
 
 [[dilemma.options]]
 label = "Give the unions a seat at the budget table"
@@ -352,3 +361,205 @@ text = "Fix the rule, not just the headline. Then no office can make that call a
 advisor = "interior"
 stance = "against"
 text = "Independent prosecutors answer to nobody, including when they come after the police for doing their jobs."
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "lind_open_letter"
+title = "Lind Signs the Letter"
+advisor = "chief_of_staff"
+requires = { flags = ["disloyal_health"], not_flags = ["resigned_health"] }
+once = false
+cooldown = 6
+weight = 30
+tags = ["cabinet", "health", "arc:agendas"]
+text = """
+Three thousand doctors have signed an open letter saying Calder's hospitals are 'one bad winter from collapse'. The four hundredth name on it is Dr. Oskar Lind, your own Minister of Health. He says he signed as a doctor, not a minister. The papers have decided that is not a distinction.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["fiscal_rule"] }
+text = "The letter quotes Moravec's borrowing cap by its section number. Lind helped them find it."
+[[dilemma.callbacks]]
+requires = { flags = ["resigned_chief_of_staff"] }
+text = "With Aldo Fenn gone, nobody in your office saw this coming. Fenn would have."
+
+[[dilemma.options]]
+label = "Fund the winter plan he wants"
+lean = -2
+outcome = "You find the money for two thousand extra winter beds. Lind thanks you on the steps of a children's hospital and, for the first time in months, means it."
+effects = { treasury = -5, progressives = 3, workers = 2, stability = 1 }
+confidence = { health = 30, finance = -10 }
+clear_flags = ["disloyal_health"]
+set_flags = ["winter_plan"]
+[dilemma.options.why]
+treasury = "Two thousand beds, staffed, for four months."
+progressives = "A government that listened to the doctors."
+workers = "Nurses get the overtime they were promised."
+stability = "No winter-crisis headlines, for now."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "Every winter we decide in advance how many people wait on trolleys. This year, decide fewer."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "A minister signs a letter and gets his budget. Every department head will have read that lesson by lunchtime."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.35
+text = "Because of the winter plan, Lind's beds open, and the nurses to staff them are poached from care homes. Three homes close a wing."
+effects = { rural = -3, progressives = -1 }
+
+[[dilemma.options]]
+label = "Sack him"
+lean = 1
+outcome = "Lind is out by the evening news. He goes straight back to his old hospital and gives his first interview in scrubs."
+effects = { press = 2, progressives = -4, workers = -2 }
+confidence = { health = -100 }
+[dilemma.options.why]
+press = "No minister campaigns against their own government."
+progressives = "A doctor sacked for warning about the wards."
+workers = "Health unions take it personally."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "A minister who signs open letters against the government has already left it. Make it official."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "Sack the doctor and the nurses' union will ballot by Friday. I'm the one who has to settle that."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.4
+text = "Because you sacked Lind, the junior doctors walk out for two days in his name. Waiting lists grow by a week."
+effects = { stability = -2, workers = -2 }
+
+[[dilemma.options]]
+label = "Publish every ward's waiting times"
+lean = 1
+outcome = "You publish waiting times for every ward in Calder, best to worst. The debate moves from 'collapse' to which hospitals are badly run, which is not quite where Lind wanted it."
+effects = { press = 3, stability = -2, rural = -2 }
+confidence = { health = -10 }
+[dilemma.options.why]
+press = "Data, not slogans: the papers love a league table."
+stability = "Some of the worst wards are genuinely frightening."
+rural = "The small country hospitals sit at the bottom of the table."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Put the numbers out. If the system is failing, people should see where; if it isn't, the letter falls apart."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "against"
+text = "A league table sends every patient who can travel to the top ten hospitals, and leaves the bottom ten with the ones who can't."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.3
+text = "Because the ward tables were published, two rural hospitals lose their consultants to city trusts. Neither can recruit replacements."
+effects = { rural = -3, workers = -1 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "fenn_files"
+title = "Fenn's Files"
+advisor = "justice"
+requires = { flags = ["disloyal_chief_of_staff"], not_flags = ["resigned_chief_of_staff"] }
+once = false
+cooldown = 6
+weight = 30
+tags = ["cabinet", "arc:agendas"]
+text = """
+Your Chief of Staff, Aldo Fenn, has been seen three times this month with Corin Ashby, the backbencher collecting signatures for a leadership challenge. Fenn has read every memo you have written since you took office. Ashby says he needs twelve more names.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["party_vote"] }
+text = "You already made the party vote on you once. Ashby is betting it will not want to do it again."
+[[dilemma.callbacks]]
+requires = { flags = ["leak_hunt"] }
+text = "Fenn helped run your leak inquiry. He knows which phones it read, and whose."
+
+[[dilemma.options]]
+label = "Fire him and lock his files"
+lean = 1
+outcome = "Security walks Fenn out of the building at six in the evening. His passes are cancelled, his laptop is kept, and his memory is not."
+effects = { press = -3, stability = 1 }
+confidence = { chief_of_staff = -100 }
+[dilemma.options.why]
+press = "'Leader purges own office.'"
+stability = "Ashby loses his best source inside the building."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "A man meeting your rival should not hold your diary or your safe. This is basic security."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "Sacking him tells the markets a leadership fight is real. Spreads widen on rumours like that."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.45
+text = "Because you fired Fenn, his memoir is serialised over a long weekend. Chapter three is about your first budget."
+effects = { press = -5, stability = -2 }
+
+[[dilemma.options]]
+label = "Bring him back with a seat in cabinet"
+lean = 0
+outcome = "Fenn becomes Minister without Portfolio and keeps the office next to yours. Ashby's signature count stops at fifty-eight."
+effects = { press = -2, progressives = -2, stability = 2 }
+confidence = { chief_of_staff = 30 }
+clear_flags = ["disloyal_chief_of_staff"]
+[dilemma.options.why]
+press = "'Rewarded for disloyalty.'"
+progressives = "Another unelected fixer with a ministerial car."
+stability = "The challenge loses its man on the inside."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "I was never against you. I was against being ignored. Give me a seat and I'll prove the difference."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "You'd be paying the man who holds your secrets to keep holding them. That isn't loyalty. It's a retainer."
+
+[[dilemma.options]]
+label = "Call the leadership contest yourself"
+lean = 0
+outcome = "You call a contest before Ashby has his names. He has to run unprepared, and loses two to one. Fenn rings to congratulate you before the result is announced."
+effects = { stability = -2, press = 3 }
+confidence = { chief_of_staff = 10 }
+clear_flags = ["disloyal_chief_of_staff"]
+set_flags = ["leadership_won"]
+[dilemma.options.why]
+stability = "Three weeks of a governing party campaigning against itself."
+press = "Leaders who call their critics' bluff make good copy."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "Settle it in the open. The members are with you, and the unions will make sure they turn out."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "A month of leadership contest is a month when no foreign capital will sign anything with us."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.3
+text = "Because of the leadership contest, Ashby's supporters sulk on the backbenches and vote down a minor bill to make the point."
+effects = { stability = -2 }
+
+[[dilemma.options]]
+label = "Let him think you haven't noticed"
+lean = 0
+outcome = "You keep Fenn close and give him nothing he can use. It is exhausting, and the briefings he sees get very short."
+effects = { stability = -2, press = -1 }
+[dilemma.options.why]
+stability = "Your own office works around its chief."
+press = "Ashby's camp starts hinting at what Fenn knows."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "Diplomats do this every day. Keep him close, say little, and let Ashby wonder why the leaks have dried up."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "You are describing a counter-intelligence operation run against your own chief of staff, by you, without staff. It will fail."
