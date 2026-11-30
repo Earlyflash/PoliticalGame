@@ -2,7 +2,7 @@
 //! never the rules, and saves and replays remember which one was played.
 
 use sim::validate::{Severity, validate};
-use sim::{Content, Game, SaveGame, Scenario};
+use sim::{Content, Difficulty, Game, SaveGame, Scenario};
 use std::sync::Arc;
 
 fn content() -> Content {
@@ -31,6 +31,9 @@ fn the_shipped_scenarios_load_and_validate() {
     let ids: Vec<&str> = c.scenarios.iter().map(|s| s.id.as_str()).collect();
     assert_eq!(ids[0], "fresh_mandate", "the default comes first");
     assert!(ids.contains(&"steady_start"), "an easier start exists");
+    assert_eq!(c.scenarios[0].difficulty, Difficulty::Normal);
+    let easy = c.scenario_def("steady_start").unwrap();
+    assert_eq!(easy.difficulty, Difficulty::Easy);
     for id in ids {
         let applied = c.with_scenario(id).expect("scenario applies");
         let errors: Vec<_> = validate(&applied)
@@ -139,4 +142,31 @@ fn the_validator_rejects_bad_scenarios() {
         errors.iter().any(|e| e.contains("never read")),
         "{errors:?}"
     );
+}
+
+#[test]
+fn a_hard_or_easy_scenario_must_change_something() {
+    let mut c = content();
+    c.set_scenarios(vec![Scenario {
+        id: "fake_hard".into(),
+        name: "Fake hard".into(),
+        description: "Says hard, changes nothing.".into(),
+        difficulty: Difficulty::Hard,
+        ..Scenario::default()
+    }]);
+    let errors: Vec<String> = validate(&c)
+        .into_iter()
+        .filter(|i| i.severity == Severity::Error && i.location == "scenario 'fake_hard'")
+        .map(|i| i.message)
+        .collect();
+    assert!(
+        errors.iter().any(|e| e.contains("overrides nothing")),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn an_unknown_difficulty_is_rejected_at_load() {
+    let bad = "id = \"x\"\nname = \"X\"\ndescription = \"x\"\ndifficulty = \"brutal\"\n";
+    assert!(toml::from_str::<Scenario>(bad).is_err());
 }

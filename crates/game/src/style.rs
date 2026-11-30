@@ -47,6 +47,9 @@ pub(crate) struct Palette {
     pub rule: Color32,
     pub margin: Color32,
     pub ink_echo: Color32,
+    /// Party colours on election charts: yours first, then the opposition
+    /// in content order (colours repeat past the end).
+    pub parties: [Color32; 5],
 }
 
 impl Palette {
@@ -79,6 +82,13 @@ impl Palette {
         rule: Color32::from_rgb(176, 196, 214),
         margin: Color32::from_rgb(214, 120, 110),
         ink_echo: Color32::from_rgb(40, 66, 130),
+        parties: [
+            Color32::from_rgb(247, 196, 106),
+            Color32::from_rgb(214, 96, 110),
+            Color32::from_rgb(96, 150, 220),
+            Color32::from_rgb(150, 176, 78),
+            Color32::from_rgb(110, 206, 176),
+        ],
     };
 
     /// Hook for the colourblind option (#63): good/bad become blue/orange,

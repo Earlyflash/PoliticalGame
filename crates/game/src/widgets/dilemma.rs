@@ -57,8 +57,15 @@ pub(crate) fn dilemma_card(
             }
         }
         ui.add_space(10.0);
-        let lines = room_lines(game, &options, selected, briefer.map(|a| a.id.as_str()));
-        cabinet_room(ui, game, portraits, &lines);
+        let briefer_id = briefer.map(|a| a.id.as_str());
+        let lines = room_lines(game, &options, selected, briefer_id);
+        // Every option's speeches, so the room keeps one height for the
+        // whole dilemma instead of jumping as the selection changes.
+        let alternatives: Vec<_> = options
+            .iter()
+            .map(|&(i, _)| room_lines(game, &options, Some(i), briefer_id))
+            .collect();
+        cabinet_room(ui, game, portraits, &lines, &alternatives);
         ui.add_space(10.0);
         option_list(ui, game, portraits, &options, view, &mut selected);
         picked = decide(ui, &options, selected);

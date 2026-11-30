@@ -1,0 +1,198 @@
+# ARC: Calder Post. Branch managers were jailed for shortfalls that the
+# Post's Ledger accounts system invented. Flags: blanket_pardon,
+# post_execs_charged (read by vos_shield in cabinet.toml).
+
+[[dilemma]]
+id = "ledger_convictions"
+title = "The Ledger Convictions"
+advisor = "justice"
+requires = { min_turn = 3 }
+weight = 12
+tags = ["justice", "scandal", "arc:post"]
+text = """
+A television drama about Calder Post has the country in tears. Over fifteen years, more than four hundred branch managers were convicted of theft on evidence from Ledger, the Post's accounts system. Ledger was faulty and invented the missing money. Some of them went to prison, and some have since died. The appeal courts are clearing them one slow case at a time.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["vos_took_fall"] }
+text = "Amara Vos has already taken one hit for leaning on prosecutors. She would rather not be seen leaning on judges."
+
+[[dilemma.options]]
+label = "Quash every conviction by law"
+lean = -1
+outcome = "Parliament clears all four hundred names in one afternoon. Old women cry on the steps of the courthouse. The Bar Council calls it the end of judicial independence."
+effects = { press = 4, workers = 3, stability = -4, treasury = -4 }
+set_flags = ["blanket_pardon"]
+followup = "ledger_inquiry"
+followup_in = 4
+[dilemma.options.why]
+press = "The fastest justice Calder has ever seen, and every channel films it."
+workers = "Branch managers were shopkeepers and clerks; their neighbours feel vindicated."
+stability = "Parliament has overruled the courts, and lawyers say so loudly."
+treasury = "Cleared convictions open the door to damages claims."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "The public decided this the night the drama aired. Catch up with them."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Some of those four hundred really did steal. A law can't tell them apart; a court can. My judges will not forgive this."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.4
+text = "A cleared branch manager is found to have been skimming cash for years, Ledger or no Ledger. He gives a television interview thanking Parliament."
+effects = { press = -5, stability = -1 }
+
+[[dilemma.options]]
+label = "Speed up the appeals, case by case"
+lean = 1
+outcome = "You fund extra appeal judges and a fast-track list. Each case is still heard on its merits. Each still takes months."
+effects = { stability = 3, treasury = -2, press = -3, workers = -1 }
+followup = "ledger_inquiry"
+followup_in = 4
+[dilemma.options.why]
+stability = "The courts keep the last word, and the legal world notices."
+treasury = "Extra judges and court time."
+press = "'Still waiting': the campaigners get a new slogan."
+workers = "Families watching the queue see the same delay with a new name."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Give me the judges and I'll clear the innocent properly, so nobody can ever say they weren't."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "Every month, another one of them dies on the waiting list, on camera. That is our story now."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.5
+text = "Edda Marsh, who ran the Holtby branch for thirty years, dies three weeks before her appeal hearing. Her daughter reads the court's letter on the evening news."
+effects = { press = -5, progressives = -3 }
+
+[[dilemma.options]]
+label = "Pay compensation now, appeals later"
+lean = -2
+outcome = "Every claimant gets an interim payment within the quarter, whatever their case status. The appeals carry on behind it."
+effects = { treasury = -6, workers = 4, progressives = 3 }
+followup = "ledger_inquiry"
+followup_in = 4
+[dilemma.options.why]
+treasury = "Hundreds of interim payments, with no court yet saying who is owed."
+workers = "Money in the hands of people who lost their homes."
+progressives = "Putting the victims before the paperwork."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "They lost their shops and their houses. Pay them while they're alive to spend it."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "We'd be paying before anyone has assessed a single claim. I can't put a number on that, and neither can you."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.3
+text = "Auditors find that dozens of interim payments went to people who were never Calder Post managers at all."
+effects = { treasury = -3, press = -2 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "ledger_inquiry"
+title = "Who Knew About Ledger"
+advisor = "chief_of_staff"
+followup_only = true
+weight = 30
+tags = ["justice", "scandal", "arc:post"]
+text = """
+The Ledger inquiry has its smoking gun. Calder Post's board was told the system was faulty eleven years ago, and kept prosecuting. So was Ruth Halvard, then Communications Minister, from your own party. She still chairs the party's fundraising committee.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["blanket_pardon"] }
+text = "Because you cleared everyone by law, the board's lawyers argue that nobody was ever proven innocent, so nobody was ever wrongly prosecuted."
+[[dilemma.callbacks]]
+requires = { flags = ["dorn_coverup"] }
+text = "A committee member asks, pointedly, whether burying inconvenient reports is a habit of this government."
+
+[[dilemma.options]]
+label = "Refer the board and Halvard to prosecutors"
+lean = -1
+outcome = "Police interview the former board and Ruth Halvard under caution. Half your backbenchers stop returning your calls."
+effects = { press = 4, progressives = 3, stability = -3, business = -2 }
+set_flags = ["post_execs_charged"]
+[dilemma.options.why]
+press = "Nobody expected a government to hand over one of its own."
+progressives = "Accountability that reaches the top."
+stability = "The party is at war with itself over Halvard."
+business = "Boards across Calder read it as open season on directors."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "The evidence is there. If we don't send it, the inquiry will, and we'll look like we sat on it."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "Halvard raised half the money for the last campaign. You'll need the people she raised it from."
+
+[[dilemma.options]]
+label = "Let the inquiry finish first"
+lean = 0
+outcome = "You say the inquiry must be allowed to finish. It expects to report in two years."
+effects = { stability = 2, press = -3 }
+[dilemma.options.why]
+stability = "No party civil war this year."
+press = "'Government hides behind its own inquiry.'"
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Let the process run. By the time it reports, it's someone else's quarter."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Prosecutors have the evidence now. Waiting two years helps nobody but the people who'd be charged."
+[[dilemma.options.delayed]]
+in_turns = 6
+chance = 0.5
+text = "The inquiry's final report says the government 'chose not to act' on what it knew. It quotes you."
+effects = { press = -6, progressives = -2 }
+
+[[dilemma.options]]
+label = "Claw back bonuses, no charges"
+lean = 0
+outcome = "You order the former board's bonuses repaid and strip Halvard of her party role. Nobody goes to court."
+effects = { treasury = 2, workers = 2, business = -2, press = -2 }
+[dilemma.options.why]
+treasury = "Eleven years of bonuses come back to the Post."
+workers = "The people who got rich on false convictions pay something back."
+business = "A government reaching back into old pay packets."
+press = "A refund for ruined lives, say the campaigners."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "It's money back on the books and a clean ending. That's the deal I'd take."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "A refund is not a sentence. People went to prison over less than these directors did."
+
+[[dilemma.options]]
+label = "Settle quietly with the board"
+lean = 1
+outcome = "The board resigns with confidentiality agreements and a settlement. Halvard retires 'for family reasons'. The inquiry gets fewer witnesses than it hoped."
+effects = { treasury = -3, stability = 3, business = 2 }
+[dilemma.options.why]
+treasury = "Settlements and legal costs."
+stability = "The story closes without a trial or a party split."
+business = "Directors are reassured that governments still settle."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Trials of former ministers turn into circuses outside the courthouse. Close it down."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "You want me to pay the people responsible to go away? That cheque will be found."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.4
+text = "A former board member's secretary leaks the settlement terms, including the silence clauses."
+effects = { press = -9, progressives = -4 }

@@ -1,6 +1,6 @@
 //! The report card shown after each choice.
 
-use super::{YOUR_MARK, advisor_name, big_button, card, changes_row, delta_text, section, when};
+use super::{advisor_name, big_button, card, changes_row, delta_text, section, when};
 use crate::portraits::Portraits;
 use crate::style::{BAD, ECHO, GOOD, MUTED};
 use eframe::egui::{self, RichText};
@@ -18,6 +18,31 @@ pub(crate) fn report_card(
     let mut cont = false;
     card(ui, |ui| {
         ui.label(RichText::new(&r.outcome).size(21.0));
+        // Election night leads: the result matters more than the quarter.
+        if let Some(el) = &r.election {
+            ui.add_space(14.0);
+            let (msg, color) = if el.won {
+                ("RE-ELECTED", GOOD)
+            } else {
+                ("DEFEATED", BAD)
+            };
+            ui.label(
+                RichText::new(format!(
+                    "Election day: {} {:.1}% — {msg}",
+                    content.world.election.party, el.share
+                ))
+                .size(26.0)
+                .color(color),
+            );
+            if let Some(count) = &el.count {
+                ui.add_space(10.0);
+                super::hemicycle::seat_chart(ui, game, el, count);
+                ui.add_space(6.0);
+                for line in count.explain(content) {
+                    ui.label(RichText::new(line).size(16.0));
+                }
+            }
+        }
         if !r.consequences.is_empty() {
             ui.add_space(14.0);
             section(ui, "CONSEQUENCES");
@@ -129,29 +154,6 @@ pub(crate) fn report_card(
                 changes_row(ui, content, &e.changes, hidden);
             }
         }
-        if let Some(el) = &r.election {
-            ui.add_space(18.0);
-            let (msg, color) = if el.won {
-                ("RE-ELECTED", GOOD)
-            } else {
-                ("DEFEATED", BAD)
-            };
-            ui.label(
-                RichText::new(format!(
-                    "Election day: {} {:.1}% — {msg}",
-                    content.world.election.party, el.share
-                ))
-                .size(26.0)
-                .color(color),
-            );
-            if let Some(count) = &el.count {
-                ui.add_space(6.0);
-                election_table(ui, count);
-                for line in count.explain(content) {
-                    ui.label(RichText::new(line).size(16.0));
-                }
-            }
-        }
         ui.add_space(20.0);
         let label = if r.ending.is_some() {
             "The verdict"
@@ -188,38 +190,4 @@ fn consequence_line(
             ui.label(RichText::new(format!("— {why}")).color(MUTED));
         }
     });
-}
-
-/// Votes and seats per party, yours first.
-fn election_table(ui: &mut egui::Ui, count: &sim::election::Count) {
-    egui::Grid::new("election_table")
-        .num_columns(3)
-        .spacing([18.0, 2.0])
-        .show(ui, |ui| {
-            for p in &count.parties {
-                let partner = count.coalition.contains(&p.id);
-                let color = if p.id == sim::election::YOUR_PARTY || partner {
-                    GOOD
-                } else {
-                    MUTED
-                };
-                let yours = p.id == sim::election::YOUR_PARTY;
-                let name = if yours {
-                    format!("{YOUR_MARK} {} (your party)", p.name)
-                } else if partner {
-                    format!("{} (partner)", p.name)
-                } else {
-                    p.name.clone()
-                };
-                // Bold your own row so it stands out from your partners'.
-                let cell = |text: String| {
-                    let t = RichText::new(text).color(color);
-                    if yours { t.strong() } else { t }
-                };
-                ui.label(cell(name));
-                ui.label(cell(format!("{:.1}%", p.votes)));
-                ui.label(cell(format!("{} seats", p.seats)));
-                ui.end_row();
-            }
-        });
 }
