@@ -473,3 +473,153 @@ text = "There are thirty thousand empty flats in the capital. Make them expensiv
 advisor = "foreign"
 stance = "against"
 text = "Taxing foreigners will be read abroad as hostility, whatever the reason."
+
+# ----------------------------------------------------------------------
+# A failing private water company: bail it out, take it back, let the
+# creditors lose, or put the bills up.
+# Reads: imf_program, fiscal_rule, price_cap, winter_plan, varn_flood,
+# varn_drought.
+# Flags: water_bailout, water_nationalised, water_creditors_hit,
+# water_bills_up (read by the climate arc in environment.toml).
+
+[[dilemma]]
+id = "water_company"
+title = "Varn Water Runs Dry"
+advisor = "finance"
+requires = { min_turn = 4 }
+weight = 8
+tags = ["economy", "environment"]
+text = """
+Varn Water, sold off thirty years ago, owes eleven billion crowns and cannot pay next month's interest. It paid its owners a dividend every year, and last summer it pumped raw sewage into the Varn on two hundred days. Ines Moravec says the taps of four million people cannot simply stop. Someone has to carry the debt.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["varn_flood"] }
+text = "The flood wrecked three of Varn Water's treatment works, and it never rebuilt them. The company blames the weather."
+
+[[dilemma.callbacks]]
+requires = { flags = ["varn_drought"] }
+text = "During the drought Varn Water lost a third of its water through leaks while it told households to stop watering their gardens."
+
+[[dilemma.options]]
+label = "Bail it out, on conditions"
+lean = 1
+outcome = "The state lends Varn Water enough to keep going. In return: no dividends, a new board and a promise to fix the sewers within five years."
+effects = { treasury = -4, stability = 3, business = 2, progressives = -3 }
+set_flags = ["water_bailout"]
+[dilemma.options.why]
+treasury = "Taxpayers lend to a company its owners stripped."
+stability = "The taps keep running and nothing changes overnight."
+business = "Investors see the state stands behind its utilities."
+progressives = "The polluter gets rescued, and the owners keep their past dividends."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "We'd be rewarding failure with public money. Every utility in Calder will learn that debt is free."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "It's the quietest option. No tankers in the streets, no headlines about the taps."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "The rescued Varn Water has spilled sewage into the river again. The conditions had no penalties attached."
+effects = { progressives = -2, press = -2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["imf_program"] }
+text = "The IMF mission asks, in writing, why a programme country is lending to a private utility."
+effects = { standing = -2 }
+
+[[dilemma.options]]
+label = "Put it into special administration"
+lean = -2
+outcome = "The state takes Varn Water over. The shareholders lose everything, the dividends stop, and the government now owns every leaking pipe in the valley."
+effects = { treasury = -4, business = -3, economy = -1, progressives = 4, workers = 3 }
+set_flags = ["water_nationalised"]
+[dilemma.options.why]
+treasury = "The state takes on the debt and the repair bill."
+business = "Investors in every privatised utility take fright."
+economy = "Calder's borrowing costs tick up."
+progressives = "Water back in public hands."
+workers = "Bills frozen while the state runs it."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "The bond markets will read this as a government that seizes companies. We'll pay for it on every loan."
+[[dilemma.options.advice]]
+advisor = "health"
+stance = "for"
+text = "Once it's ours, we can stop the sewage. Nobody else has managed to."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.4
+text = "A trunk main has burst under the capital. The old owners never replaced it, but it's the government's pipe now."
+effects = { stability = -2, press = -2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["imf_program"] }
+text = "The IMF calls the takeover a breach of the programme's terms and delays the next payment."
+effects = { treasury = -2, standing = -2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["fiscal_rule"] }
+text = "Moravec says the takeover breaks the fiscal rule you gave her, and the Treasury has to find cuts elsewhere."
+effects = { treasury = 2, workers = -2 }
+
+[[dilemma.options]]
+label = "Let it fail; the creditors take the loss"
+lean = 1
+outcome = "The government refuses to pay. Varn Water's lenders write off a third of what they are owed, and a court-appointed manager keeps the taps on."
+effects = { treasury = 3, business = -3, economy = -1, progressives = 2, press = 2, workers = 1 }
+set_flags = ["water_creditors_hit"]
+[dilemma.options.why]
+treasury = "Not a crown of public money spent."
+workers = "Bills stay where they are."
+business = "Lenders to every Calder utility now want a higher rate."
+economy = "A shock to the bond market."
+progressives = "The lenders who funded the dividends pay for them."
+press = "Papers across the spectrum like a government that won't write a blank cheque."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "In my old job at the central bank we called this contagion. The other water firms borrow from the same people."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "No bailout, no takeover. We can say the people who caused this paid for it."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.5
+text = "Two workers' pension funds held Varn Water bonds. Their members have been told to expect smaller pensions."
+effects = { workers = -2 }
+
+[[dilemma.options]]
+label = "Let it raise bills to pay for repairs"
+lean = 2
+outcome = "The regulator lets Varn Water put bills up by a third over three years. The money must go on pipes and treatment works, not on dividends."
+effects = { treasury = 2, business = 3, workers = -4, progressives = -2 }
+set_flags = ["water_bills_up"]
+[dilemma.options.why]
+treasury = "Customers pay, not taxpayers."
+business = "The private model survives, and investors keep their stake."
+workers = "Water bills up a third for every household."
+progressives = "Families pay for decades of profit-taking."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "The poorest families already skip meals to pay the bills. Now they pay for the owners' mistakes too."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "Water has been too cheap for too long. The people who use it should pay for the pipes."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "Debt collectors acting for Varn Water have taken twenty thousand households to court over unpaid bills."
+effects = { workers = -2, press = -1 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["price_cap"] }
+text = "With energy bills capped and water bills rising, households have noticed which one the government protected."
+effects = { workers = -1 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["winter_plan"] }
+text = "The winter hardship fund is quietly extended to cover water bills for the poorest homes."
+effects = { treasury = -2, workers = 2 }
