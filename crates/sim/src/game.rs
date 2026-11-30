@@ -156,6 +156,10 @@ pub struct TurnReport {
     /// was taken for you.
     #[serde(default)]
     pub timed_out: bool,
+    /// How the papers reported the decision (see [`crate::press`]). Empty
+    /// when it was put off or there is no `press.toml`.
+    #[serde(default)]
+    pub papers: Vec<crate::press::FrontPage>,
 }
 
 /// One number as a poll measured it: a best guess and the range the true
@@ -1090,18 +1094,45 @@ impl Game {
         self.state.lean_total += choice.lean;
         self.state.current = None;
 
+        let papers = self.front_pages(dilemma, choice, turn);
         let mut report = TurnReport {
             outcome,
             changes,
             consequences,
             callbacks,
             escalated,
+            papers,
             ..Default::default()
         };
         self.apply_cabinet(cabinet, &mut report);
         self.advance(&mut report);
         self.snapshot_turns();
         Ok(report)
+    }
+
+    /// The papers' headlines on `choice`, judged by the Press meter as the
+    /// choice left it (before the quarter's drift).
+    fn front_pages(
+        &self,
+        dilemma: &Dilemma,
+        choice: &Choice,
+        turn: u32,
+    ) -> Vec<crate::press::FrontPage> {
+        let cfg = &self.content.world.game;
+        let press = if self.content.meter("press").is_some() {
+            self.value("press")
+        } else {
+            50
+        };
+        crate::press::front_pages(
+            &self.content.press,
+            &[("leader", &cfg.leader_title), ("country", &cfg.country)],
+            &dilemma.id,
+            &dilemma.title,
+            choice,
+            turn,
+            press,
+        )
     }
 
     fn apply_cabinet(&mut self, deltas: BTreeMap<String, i32>, report: &mut TurnReport) {

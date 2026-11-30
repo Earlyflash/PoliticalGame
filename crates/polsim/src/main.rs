@@ -802,6 +802,9 @@ fn play_loop(content: &Arc<Content>, game: &mut Game, reveal: bool) -> ExitCode 
         for cb in &report.callbacks {
             println!("  ↩ {}  {}", cb.text, fmt_fx(content, &cb.changes));
         }
+        for p in &report.papers {
+            println!("   📰 {}: “{}”", p.paper, p.headline);
+        }
         for r in &report.cabinet {
             let verb = if r.delta >= 0 {
                 "approves"

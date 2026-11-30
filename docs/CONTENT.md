@@ -275,6 +275,8 @@ text = "The nurses' leader reminds everyone you paid the dockers."
 [[dilemma.options]]             # 2-5 options
 label = "Meet their demands"
 lean = -2                       # hidden: -3 left .. +3 right
+headline_left = "..."           # optional: the left paper's headline
+headline_right = "..."          # optional: the right paper's (press.toml)
 outcome = "Narrative shown after choosing."
 effects = { treasury = -8, workers = 10 }
 set_flags = ["caved_selm"]      # remember this decision
@@ -378,6 +380,40 @@ leader as "they". The validator wants three different texts per fragment,
 real flags, meters and endings, an unconditional opening for every ending
 kind and an unconditional verdict, so no account is ever empty. Reading a
 flag here doesn't stop it counting as dangling: a dilemma must still read it.
+
+## `press.toml`
+
+The morning papers: under the lead story on the report card, each paper
+gives its own headline on the decision (`TurnReport::papers`, built by
+`sim::press`). A paper's tone is **friendly**, **neutral** or **harsh**:
+its `slant` times the option's `lean` (agreement), plus one step per
+`press_step` points the Press meter sits above or below 50 after the
+choice. So a hostile press turns even a friendly paper cold. Templates are
+picked by a stable hash of the turn, dilemma and paper, never the game's
+RNG, so press content can't change how a seed plays or the balance.
+
+```toml
+press_step = 20
+
+[[paper]]
+id = "beacon"
+name = "The Daily Beacon"
+slant = -2                    # -3..-1 left, 1..3 right; never 0
+motto = "For the people who do the work"
+
+[[template]]
+tone = "harsh"                # friendly | neutral | harsh
+side = "left"                 # optional: left | right (default any)
+text = "{choice}: the powerful win again"
+```
+
+Placeholders: `{choice}` (the option label as a headline), `{title}`,
+`{leader}`, `{country}`. Avoid `{title}` mid-sentence, since some titles
+end in "?". An option's `headline_left` / `headline_right` replaces that
+side's template while the Press meter leaves the paper's tone where a
+neutral press would put it. The validator wants every paper to have a
+template for each tone, only known placeholders, and overrides of
+1..110 characters.
 
 ## Validator checks (`polsim validate`)
 

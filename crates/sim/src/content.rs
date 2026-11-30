@@ -611,6 +611,13 @@ pub struct Choice {
     /// Option is hidden unless these hold.
     #[serde(default)]
     pub requires: Requirements,
+    /// The left-leaning paper's headline on this option, instead of a
+    /// `press.toml` template (see [`crate::press`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub headline_left: Option<String>,
+    /// The right-leaning paper's headline on this option.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub headline_right: Option<String>,
 }
 
 fn one() -> u32 {
@@ -761,6 +768,9 @@ pub struct Content {
     /// `history.toml`: how the history books remember a finished game
     /// (see [`crate::legacy`]). Text only, so not part of the version.
     pub history: crate::legacy::History,
+    /// `press.toml`: the papers that report each decision (see
+    /// [`crate::press`]). Text only, so not part of the version.
+    pub press: crate::press::Press,
     dilemma_index: HashMap<String, usize>,
     meter_index: HashMap<String, MeterRef>,
     version: String,
@@ -812,6 +822,10 @@ impl Content {
         if history_path.is_file() {
             content.history = parse_file(&history_path)?;
         }
+        let press_path = dir.join("press.toml");
+        if press_path.is_file() {
+            content.press = parse_file(&press_path)?;
+        }
         Ok(content)
     }
 
@@ -861,6 +875,7 @@ impl Content {
         let mut out = Self::from_parts(world, self.dilemmas.clone());
         out.scenarios = self.scenarios.clone();
         out.history = self.history.clone();
+        out.press = self.press.clone();
         out.scenario = Some(sc.id);
         out.refresh_version();
         Some(out)
@@ -921,6 +936,7 @@ impl Content {
             scenarios: Vec::new(),
             scenario: None,
             history: Default::default(),
+            press: Default::default(),
             dilemma_index,
             meter_index,
             version,

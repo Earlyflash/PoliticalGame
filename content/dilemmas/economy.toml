@@ -31,6 +31,8 @@ text = "The frozen front with Durmark is eating the defence budget alive. Every 
 
 [[dilemma.options]]
 label = "Raise taxes on the wealthy"
+headline_left = "Fair share at last: the rich asked to pay their way"
+headline_right = "Soak-the-rich budget sends investors packing"
 lean = -2
 outcome = "A new top rate. Some of the wealthy pay it; some discover a sudden love of Durmark residency."
 effects = { treasury = 7, business = -6, workers = 3, progressives = 2, economy = -1 }
@@ -51,6 +53,8 @@ text = "The truly rich will move their money, and the merely comfortable will pa
 
 [[dilemma.options]]
 label = "Cut public services"
+headline_left = "Axe falls on schools and clinics to balance the books"
+headline_right = "Belt-tightening budget puts the nation's house in order"
 lean = 2
 outcome = "Libraries close early. Road maintenance is 'deferred'. Nobody notices — this year."
 effects = { treasury = 7, workers = -4, progressives = -4, business = 2 }
@@ -98,6 +102,8 @@ effects = { treasury = -4 }
 
 [[dilemma.options]]
 label = "Freeze everything and hope"
+headline_left = "Budget of nothing: frozen pay, frozen plans"
+headline_right = "Budget of nothing: no reform, no courage"
 lean = 0
 outcome = "Every budget line stays exactly where it was. Inflation does the cutting for you."
 effects = { treasury = 2, economy = -2, workers = -1, press = -2 }

@@ -725,6 +725,7 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         }
     }
     check_history(c, &settable, &mut err, &mut warnings);
+    check_press(c, &mut err);
     for d in &c.dilemmas {
         for (a, b) in pareto_dominated(c, d) {
             warnings.push(Issue {
@@ -899,6 +900,70 @@ fn check_history(
             "history".into(),
             "needs an unconditional verdict as a fallback".into(),
         );
+    }
+}
+
+/// `press.toml`: papers with unique ids and a side, a template for every
+/// tone each paper can take, only known placeholders, and option headline
+/// overrides that aren't blank or too long for a front page.
+fn check_press(c: &Content, err: &mut impl FnMut(String, String)) {
+    use crate::press::{Side, Tone};
+    const PLACEHOLDERS: [&str; 4] = ["{choice}", "{title}", "{leader}", "{country}"];
+    const MAX_HEADLINE: usize = 110;
+    let p = &c.press;
+    let mut ids = BTreeSet::new();
+    for paper in &p.paper {
+        let loc = format!("press paper '{}'", paper.id);
+        if !is_ident(&paper.id) || !ids.insert(paper.id.as_str()) {
+            err(loc.clone(), "ids must be unique and snake_case".into());
+        }
+        if paper.name.trim().is_empty() {
+            err(loc.clone(), "needs a name".into());
+        }
+        if paper.slant == 0 || paper.slant.abs() > 3 {
+            err(loc.clone(), "slant must be -3..-1 or 1..3".into());
+        }
+        for tone in Tone::ALL {
+            let ok = p
+                .template
+                .iter()
+                .any(|t| t.tone == tone && (t.side == Side::Any || t.side == paper.side()));
+            if !ok {
+                err(loc.clone(), format!("no {tone:?} template for its side"));
+            }
+        }
+    }
+    if !p.paper.is_empty() && p.press_step < 1 {
+        err("press".into(), "press_step must be at least 1".into());
+    }
+    for (i, t) in p.template.iter().enumerate() {
+        let loc = format!("press template {}", i + 1);
+        if t.text.trim().is_empty() {
+            err(loc.clone(), "empty text".into());
+        }
+        let mut rest = t.text.as_str();
+        while let Some(start) = rest.find('{') {
+            let end = rest[start..].find('}').map(|e| start + e + 1);
+            let tag = end.map(|e| &rest[start..e]).unwrap_or(&rest[start..]);
+            if !PLACEHOLDERS.contains(&tag) {
+                err(loc.clone(), format!("unknown placeholder '{tag}'"));
+            }
+            rest = &rest[end.unwrap_or(rest.len())..];
+        }
+    }
+    for d in &c.dilemmas {
+        for (i, o) in d.options.iter().enumerate() {
+            for h in [&o.headline_left, &o.headline_right].into_iter().flatten() {
+                let loc = format!("dilemma '{}' option {}", d.id, i + 1);
+                let n = h.trim().chars().count();
+                if n == 0 || n > MAX_HEADLINE {
+                    err(
+                        loc,
+                        format!("a headline override must be 1..{MAX_HEADLINE} chars"),
+                    );
+                }
+            }
+        }
     }
 }
 
