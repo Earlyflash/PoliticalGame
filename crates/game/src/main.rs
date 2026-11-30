@@ -49,6 +49,8 @@ struct Args {
     select: Option<usize>,
     /// Start with the chronicle panel shown.
     chronicle: bool,
+    /// Start in the classic (plain) layout.
+    classic: bool,
     /// Start new games in this scenario (an id from content/scenarios).
     scenario: Option<String>,
     /// Open on the "Choose your start" screen (for screenshots).
@@ -88,6 +90,7 @@ impl Args {
                 "--size" => a.size = it.next().and_then(|v| parse_size(&v)),
                 "--select" => a.select = it.next().and_then(|v| v.parse().ok()),
                 "--chronicle" => a.chronicle = true,
+                "--classic" => a.classic = true,
                 "--phone" => a.phone = true,
                 "--pause" => a.pause = Some(screens::Page::Main),
                 "--pause-options" => a.pause = Some(screens::Page::Options),
@@ -98,7 +101,7 @@ impl Args {
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--phone] [--pause] [--pause-options] [--scenario ID] [--choose-start] [--replay FILE] [--seats F] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--phone] [--pause] [--pause-options] [--scenario ID] [--choose-start] [--replay FILE] [--seats F] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -177,6 +180,7 @@ impl LeaderApp {
             hidden_stats: app.args.hidden_stats,
             chronicle: app.args.chronicle,
             phone: app.args.phone,
+            classic: app.args.classic,
         };
         if let Some(seed) = app.args.seed {
             app.seed = seed;

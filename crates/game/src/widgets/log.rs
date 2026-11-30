@@ -1,16 +1,58 @@
-//! Right panel: the chronicle of past events.
+//! Right panel: the chronicle of past events. Outside the classic layout it
+//! is a ruled notebook: cream paper, a red margin, a spiral binding down the
+//! left edge, and every entry written in ink.
 
-use super::{changes_row, section, when};
-use crate::style::{ECHO, MUTED};
-use eframe::egui::{self, RichText};
+use super::{changes_row_in, section, when};
+use crate::style::{BAD, ECHO, GOOD, MUTED, PALETTE};
+use eframe::egui::{self, Pos2, RichText, Stroke};
 use sim::Game;
 
-pub(crate) fn log_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) {
+/// Space between the notebook's ruled lines.
+const RULE: f32 = 22.0;
+/// The red margin line, from the panel's left edge.
+const MARGIN: f32 = 30.0;
+
+/// The panel's frame: the notebook's paper, with room for the binding.
+pub(crate) fn notebook_frame() -> egui::Frame {
+    egui::Frame::new()
+        .fill(PALETTE.parchment)
+        .inner_margin(egui::Margin {
+            left: MARGIN as i8 + 8,
+            right: 10,
+            top: 6,
+            bottom: 6,
+        })
+}
+
+pub(crate) fn log_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, notebook: bool) {
+    if notebook {
+        notebook_page(ui);
+        ui.visuals_mut().override_text_color = Some(PALETTE.ink);
+    }
+    let (when_color, echo, inks) = if notebook {
+        (
+            PALETTE.manila_dark,
+            PALETTE.ink_echo,
+            (PALETTE.ink_good, PALETTE.ink_bad),
+        )
+    } else {
+        (MUTED, ECHO, (GOOD, BAD))
+    };
     ui.add_space(10.0);
-    section(ui, "CHRONICLE");
+    if notebook {
+        ui.label(
+            RichText::new("Chronicle")
+                .size(20.0)
+                .italics()
+                .color(PALETTE.ink),
+        );
+        ui.add_space(4.0);
+    } else {
+        section(ui, "CHRONICLE");
+    }
     egui::ScrollArea::vertical().show(ui, |ui| {
         for e in game.state.log.iter().rev() {
-            ui.label(RichText::new(when(game, e.turn)).small().color(MUTED));
+            ui.label(RichText::new(when(game, e.turn)).small().color(when_color));
             ui.label(&e.text);
             if let Some(o) = &e.origin {
                 ui.label(
@@ -21,11 +63,37 @@ pub(crate) fn log_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) {
                     ))
                     .small()
                     .italics()
-                    .color(ECHO),
+                    .color(echo),
                 );
             }
-            changes_row(ui, &game.content, &e.changes, hidden);
+            changes_row_in(ui, &game.content, &e.changes, hidden, inks);
             ui.add_space(6.0);
         }
     });
+}
+
+/// Paints the page behind the entries: ruled lines, the margin and the
+/// spiral binding. Static, so it doesn't scroll with the text.
+fn notebook_page(ui: &egui::Ui) {
+    let page = ui.max_rect().expand2(egui::vec2(0.0, 6.0));
+    let left = page.min.x - (MARGIN + 8.0);
+    let painter = ui.painter();
+    let mut y = page.min.y + 2.0 * RULE;
+    while y < page.max.y {
+        painter.hline(left..=page.max.x + 10.0, y, Stroke::new(1.0, PALETTE.rule));
+        y += RULE;
+    }
+    let x = left + MARGIN;
+    painter.vline(x, page.y_range(), Stroke::new(1.0, PALETTE.margin));
+    // The spiral: a punched hole and a wire loop over the edge every rule.
+    let mut y = page.min.y + RULE / 2.0;
+    while y < page.max.y {
+        let hole = Pos2::new(left + 12.0, y);
+        painter.circle_filled(hole, 3.5, PALETTE.wall_dark);
+        painter.line_segment(
+            [Pos2::new(left - 1.0, y - 4.0), hole],
+            Stroke::new(2.0, PALETTE.muted),
+        );
+        y += RULE;
+    }
 }

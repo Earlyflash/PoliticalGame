@@ -5,7 +5,7 @@ use super::office_scene;
 use crate::style::{ACCENT, BAD, GOOD};
 use crate::widgets::{
     CARD_WIDTH, DILEMMA_WIDTH, Decision, YOUR_MARK, dilemma_card, log_panel, meters_panel,
-    polls_section, report_card, vote_word,
+    notebook_frame, polls_section, report_card, vote_word,
 };
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, RichText};
@@ -36,6 +36,10 @@ impl LeaderApp {
                     .size(16.0),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.checkbox(&mut self.view.classic, "Classic")
+                        .on_hover_text(
+                            "Plain panels instead of the office, folder, notebook and gauges",
+                        );
                     ui.checkbox(&mut self.view.chronicle, "Chronicle")
                         .on_hover_text("Show the log of past events on the right");
                     ui.checkbox(&mut self.view.hidden_stats, "Hidden stats")
@@ -79,16 +83,22 @@ impl LeaderApp {
         let view = self.view;
         if egui::Panel::left("meters")
             .exact_size(250.0)
-            .show(ui, |ui| meters_panel(ui, game, view.hidden_stats))
+            .show(ui, |ui| {
+                meters_panel(ui, game, view.hidden_stats, view.classic)
+            })
             .inner
         {
             self.view.phone = !self.view.phone;
         }
 
         if view.chronicle {
-            egui::Panel::right("log")
-                .exact_size(280.0)
-                .show(ui, |ui| log_panel(ui, game, view.hidden_stats));
+            let mut panel = egui::Panel::right("log").exact_size(280.0);
+            if !view.classic {
+                panel = panel.frame(notebook_frame());
+            }
+            panel.show(ui, |ui| {
+                log_panel(ui, game, view.hidden_stats, !view.classic)
+            });
         }
 
         let portraits = &mut self.portraits;
@@ -100,7 +110,10 @@ impl LeaderApp {
                 Screen::Playing => DILEMMA_WIDTH,
                 _ => CARD_WIDTH,
             };
-            phone = office_scene::draw(ui.painter(), ui.clip_rect(), card);
+            // The classic layout has no office, so no phone to pick up.
+            if !view.classic {
+                phone = office_scene::draw(ui.painter(), ui.clip_rect(), card);
+            }
             egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.add_space(10.0);
                 match &self.screen {
@@ -130,17 +143,25 @@ impl LeaderApp {
             });
             // Registered after the card so it wins where the card's edge
             // overlaps the handset; only the part you can see matters.
-            let line = ui
-                .interact(phone, egui::Id::unique("desk-phone"), egui::Sense::click())
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text("Ring the pollsters");
-            if line.hovered() {
-                office_scene::phone_highlight(ui.painter(), phone);
-            }
-            if line.clicked() {
-                self.view.phone = !self.view.phone;
+            if phone.is_positive() {
+                let line = ui
+                    .interact(phone, egui::Id::unique("desk-phone"), egui::Sense::click())
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text("Ring the pollsters");
+                if line.hovered() {
+                    office_scene::phone_highlight(ui.painter(), phone);
+                }
+                if line.clicked() {
+                    self.view.phone = !self.view.phone;
+                }
             }
         });
+        // Without the desk (classic layout) the window opens by the meters.
+        let anchor = if phone.is_positive() {
+            phone.left_top() + egui::vec2(0.0, -8.0)
+        } else {
+            ui.ctx().content_rect().left_bottom() + egui::vec2(260.0, -24.0)
+        };
 
         // The pollsters' line: commission a poll and read the latest one.
         let mut open = self.view.phone;
@@ -151,7 +172,7 @@ impl LeaderApp {
             .resizable(false)
             .default_width(260.0)
             .pivot(egui::Align2::LEFT_BOTTOM)
-            .default_pos(phone.left_top() + egui::vec2(0.0, -8.0))
+            .default_pos(anchor)
             .show(ui.ctx(), |ui| asked = polls_section(ui, game));
         self.view.phone = open;
         // Polls take no turn; save straight away so a reload can't reroll.
