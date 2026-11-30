@@ -96,3 +96,72 @@ fn more_approval_never_hurts() {
     }
     assert!(last.2, "90% approval should govern");
 }
+
+/// Winning the mid-game election starts a honeymoon (every sitting minister
+/// gains confidence) and sets the coalition flags when you need partners.
+#[test]
+fn a_won_election_starts_a_honeymoon_and_sets_coalition_flags() {
+    use sim::Game;
+    use std::sync::Arc;
+    let c = Arc::new(content());
+    let boost = c.world.election.honeymoon;
+    assert!(boost > 0, "content sets a honeymoon");
+    let term = c.world.game.turns_per_term;
+    let (mut alone, mut coalition, mut checked) = (false, false, 0);
+    for seed in 0..200 {
+        let mut g = Game::new(Arc::clone(&c), seed);
+        let mut before = None;
+        while !g.is_over() && g.state.elections.is_empty() {
+            if g.state.turn + 1 == term {
+                before = Some(g.state.confidence.clone());
+            }
+            let (i, _) = g.available_options()[0];
+            g.choose(i).unwrap();
+        }
+        let Some(e) = g.state.elections.first() else {
+            continue;
+        };
+        if !e.won || g.is_over() {
+            continue;
+        }
+        let partners = &e.count.as_ref().unwrap().coalition;
+        assert_eq!(g.state.flags.contains("coalition"), !partners.is_empty());
+        for p in &c.world.election.parties {
+            assert_eq!(
+                g.state.flags.contains(&format!("partner_{}", p.id)),
+                partners.contains(&p.id)
+            );
+        }
+        if partners.is_empty() {
+            alone = true;
+        } else {
+            coalition = true;
+        }
+        checked += 1;
+        assert!(
+            g.state
+                .log
+                .iter()
+                .any(|l| l.turn == term && l.text == c.world.election.honeymoon_text.trim())
+        );
+        // A minister who wasn't moved by the last decision gains the boost.
+        if let Some(before) = before {
+            let gained = c
+                .world
+                .advisors
+                .iter()
+                .filter(|a| g.in_cabinet(&a.id))
+                .any(|a| g.confidence(&a.id) >= (before[&a.id] + boost).min(100));
+            assert!(gained, "seed {seed}: no minister felt the honeymoon");
+        }
+        if alone && coalition {
+            return;
+        }
+    }
+    // Picking the first option rarely wins outright, so a majority win may
+    // not turn up; a coalition win must.
+    assert!(
+        checked > 0 && coalition,
+        "no coalition win checked (alone {alone}, coalition {coalition})"
+    );
+}
