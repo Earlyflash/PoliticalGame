@@ -4,8 +4,8 @@ use super::game_over::game_over_card;
 use super::office_scene;
 use crate::style::{ACCENT, BAD, GOOD};
 use crate::widgets::{
-    CARD_WIDTH, DILEMMA_WIDTH, Decision, View, YOUR_MARK, dilemma_card, log_panel, meters_panel,
-    notebook_frame, polls_section, report_card, vote_word,
+    CARD_WIDTH, DILEMMA_WIDTH, Decision, Outlook, View, YOUR_MARK, dilemma_card, log_panel,
+    meters_panel, notebook_frame, polls_section, report_card, swingometer, vote_word,
 };
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, RichText};
@@ -46,25 +46,54 @@ impl LeaderApp {
                         .on_hover_text("Words and rough bars instead of exact numbers");
                     ui.checkbox(&mut self.view.estimates, "Advisor estimates");
                     ui.separator();
+                    // Right to left: the words, then the swingometer.
                     let now = game.projected_election(0.0);
-                    let color = if now.won { GOOD } else { BAD };
-                    let (text, why) = if self.view.hidden_stats {
-                        (format!("Re-election: {}", vote_word(game)), String::new())
+                    let outlook = Outlook::of(game);
+                    let hidden = self.view.hidden_stats;
+                    let (reading, needle) = if hidden {
+                        let word = vote_word(game);
+                        let needle = match word {
+                            "ahead" => 0.8,
+                            "behind" => 0.2,
+                            _ => 0.5,
+                        };
+                        (word.to_string(), needle)
                     } else {
-                        (
-                            format!(
-                                "Projected vote {:.1}% · {} of {} seats",
-                                now.yours().votes,
-                                now.yours().seats,
-                                now.total_seats
-                            ),
-                            now.explain(&game.content).join("\n"),
-                        )
+                        (format!("{:.0}%", outlook.chance), outlook.needle())
                     };
-                    let label = ui.label(RichText::new(text).size(16.0).color(color));
-                    if !why.is_empty() {
-                        label.on_hover_text(why);
+                    let color = if outlook.chance >= 50.0 { GOOD } else { BAD };
+                    let mut why = vec![if hidden {
+                        "Whether you would keep office if the country voted now, \
+                         allowing for how far the vote could still swing."
+                            .to_string()
+                    } else {
+                        format!(
+                            "{:.0}% chance of keeping office: the share of swings up to \
+                             {:.0} points either way (the campaign plus {} {} still to \
+                             play) in which you could govern. The needle shows {} seats \
+                             against the {} needed; the line at the top is a majority.",
+                            outlook.chance,
+                            outlook.spread,
+                            outlook.turns_left,
+                            plural_turns(&cfg.turn_label, outlook.turns_left),
+                            outlook.seats,
+                            outlook.majority
+                        )
+                    }];
+                    if !hidden {
+                        why.push(String::new());
+                        why.push(format!(
+                            "If the election were held now: {:.1}% of the vote.",
+                            now.yours().votes
+                        ));
+                        why.extend(now.explain(&game.content));
                     }
+                    let why = why.join("\n");
+                    ui.label(RichText::new(reading).size(16.0).strong().color(color))
+                        .on_hover_text(&why);
+                    swingometer(ui, needle).on_hover_text(&why);
+                    ui.label(RichText::new("Re-election chance").size(16.0))
+                        .on_hover_text(&why);
                     ui.separator();
                     // Spell it out on the first turn; after that the mark is enough.
                     let party = &content.world.election.party;
@@ -195,4 +224,10 @@ impl LeaderApp {
             }
         }
     }
+}
+
+/// "quarter" or "quarters" from the content's turn label.
+fn plural_turns(label: &str, n: u32) -> String {
+    let word = label.to_lowercase();
+    if n == 1 { word } else { format!("{word}s") }
 }
