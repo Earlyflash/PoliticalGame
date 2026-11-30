@@ -30,12 +30,16 @@ const PAD: i8 = 10;
 /// Largest a seated portrait is drawn.
 const HEAD_MAX: f32 = 64.0;
 
-/// Draws the room across the full available width.
+/// Draws the room across the full available width. `alternatives` are the
+/// other sets of lines the room may show for this dilemma (one per option):
+/// room is kept above the heads for the tallest of them, so the table and
+/// seats stay put whichever option is picked.
 pub(crate) fn cabinet_room(
     ui: &mut egui::Ui,
     game: &Game,
     portraits: &mut Portraits,
     lines: &[Line],
+    alternatives: &[Vec<Line>],
 ) {
     let advisors = &game.content.world.advisors;
     let ppp = ui.ctx().pixels_per_point();
@@ -47,39 +51,28 @@ pub(crate) fn cabinet_room(
     let backdrop = ui.painter().add(Shape::Noop);
 
     // Speakers in seat order, so bubbles never cross each other's tails.
-    let mut spoken: Vec<(f32, &Line)> = lines
-        .iter()
-        .filter_map(|l| {
-            let i = advisors.iter().position(|a| a.id == l.advisor)?;
-            Some((seat_x(i), l))
-        })
-        .collect();
-    spoken.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let (bw, xs) = bubble_lefts(&spoken, origin.x + 8.0, full - 16.0);
+    let speakers = |lines| arrange(lines, advisors, &seat_x, origin.x + 8.0, full - 16.0);
 
+    // Measure every set of bubbles off-screen and reserve the tallest, so
+    // short and long speeches leave the heads at the same height.
     let y0 = origin.y + 10.0;
+    let mut reserve = 0.0_f32;
+    for set in alternatives.iter().map(Vec::as_slice).chain([lines]) {
+        let (spoken, bw, xs) = speakers(set);
+        for ((_, l), &x) in spoken.iter().zip(&xs) {
+            reserve = reserve.max(bubble(ui, pos2(x, y0), bw, l, false).height());
+        }
+    }
+    let bubbles_bottom = y0 + reserve;
+
+    // The bubbles themselves, hanging down to just above the heads.
+    let (spoken, bw, xs) = speakers(lines);
     let mut bubbles = Vec::new();
     for ((_, line), &x) in spoken.iter().zip(&xs) {
-        let max = Rect::from_min_size(pos2(x, y0), vec2(bw, f32::INFINITY));
-        let mut child = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(max)
-                .layout(egui::Layout::top_down(egui::Align::Min)),
-        );
-        let rect = egui::Frame::new()
-            .fill(BUBBLE)
-            .stroke(Stroke::new(2.0, line.color))
-            .inner_margin(egui::Margin::symmetric(PAD, 8))
-            .show(&mut child, |ui| {
-                ui.set_width(bw - 2.0 * f32::from(PAD) - 4.0);
-                ui.label(RichText::new(&line.header).color(line.color).strong());
-                ui.label(RichText::new(&line.text).size(15.0).italics());
-            })
-            .response
-            .rect;
-        bubbles.push(rect);
+        let h = bubble(ui, pos2(x, y0), bw, line, false).height();
+        bubbles.push(bubble(ui, pos2(x, bubbles_bottom - h), bw, line, true));
     }
-    let heads_top = bubbles.iter().map(|r| r.bottom()).fold(y0, f32::max) + TAIL;
+    let heads_top = bubbles_bottom + TAIL;
 
     // Seats: chair back, minister, then the table in front of their chest.
     let scale = assets::whole_scale(NATIVE as f32, HEAD_MAX.min(seat_w - 12.0), ppp);
@@ -195,6 +188,50 @@ pub(crate) fn cabinet_room(
     }
     ui.painter().set(backdrop, Shape::Vec(wall));
     ui.allocate_rect(room, egui::Sense::hover());
+}
+
+/// The speakers among `lines`, sorted by seat x, with their bubbles' width
+/// and left edges.
+fn arrange<'l, 'a>(
+    lines: &'l [Line<'a>],
+    advisors: &[sim::content::AdvisorDef],
+    seat_x: &dyn Fn(usize) -> f32,
+    left: f32,
+    width: f32,
+) -> (Vec<(f32, &'l Line<'a>)>, f32, Vec<f32>) {
+    let mut spoken: Vec<(f32, &Line)> = lines
+        .iter()
+        .filter_map(|l| {
+            let i = advisors.iter().position(|a| a.id == l.advisor)?;
+            Some((seat_x(i), l))
+        })
+        .collect();
+    spoken.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let (bw, xs) = bubble_lefts(&spoken, left, width);
+    (spoken, bw, xs)
+}
+
+/// Lays out one speech bubble `bw` wide with its top-left at `at`, drawn
+/// only if `visible` (otherwise just measured). Returns its rect.
+fn bubble(ui: &mut egui::Ui, at: egui::Pos2, bw: f32, line: &Line, visible: bool) -> Rect {
+    let mut builder = egui::UiBuilder::new()
+        .max_rect(Rect::from_min_size(at, vec2(bw, f32::INFINITY)))
+        .layout(egui::Layout::top_down(egui::Align::Min));
+    if !visible {
+        builder = builder.invisible();
+    }
+    let mut child = ui.new_child(builder);
+    egui::Frame::new()
+        .fill(BUBBLE)
+        .stroke(Stroke::new(2.0, line.color))
+        .inner_margin(egui::Margin::symmetric(PAD, 8))
+        .show(&mut child, |ui| {
+            ui.set_width(bw - 2.0 * f32::from(PAD) - 4.0);
+            ui.label(RichText::new(&line.header).color(line.color).strong());
+            ui.label(RichText::new(&line.text).size(15.0).italics());
+        })
+        .response
+        .rect
 }
 
 fn bubble_width(count: usize, width: f32) -> f32 {
