@@ -41,7 +41,24 @@ pub(crate) fn report_card(
             ui.add_space(14.0);
             section(ui, "THE CABINET");
             for c in &r.cabinet {
-                let (name, role) = advisor_name(content, &c.advisor);
+                let (mut name, role) = advisor_name(game, &c.advisor);
+                // A resigning minister may already have been replaced.
+                if let Some(ap) = c
+                    .resigned
+                    .then(|| r.appointments.iter().find(|ap| ap.advisor == c.advisor))
+                    .flatten()
+                {
+                    name = &ap.replaces;
+                }
+                let face = if name == game.minister_name(&c.advisor) {
+                    game.portrait_id(&c.advisor)
+                } else {
+                    // The face of whoever held the seat before the newcomer.
+                    match game.state.appointed.get(&c.advisor).copied().unwrap_or(0) {
+                        0 | 1 => c.advisor.clone(),
+                        n => format!("{}_{n}", c.advisor),
+                    }
+                };
                 let (verb, color) = if c.resigned {
                     ("has resigned".to_string(), BAD)
                 } else if c.delta >= 0 {
@@ -67,10 +84,29 @@ pub(crate) fn report_card(
                     )
                 };
                 ui.horizontal(|ui| {
-                    portraits.show(ui, &c.advisor, name, 32.0, c.resigned);
+                    portraits.show(ui, &face, name, 32.0, c.resigned);
                     ui.label(RichText::new(format!("{name} ({role}) {verb}")).color(color));
                 });
             }
+        }
+        for ap in &r.appointments {
+            ui.add_space(14.0);
+            section(ui, &format!("NEW {}", ap.role.to_uppercase()));
+            ui.horizontal(|ui| {
+                portraits.show(ui, &game.portrait_id(&ap.advisor), &ap.name, 48.0, false);
+                ui.vertical(|ui| {
+                    ui.label(RichText::new(&ap.name).size(19.0).strong().color(GOOD));
+                    ui.label(RichText::new(&ap.bio).italics());
+                    ui.label(
+                        RichText::new(format!(
+                            "Replaces {}. Starts with a clean slate: no grudges, no favours owed.",
+                            ap.replaces
+                        ))
+                        .small()
+                        .color(MUTED),
+                    );
+                });
+            });
         }
         if !r.events.is_empty() {
             ui.add_space(14.0);

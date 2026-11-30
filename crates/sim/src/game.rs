@@ -3,7 +3,7 @@
 
 use crate::content::{
     Advice, Agenda, Callback, Choice, Content, Delayed, Dilemma, Effects, MeterRef, PollTier,
-    Requirements, Stance,
+    Requirements, Stance, SuccessorDef,
 };
 use crate::election::{self, Count};
 use crate::rng::Rng;
@@ -94,6 +94,18 @@ pub struct CabinetReaction {
     pub resigned: bool,
 }
 
+/// A replacement minister taking over a vacated seat.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Appointment {
+    /// The ministry (advisor id) they take over.
+    pub advisor: String,
+    pub name: String,
+    pub role: String,
+    pub bio: String,
+    /// Who they replace.
+    pub replaces: String,
+}
+
 /// Everything that happened as a result of one choice, for the UI to show.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct TurnReport {
@@ -106,6 +118,9 @@ pub struct TurnReport {
     pub callbacks: Vec<LogEntry>,
     /// Ministers' confidence changes, and resignations.
     pub cabinet: Vec<CabinetReaction>,
+    /// Replacement ministers appointed after resignations.
+    #[serde(default)]
+    pub appointments: Vec<Appointment>,
     /// Things that happened while the clock advanced (delayed effects...).
     pub events: Vec<LogEntry>,
     pub election: Option<ElectionResult>,
@@ -225,6 +240,9 @@ pub struct GameState {
     /// (e.g. an older save) means loyalist.
     #[serde(default)]
     pub agendas: BTreeMap<String, Agenda>,
+    /// advisor id -> successors appointed to that seat so far.
+    #[serde(default)]
+    pub appointed: BTreeMap<String, u32>,
     scheduled: Vec<Scheduled>,
     /// (due turn, dilemma id)
     queued: Vec<(u32, String)>,
@@ -266,6 +284,7 @@ impl Game {
                 low_quarters: BTreeMap::new(),
                 high_quarters: BTreeMap::new(),
                 agendas,
+                appointed: BTreeMap::new(),
                 scheduled: Vec::new(),
                 queued: Vec::new(),
                 rng: Rng::new(seed),
@@ -288,7 +307,59 @@ impl Game {
     }
 
     pub fn in_cabinet(&self, advisor: &str) -> bool {
-        !self.state.resigned.iter().any(|r| r == advisor)
+        let gone = self.state.resigned.iter().filter(|r| *r == advisor).count() as u32;
+        gone <= self.state.appointed.get(advisor).copied().unwrap_or(0)
+    }
+
+    /// The successor holding `advisor`'s seat, if one has been appointed.
+    pub fn successor(&self, advisor: &str) -> Option<&SuccessorDef> {
+        self.holder_def(
+            advisor,
+            self.state.appointed.get(advisor).copied().unwrap_or(0),
+        )
+    }
+
+    /// The `nth` holder of a seat after the original (0 = the original).
+    fn holder_def(&self, advisor: &str, nth: u32) -> Option<&SuccessorDef> {
+        let n = nth.checked_sub(1)? as usize;
+        self.content.advisor(advisor)?.successors.get(n)
+    }
+
+    /// Name of whoever holds (or last held) `advisor`'s seat.
+    pub fn minister_name<'a>(&'a self, advisor: &'a str) -> &'a str {
+        match (self.successor(advisor), self.content.advisor(advisor)) {
+            (Some(s), _) => &s.name,
+            (None, Some(a)) => &a.name,
+            (None, None) => advisor,
+        }
+    }
+
+    /// Art key for the seat's current holder: the advisor id for the
+    /// original minister, `<id>_<n>` for the nth successor.
+    pub fn portrait_id(&self, advisor: &str) -> String {
+        match self.state.appointed.get(advisor).copied().unwrap_or(0) {
+            0 => advisor.to_string(),
+            n => format!("{advisor}_{}", n + 1),
+        }
+    }
+
+    /// Names of the ministers who resigned, in order.
+    pub fn resigned_names(&self) -> Vec<String> {
+        let mut seen: BTreeMap<&str, u32> = BTreeMap::new();
+        self.state
+            .resigned
+            .iter()
+            .map(|id| {
+                let nth = seen.entry(id).or_default();
+                let name = match (self.holder_def(id, *nth), self.content.advisor(id)) {
+                    (Some(s), _) => s.name.clone(),
+                    (None, Some(a)) => a.name.clone(),
+                    (None, None) => id.clone(),
+                };
+                *nth += 1;
+                name
+            })
+            .collect()
     }
 
     /// Average political lean so far: negative = left, positive = right.
@@ -784,13 +855,18 @@ impl Game {
                 self.state.resigned.push(advisor.clone());
                 self.state.flags.insert(format!("resigned_{advisor}"));
                 let changes = self.apply(&cfg.resignation_effects);
-                let def = self.content.advisor(&advisor);
-                let name = def.map(|a| a.name.as_str()).unwrap_or(&advisor);
-                let text = match def.map(|a| a.resign_text.trim()) {
-                    Some(t) if !t.is_empty() => t.to_string(),
-                    _ => {
-                        format!("{name} resigns from the cabinet and briefs the press against you.")
-                    }
+                let name = self.minister_name(&advisor).to_string();
+                let authored = match self.successor(&advisor) {
+                    Some(s) => s.resign_text.trim(),
+                    None => self
+                        .content
+                        .advisor(&advisor)
+                        .map_or("", |a| a.resign_text.trim()),
+                };
+                let text = if authored.is_empty() {
+                    format!("{name} resigns from the cabinet and briefs the press against you.")
+                } else {
+                    authored.to_string()
                 };
                 let entry = LogEntry {
                     turn: self.state.turn,
@@ -800,8 +876,59 @@ impl Game {
                 };
                 self.state.log.push(entry.clone());
                 report.events.push(entry);
+                self.appoint_successor(&advisor, name, report);
             }
         }
+    }
+
+    /// Fill a vacated seat from its `successors`, unless the cabinet is
+    /// about to collapse anyway. The newcomer starts a fresh relationship:
+    /// their own starting confidence, no loyalty or disloyalty streak and
+    /// no `loyal_`/`disloyal_` flag. Everything else carries on.
+    fn appoint_successor(&mut self, advisor: &str, replaces: String, report: &mut TurnReport) {
+        let max = self.content.world.cabinet.max_resignations;
+        if max > 0 && self.state.resigned.len() as u32 >= max {
+            return;
+        }
+        let content = Arc::clone(&self.content);
+        let Some(def) = content.advisor(advisor) else {
+            return;
+        };
+        let n = self.state.appointed.get(advisor).copied().unwrap_or(0);
+        let Some(next) = def.successors.get(n as usize) else {
+            return;
+        };
+        self.state.appointed.insert(advisor.to_string(), n + 1);
+        self.state.confidence.insert(
+            advisor.to_string(),
+            next.confidence.unwrap_or(def.confidence),
+        );
+        self.state.low_quarters.remove(advisor);
+        self.state.high_quarters.remove(advisor);
+        self.state.flags.remove(&format!("loyal_{advisor}"));
+        self.state.flags.remove(&format!("disloyal_{advisor}"));
+        self.state
+            .agendas
+            .insert(advisor.to_string(), next.agenda.unwrap_or(Agenda::Loyalist));
+        let entry = LogEntry {
+            turn: self.state.turn,
+            text: format!(
+                "New {}: {}, replacing {replaces}. {}",
+                def.role,
+                next.name,
+                next.bio.trim()
+            ),
+            changes: Effects::new(),
+            origin: None,
+        };
+        self.state.log.push(entry);
+        report.appointments.push(Appointment {
+            advisor: advisor.to_string(),
+            name: next.name.clone(),
+            role: def.role.clone(),
+            bio: next.bio.trim().to_string(),
+            replaces,
+        });
     }
 
     fn advance(&mut self, report: &mut TurnReport) {
@@ -960,19 +1087,27 @@ impl Game {
             if turned_high {
                 *high = 0;
             }
+            // Authored lines name the original minister; successors get
+            // the generic line with their own name.
+            let original = self.successor(&a.id).is_none();
+            let name = self.minister_name(&a.id).to_string();
             let (set, clear, text, fallback) = if turned_low {
                 (
                     "disloyal",
                     "loyal",
-                    &a.disloyal_text,
-                    format!("{} has stopped defending you in private.", a.name),
+                    if original {
+                        a.disloyal_text.as_str()
+                    } else {
+                        ""
+                    },
+                    format!("{name} has stopped defending you in private."),
                 )
             } else if turned_high {
                 (
                     "loyal",
                     "disloyal",
-                    &a.loyal_text,
-                    format!("{} has tied their fortunes to yours.", a.name),
+                    if original { a.loyal_text.as_str() } else { "" },
+                    format!("{name} has tied their fortunes to yours."),
                 )
             } else {
                 continue;
@@ -1088,7 +1223,7 @@ impl Game {
                 let ag = self.agenda(&a.id);
                 format!(
                     "{} ({}): {}, who {}.",
-                    a.name,
+                    self.minister_name(&a.id),
                     a.role,
                     ag.label(),
                     ag.describe()
