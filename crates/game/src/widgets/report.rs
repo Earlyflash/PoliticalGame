@@ -6,6 +6,8 @@
 //! (left out when stats are hidden). Delayed consequences and echoes of
 //! earlier decisions run as follow-up stories, and the cabinet's mood as a
 //! column, so the turn reads as news from the world rather than a readout.
+//! Under the lead, two rival papers give their own headline on it (see
+//! `sim::press`): friendly, neutral or harsh by their slant and the Press.
 
 use super::{CARD_WIDTH, advisor_name, big_button, delta_text};
 use crate::portraits::Portraits;
@@ -31,6 +33,7 @@ pub(crate) fn report_card(
     newspaper(ui, |ui| {
         masthead(ui, game, r);
         lead_story(ui, game, r, hidden);
+        morning_papers(ui, r);
         if let Some(el) = &r.election {
             ui.add_space(12.0);
             election_inset(ui, game, el);
@@ -227,6 +230,84 @@ fn lead_story(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
             numbers_box(ui, content, r);
         }
     }
+}
+
+/// "What the papers say": each rival paper's front page on the decision,
+/// side by side, or stacked on a narrow window.
+fn morning_papers(ui: &mut egui::Ui, r: &TurnReport) {
+    if r.papers.is_empty() {
+        return;
+    }
+    ui.add_space(12.0);
+    rule(ui, true);
+    ui.add_space(2.0);
+    kicker(ui, "What the papers say", PALETTE.ink);
+    ui.add_space(4.0);
+    let gap = 14.0;
+    let n = r.papers.len() as f32;
+    let side_by_side = ui.available_width() > 1.5 * SIDEBAR_WIDTH * n;
+    let width = if side_by_side {
+        (ui.available_width() - gap * (n - 1.0)) / n
+    } else {
+        ui.available_width()
+    };
+    let layout = if side_by_side {
+        egui::Layout::left_to_right(egui::Align::Min)
+    } else {
+        egui::Layout::top_down(egui::Align::Min)
+    };
+    ui.with_layout(layout, |ui| {
+        ui.spacing_mut().item_spacing = Vec2::splat(gap);
+        for p in &r.papers {
+            ui.allocate_ui_with_layout(
+                Vec2::new(width, 0.0),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| front_page(ui, p, width),
+            );
+        }
+    });
+}
+
+/// One paper's front page in miniature: masthead, motto, its take, headline.
+fn front_page(ui: &mut egui::Ui, p: &sim::press::FrontPage, width: f32) {
+    use sim::press::Tone;
+    const PAD: f32 = 10.0;
+    let (take, color) = match p.tone {
+        Tone::Friendly => ("Praise", PALETTE.ink_good),
+        Tone::Neutral => ("Wait and see", PALETTE.ink_faded),
+        Tone::Harsh => ("On the attack", PALETTE.ink_bad),
+    };
+    egui::Frame::new()
+        .stroke(Stroke::new(1.0, PALETTE.ink_faded))
+        .inner_margin(PAD)
+        .show(ui, |ui| {
+            ui.set_width((width - 2.0 * PAD - 2.0).max(0.0));
+            ui.spacing_mut().item_spacing.y = 4.0;
+            ui.vertical_centered(|ui| {
+                ui.label(
+                    RichText::new(p.paper.to_uppercase())
+                        .size(16.0)
+                        .strong()
+                        .color(PALETTE.ink),
+                );
+                if !p.motto.is_empty() {
+                    ui.label(
+                        RichText::new(&p.motto)
+                            .size(11.0)
+                            .italics()
+                            .color(PALETTE.ink_faded),
+                    );
+                }
+            });
+            rule(ui, false);
+            kicker(ui, take, color);
+            ui.label(
+                RichText::new(&p.headline)
+                    .size(18.0)
+                    .strong()
+                    .color(PALETTE.ink),
+            );
+        });
 }
 
 /// An option label as a headline: "Ration water" stays as it is, with the

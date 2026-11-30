@@ -7,6 +7,7 @@ pub mod content;
 pub mod election;
 pub mod game;
 pub mod legacy;
+pub mod press;
 pub mod replay;
 pub mod rng;
 pub mod save;
