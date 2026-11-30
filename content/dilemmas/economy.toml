@@ -17,6 +17,12 @@ Ines Moravec lays out the coming year's budget. The numbers don't add up, as usu
 requires = { flags = ["leaned_on_bank"] }
 text = "Since your clash with the central bank, Calder pays a 'political risk' premium on its borrowing. Moravec has a chart. It goes up."
 [[dilemma.callbacks]]
+requires = { flags = ["fiscal_rule"] }
+text = "The fiscal rule you gave Moravec binds this budget. Whatever you choose has to fit under her cap, and she reminds you of it twice."
+[[dilemma.callbacks]]
+requires = { flags = ["union_seat"] }
+text = "The union leaders you invited to the budget table are in the room. They have read every line, and they have a list."
+[[dilemma.callbacks]]
 requires = { flags = ["durmark_standoff"] }
 text = "The frozen front with Durmark is eating the defence budget alive. Every option on the table starts with a hole."
 

@@ -214,6 +214,12 @@ pub struct GameState {
     /// Every poll commissioned, oldest first.
     #[serde(default)]
     pub polls: Vec<Poll>,
+    /// advisor id -> quarters in a row below `cabinet.disloyal_below`
+    #[serde(default)]
+    pub low_quarters: BTreeMap<String, u32>,
+    /// advisor id -> quarters in a row at or above `cabinet.loyal_above`
+    #[serde(default)]
+    pub high_quarters: BTreeMap<String, u32>,
     scheduled: Vec<Scheduled>,
     /// (due turn, dilemma id)
     queued: Vec<(u32, String)>,
@@ -251,6 +257,8 @@ impl Game {
                 log: Vec::new(),
                 history: Vec::new(),
                 polls: Vec::new(),
+                low_quarters: BTreeMap::new(),
+                high_quarters: BTreeMap::new(),
                 scheduled: Vec::new(),
                 queued: Vec::new(),
                 rng: Rng::new(seed),
@@ -688,6 +696,7 @@ impl Game {
             }
 
             self.press_bias(turn, report);
+            self.cabinet_loyalty(turn, report);
 
             // Delayed consequences.
             let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.state.scheduled)
@@ -785,6 +794,71 @@ impl Game {
                 turn,
                 text,
                 changes,
+                origin: None,
+            };
+            self.state.log.push(entry.clone());
+            report.events.push(entry);
+        }
+    }
+
+    /// Ministers who stay unhappy for long enough turn disloyal, and ones who
+    /// stay content become loyal allies. Each sets a flag content can read
+    /// (`disloyal_<id>` / `loyal_<id>`); turning one way clears the other.
+    /// A streak restarts once its flag is set, so content that clears the
+    /// flag (a minister brought back in) is not overridden next quarter.
+    fn cabinet_loyalty(&mut self, turn: u32, report: &mut TurnReport) {
+        let cfg = self.content.world.cabinet.clone();
+        if cfg.disloyal_after == 0 && cfg.loyal_after == 0 {
+            return;
+        }
+        let content = Arc::clone(&self.content);
+        for a in &content.world.advisors {
+            if !self.in_cabinet(&a.id) {
+                continue;
+            }
+            let c = self.confidence(&a.id);
+            let low = self.state.low_quarters.entry(a.id.clone()).or_default();
+            *low = if c < cfg.disloyal_below { *low + 1 } else { 0 };
+            let turned_low = cfg.disloyal_after > 0 && *low >= cfg.disloyal_after;
+            if turned_low {
+                *low = 0;
+            }
+            let high = self.state.high_quarters.entry(a.id.clone()).or_default();
+            *high = if c >= cfg.loyal_above { *high + 1 } else { 0 };
+            let turned_high = cfg.loyal_after > 0 && *high >= cfg.loyal_after;
+            if turned_high {
+                *high = 0;
+            }
+            let (set, clear, text, fallback) = if turned_low {
+                (
+                    "disloyal",
+                    "loyal",
+                    &a.disloyal_text,
+                    format!("{} has stopped defending you in private.", a.name),
+                )
+            } else if turned_high {
+                (
+                    "loyal",
+                    "disloyal",
+                    &a.loyal_text,
+                    format!("{} has tied their fortunes to yours.", a.name),
+                )
+            } else {
+                continue;
+            };
+            self.state.flags.remove(&format!("{clear}_{}", a.id));
+            if !self.state.flags.insert(format!("{set}_{}", a.id)) {
+                continue; // already so; no news
+            }
+            let text = if text.trim().is_empty() {
+                fallback
+            } else {
+                text.trim().to_string()
+            };
+            let entry = LogEntry {
+                turn,
+                text,
+                changes: Effects::new(),
                 origin: None,
             };
             self.state.log.push(entry.clone());

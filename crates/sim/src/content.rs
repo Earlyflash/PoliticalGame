@@ -133,6 +133,12 @@ pub struct AdvisorDef {
     /// Shown when this minister resigns.
     #[serde(default)]
     pub resign_text: String,
+    /// Shown when this minister turns disloyal (sets `disloyal_<id>`).
+    #[serde(default)]
+    pub disloyal_text: String,
+    /// Shown when this minister becomes a loyal ally (sets `loyal_<id>`).
+    #[serde(default)]
+    pub loyal_text: String,
 }
 
 fn default_confidence() -> i32 {
@@ -156,6 +162,16 @@ pub struct CabinetConfig {
     /// This many resignations and the government falls.
     pub max_resignations: u32,
     pub collapse_text: String,
+    /// A minister whose confidence stays below this for `disloyal_after`
+    /// quarters in a row turns disloyal: the sim sets `disloyal_<id>`.
+    pub disloyal_below: i32,
+    /// Quarters in a row below `disloyal_below`; 0 switches disloyalty off.
+    pub disloyal_after: u32,
+    /// A minister whose confidence stays at or above this for `loyal_after`
+    /// quarters in a row becomes a loyal ally: the sim sets `loyal_<id>`.
+    pub loyal_above: i32,
+    /// Quarters in a row at or above `loyal_above`; 0 switches it off.
+    pub loyal_after: u32,
 }
 
 impl Default for CabinetConfig {
@@ -169,6 +185,10 @@ impl Default for CabinetConfig {
             max_resignations: 3,
             collapse_text: "Your cabinet has walked out. You no longer command a government."
                 .into(),
+            disloyal_below: 0,
+            disloyal_after: 0,
+            loyal_above: 101,
+            loyal_after: 0,
         }
     }
 }

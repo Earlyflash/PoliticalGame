@@ -368,3 +368,75 @@ fn polls_are_seeded_bounded_and_tighter_when_dearer() {
     let all: Vec<String> = validate(&c).into_iter().map(|i| i.message).collect();
     assert!(all.iter().any(|m| m.contains("cost more")), "{all:?}");
 }
+
+#[test]
+fn ministers_turn_disloyal_or_loyal_after_quarters_of_low_or_high_confidence() {
+    let world = WORLD
+        .replace(
+            "overruled = 30",
+            "overruled = 2\ndisloyal_below = 35\ndisloyal_after = 2\nloyal_above = 75\nloyal_after = 2",
+        )
+        .replace("heeded = 5", "heeded = 2")
+        .replace("start = 20\nfail_below", "start = 90\nfail_below")
+        .replace(
+            "role = \"Minister of Money\"",
+            "role = \"Minister of Money\"\nconfidence = 80\nloyal_text = \"Hawk will take a bullet for you.\"",
+        )
+        .replace(
+            "role = \"Minister of Kindness\"",
+            "role = \"Minister of Kindness\"\nconfidence = 30\ndisloyal_text = \"Dove is briefing against you.\"",
+        );
+    let c = Arc::new(Content::from_strs(&world, &[DILEMMAS]).unwrap());
+    assert!(
+        validate(&c).iter().all(|i| i.severity != Severity::Error),
+        "{:#?}",
+        validate(&c)
+    );
+    let play = || {
+        let mut g = Game::new(Arc::clone(&c), 7);
+        // Save (hawk for, dove against), then Bank it (the same again).
+        let first = g.choose(1).unwrap();
+        assert!(
+            !g.state.flags.contains("disloyal_dove"),
+            "one quarter is not enough"
+        );
+        assert!(first.events.iter().all(|e| !e.text.contains("briefing")));
+        let second = g.choose(0).unwrap();
+        (g, second)
+    };
+    let (g, r) = play();
+    assert!(g.state.flags.contains("disloyal_dove"));
+    assert!(g.state.flags.contains("loyal_hawk"));
+    assert!(!g.state.flags.contains("loyal_dove"));
+    assert!(
+        r.events
+            .iter()
+            .any(|e| e.text == "Dove is briefing against you.")
+    );
+    assert!(
+        r.events
+            .iter()
+            .any(|e| e.text == "Hawk will take a bullet for you.")
+    );
+    // Deterministic: the same seed gives the same flags and log.
+    let (g2, _) = play();
+    assert_eq!(g.state.flags, g2.state.flags);
+    assert_eq!(
+        g.state.log.iter().map(|e| &e.text).collect::<Vec<_>>(),
+        g2.state.log.iter().map(|e| &e.text).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn validator_rejects_disloyalty_below_resignation() {
+    let world = WORLD.replace(
+        "overruled = 30",
+        "overruled = 30\ndisloyal_below = 20\ndisloyal_after = 2",
+    );
+    let c = Arc::new(Content::from_strs(&world, &[DILEMMAS]).unwrap());
+    assert!(
+        validate(&c)
+            .iter()
+            .any(|i| i.severity == Severity::Error && i.message.contains("disloyal_below"))
+    );
+}

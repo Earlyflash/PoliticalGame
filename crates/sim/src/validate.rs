@@ -168,6 +168,24 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             );
         }
     }
+    if cab.disloyal_after > 0 && cab.disloyal_below <= cab.resign_below + 1 {
+        err(
+            "world.cabinet".into(),
+            "disloyal_below must be above resign_below + 1, or ministers resign before they can turn".into(),
+        );
+    }
+    if cab.loyal_after > 0 && !(1..=100).contains(&cab.loyal_above) {
+        err(
+            "world.cabinet".into(),
+            "loyal_above must be within 1..=100".into(),
+        );
+    }
+    if cab.disloyal_after > 0 && cab.loyal_after > 0 && cab.disloyal_below >= cab.loyal_above {
+        err(
+            "world.cabinet".into(),
+            "disloyal_below must be below loyal_above".into(),
+        );
+    }
     for a in &c.world.advisors {
         if a.confidence <= cab.resign_below {
             err(
@@ -239,6 +257,12 @@ pub fn validate(c: &Content) -> Vec<Issue> {
     let mut read: BTreeSet<String> = BTreeSet::new();
     for a in &c.world.advisors {
         settable.insert(format!("resigned_{}", a.id));
+        if cab.disloyal_after > 0 {
+            settable.insert(format!("disloyal_{}", a.id));
+        }
+        if cab.loyal_after > 0 {
+            settable.insert(format!("loyal_{}", a.id));
+        }
     }
     let mut note_reads = |r: &Requirements| {
         read.extend(r.flags.iter().cloned());
@@ -284,7 +308,9 @@ pub fn validate(c: &Content) -> Vec<Issue> {
 
     // Decisions nothing ever remembers.
     for f in &settable {
-        if !read.contains(*f) && !f.starts_with("resigned_") {
+        // The sim sets these for every minister; content needn't read all.
+        let sim_set = ["resigned_", "disloyal_", "loyal_"];
+        if !read.contains(*f) && !sim_set.iter().any(|p| f.starts_with(p)) {
             warn(
                 format!("flag '{f}'"),
                 "set but never read by any requirement or callback (dangling decision)".into(),
