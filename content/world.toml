@@ -58,6 +58,13 @@ sidelined = 2
 resign_below = 20
 max_resignations = 3
 resignation_effects = { press = -10, stability = -3 }
+# Ministers with their own agendas: below disloyal_below for disloyal_after
+# quarters in a row sets disloyal_<id>; at or above loyal_above for
+# loyal_after quarters sets loyal_<id>. Content (cabinet.toml) reads them.
+disloyal_below = 40
+disloyal_after = 3
+loyal_above = 70
+loyal_after = 3
 collapse_text = "A third minister walks out, and this time the others follow. By evening the coalition partners have withdrawn support; by morning Parliament has passed a motion of no confidence. Your government is over."
 
 # Every option carries a hidden lean (-3 left .. +3 right). This models a
@@ -200,6 +207,7 @@ name = "Ines Moravec"
 role = "Minister of Finance"
 faction = "business"
 resign_text = "Ines Moravec resigns, telling reporters she 'can no longer vouch for the public finances of this government'. The bond markets take note."
+disloyal_text = "Ines Moravec has stopped defending your economic plans in cabinet. Her officials have stopped returning your office's calls."
 
 [[advisors]]
 id = "interior"
@@ -207,6 +215,7 @@ name = "Tomas Brand"
 role = "Minister of the Interior"
 faction = "military"
 resign_text = "Tomas Brand resigns 'to protect the integrity of the security services'. Within a day, unattributed briefings about your 'naivety' fill the papers."
+disloyal_text = "Tomas Brand has gone quiet in cabinet. His department's briefings to you have got shorter, and its briefings to the opposition, you suspect, longer."
 
 [[advisors]]
 id = "labour"
@@ -214,6 +223,7 @@ name = "Petra Halloran"
 role = "Minister of Labour"
 faction = "workers"
 resign_text = "Petra Halloran resigns in a speech to the union congress. 'I did not come into government to manage decline,' she says, to a standing ovation."
+disloyal_text = "Petra Halloran has started skipping your Monday meetings to speak at union branches. Nobody in your office thinks that is a coincidence."
 
 [[advisors]]
 id = "foreign"
@@ -239,6 +249,7 @@ id = "justice"
 name = "Amara Vos"
 role = "Minister of Justice"
 resign_text = "Amara Vos resigns, publishing her resignation letter in full. It uses the phrase 'the rule of law' eleven times."
+loyal_text = "Amara Vos has started defending you in cabinet before anyone else speaks. Whatever comes, she has decided her career rises or falls with yours."
 
 [[advisors]]
 id = "chief_of_staff"

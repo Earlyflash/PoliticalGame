@@ -78,6 +78,10 @@ resign_below = 20     # resigns at or below this
 max_resignations = 3  # this many resignations = government falls (game over)
 resignation_effects = { press = -10, stability = -3 }
 collapse_text = "..."
+disloyal_below = 40   # below this for disloyal_after quarters in a row:
+disloyal_after = 3    #   the sim sets flag disloyal_<id> (0 = off)
+loyal_above = 70      # at or above this for loyal_after quarters in a row:
+loyal_after = 3       #   the sim sets flag loyal_<id> (0 = off)
 
 [politics]            # DESIGN EXPERIMENT: press bias against left governments
 press_bias_left = 0.75   # press lost per point of average left lean; 0 = off
@@ -91,7 +95,14 @@ name = "Ines Moravec"
 role = "Minister of Finance"
 confidence = 60       # starting confidence (default 60)
 resign_text = "Shown when they resign."
+disloyal_text = "Shown when they turn disloyal (optional)."
+loyal_text = "Shown when they become a loyal ally (optional)."
 ```
+
+Turning disloyal clears `loyal_<id>` and the reverse. The streak restarts once
+the flag is set, so an option that `clear_flags` it (a minister brought back
+in) holds until they sour again. Content reads these flags like any other;
+`content/dilemmas/cabinet.toml` has the dilemmas that do.
 
 ## `world.toml` — polls
 
