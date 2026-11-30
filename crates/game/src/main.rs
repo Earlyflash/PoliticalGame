@@ -49,6 +49,8 @@ struct Args {
     select: Option<usize>,
     /// Start with the chronicle panel shown.
     chronicle: bool,
+    /// Start new games in this scenario (an id from content/scenarios).
+    scenario: Option<String>,
     /// Start with the pollsters' window open (the phone picked up).
     phone: bool,
     /// Step through this replay file (`--autoplay N` stops after N decisions).
@@ -80,10 +82,11 @@ impl Args {
                 "--chronicle" => a.chronicle = true,
                 "--phone" => a.phone = true,
                 "--replay" => a.replay = it.next().map(Into::into),
+                "--scenario" => a.scenario = it.next(),
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--phone] [--replay FILE] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--phone] [--scenario ID] [--replay FILE] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -164,6 +167,12 @@ impl LeaderApp {
         };
         if let Some(seed) = app.args.seed {
             app.seed = seed;
+        }
+        if let (Some(id), Some(c)) = (&app.args.scenario, &app.content) {
+            match c.scenarios.iter().position(|s| &s.id == id) {
+                Some(i) => app.title.scenario = i,
+                None => eprintln!("--scenario {id}: no such scenario"),
+            }
         }
         app.refresh_save_slot();
         if app.args.resume {
@@ -254,7 +263,14 @@ impl LeaderApp {
 
     fn new_game(&mut self) {
         if let Some(c) = &self.content {
-            self.game = Some(Game::new(Arc::clone(c), self.seed));
+            // The picked scenario, applied to the content this game runs on.
+            let content = c
+                .scenarios
+                .get(self.title.scenario)
+                .and_then(|s| c.with_scenario(&s.id))
+                .map(Arc::new)
+                .unwrap_or_else(|| Arc::clone(c));
+            self.game = Some(Game::new(content, self.seed));
             self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1);
             self.screen = Screen::Playing;
             self.autosave();

@@ -568,6 +568,39 @@ fn yes() -> bool {
     true
 }
 
+/// A starting scenario (`content/scenarios/*.toml`): a different Calder to
+/// begin in. Each field overrides `world.toml` for games started with it;
+/// values are absolute, so applying a scenario twice changes nothing.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scenario {
+    pub id: String,
+    pub name: String,
+    /// One line for the scenario picker.
+    pub description: String,
+    /// Opens the chronicle when the game starts.
+    #[serde(default)]
+    pub intro: String,
+    /// Position in the picker, lowest first (ties by id).
+    #[serde(default)]
+    pub order: i32,
+    /// meter id -> starting value.
+    #[serde(default)]
+    pub start: BTreeMap<String, i32>,
+    /// meter id -> drift (`per_turn`).
+    #[serde(default)]
+    pub per_turn: BTreeMap<String, i32>,
+    /// meter id -> fail line (`fail_below`).
+    #[serde(default)]
+    pub fail_below: BTreeMap<String, i32>,
+    /// minister id -> starting confidence.
+    #[serde(default)]
+    pub confidence: BTreeMap<String, i32>,
+    /// Flags already set when the game starts.
+    #[serde(default)]
+    pub flags: Vec<String>,
+}
+
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DilemmaFile {
@@ -594,6 +627,11 @@ impl std::error::Error for ContentError {}
 pub struct Content {
     pub world: World,
     pub dilemmas: Vec<Dilemma>,
+    /// Every starting scenario, in picker order.
+    pub scenarios: Vec<Scenario>,
+    /// The scenario applied to `world` (see [`Content::with_scenario`]).
+    /// `None` = `world.toml` as written.
+    pub scenario: Option<String>,
     dilemma_index: HashMap<String, usize>,
     meter_index: HashMap<String, MeterRef>,
     version: String,
@@ -628,7 +666,86 @@ impl Content {
                 dilemmas.push(d);
             }
         }
-        Ok(Self::from_parts(world, dilemmas))
+
+        let mut files = Vec::new();
+        collect_toml(&dir.join("scenarios"), &mut files).map_err(|e| ContentError {
+            file: dir.join("scenarios"),
+            message: e.to_string(),
+        })?;
+        files.sort();
+        let mut scenarios = Vec::new();
+        for f in files {
+            scenarios.push(parse_file::<Scenario>(&f)?);
+        }
+        let mut content = Self::from_parts(world, dilemmas);
+        content.set_scenarios(scenarios);
+        Ok(content)
+    }
+
+    /// Replace the scenario list (sorted into picker order). For tests and
+    /// loaders; the version fingerprint follows.
+    pub fn set_scenarios(&mut self, mut scenarios: Vec<Scenario>) {
+        scenarios.sort_by(|a, b| a.order.cmp(&b.order).then_with(|| a.id.cmp(&b.id)));
+        self.scenarios = scenarios;
+        self.refresh_version();
+    }
+
+    pub fn scenario_def(&self, id: &str) -> Option<&Scenario> {
+        self.scenarios.iter().find(|s| s.id == id)
+    }
+
+    /// The scenario in effect, if any.
+    pub fn active_scenario(&self) -> Option<&Scenario> {
+        self.scenario
+            .as_deref()
+            .and_then(|id| self.scenario_def(id))
+    }
+
+    /// This content with scenario `id` applied: its starting values, drift,
+    /// fail lines and minister confidence written into `world`. The result
+    /// has its own [`Content::version`], so saves and replays of a scenario
+    /// game only load into the same scenario. Overrides naming unknown
+    /// meters or ministers are ignored here; the validator reports them.
+    pub fn with_scenario(&self, id: &str) -> Option<Content> {
+        let sc = self.scenario_def(id)?.clone();
+        let mut world = self.world.clone();
+        for m in world.stats.iter_mut().chain(world.factions.iter_mut()) {
+            if let Some(&v) = sc.start.get(&m.id) {
+                m.start = v;
+            }
+            if let Some(&v) = sc.per_turn.get(&m.id) {
+                m.per_turn = v;
+            }
+            if let Some(&v) = sc.fail_below.get(&m.id) {
+                m.fail_below = Some(v);
+            }
+        }
+        for a in &mut world.advisors {
+            if let Some(&v) = sc.confidence.get(&a.id) {
+                a.confidence = v;
+            }
+        }
+        let mut out = Self::from_parts(world, self.dilemmas.clone());
+        out.scenarios = self.scenarios.clone();
+        out.scenario = Some(sc.id);
+        out.refresh_version();
+        Some(out)
+    }
+
+    /// Flags the active scenario sets at game start.
+    pub fn start_flags(&self) -> &[String] {
+        self.active_scenario()
+            .map(|s| s.flags.as_slice())
+            .unwrap_or(&[])
+    }
+
+    fn refresh_version(&mut self) {
+        self.version = fingerprint(
+            &self.world,
+            &self.dilemmas,
+            &self.scenarios,
+            self.scenario.as_deref(),
+        );
     }
 
     /// Build content from in-memory TOML strings (used by tests).
@@ -663,10 +780,12 @@ impl Content {
                 .entry(m.id.clone())
                 .or_insert(MeterRef::Faction(i));
         }
-        let version = fingerprint(&world, &dilemmas);
+        let version = fingerprint(&world, &dilemmas, &[], None);
         Self {
             world,
             dilemmas,
+            scenarios: Vec::new(),
+            scenario: None,
             dilemma_index,
             meter_index,
             version,
@@ -735,9 +854,16 @@ fn collect_toml(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
 }
 
 /// FNV-1a (64-bit) over the canonical JSON of the world and every dilemma,
-/// sorted by id. Struct fields serialise in declaration order and all maps
-/// are `BTreeMap`s, so this is deterministic across runs and platforms.
-fn fingerprint(world: &World, dilemmas: &[Dilemma]) -> String {
+/// sorted by id, then the scenarios and the active one. Struct fields
+/// serialise in declaration order and all maps are `BTreeMap`s, so this is
+/// deterministic across runs and platforms. With no scenarios it hashes
+/// exactly what it did before scenarios existed.
+fn fingerprint(
+    world: &World,
+    dilemmas: &[Dilemma],
+    scenarios: &[Scenario],
+    active: Option<&str>,
+) -> String {
     let mut sorted: Vec<&Dilemma> = dilemmas.iter().collect();
     sorted.sort_by(|a, b| a.id.cmp(&b.id));
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
@@ -751,6 +877,14 @@ fn fingerprint(world: &World, dilemmas: &[Dilemma]) -> String {
     for d in sorted {
         feed(&[0]);
         feed(serde_json::to_string(d).unwrap_or_default().as_bytes());
+    }
+    for s in scenarios {
+        feed(&[1]);
+        feed(serde_json::to_string(s).unwrap_or_default().as_bytes());
+    }
+    if let Some(id) = active {
+        feed(&[2]);
+        feed(id.as_bytes());
     }
     format!("{hash:016x}")
 }
