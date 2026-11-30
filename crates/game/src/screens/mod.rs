@@ -8,10 +8,12 @@ mod title_scene;
 
 /// Title-screen state: when the splash gave way to the menu (seconds of UI
 /// time; `None` while the splash shows), which menu item has focus and the
-/// starting scenario picked (an index into `Content::scenarios`).
+/// starting scenario picked (an index into `Content::scenarios`) and
+/// whether the "Choose your start" screen is showing.
 #[derive(Default)]
 pub(crate) struct TitleState {
     pub(crate) menu_at: Option<f64>,
     pub(crate) focus: usize,
     pub(crate) scenario: usize,
+    pub(crate) choosing: bool,
 }

@@ -11,7 +11,7 @@ pub mod rng;
 pub mod save;
 pub mod validate;
 
-pub use content::{Choice, Content, ContentError, Dilemma, MeterDef, Scenario};
+pub use content::{Choice, Content, ContentError, Difficulty, Dilemma, MeterDef, Scenario};
 pub use game::{Ending, Game, GameError, Poll, PollError, PollReading, TurnReport};
 pub use replay::{Action, REPLAY_FORMAT, Replay, ReplayError, Step};
 pub use save::{SAVE_FORMAT, SaveError, SaveGame};
