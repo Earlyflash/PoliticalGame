@@ -89,6 +89,7 @@ effects = { press = -8, progressives = -5, rural = -3 }
 [[dilemma]]
 id = "inquiry_report"
 title = "The Inquiry Reports"
+deferrable = false   # Parliament reads it tomorrow
 advisor = "chief_of_staff"
 followup_only = true
 tags = ["scandal", "arc:wilk"]
@@ -501,6 +502,7 @@ text = "You'll be remembered for this long after everything else is forgotten."
 [[dilemma]]
 id = "bridge_collapse"
 title = "The Tarn Bridge"
+deferrable = false   # a crisis: it cannot wait
 advisor = "interior"
 requires = { min_turn = 6 }
 weight = 14

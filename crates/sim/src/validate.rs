@@ -256,6 +256,57 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         }
         prev = Some((t.margin, price));
     }
+    // "Sleep on it": waiting must cost something and never pay.
+    let df = &c.world.defer;
+    if df.in_turns > 0 {
+        if df.cost.is_empty() || df.cost.values().all(|v| *v == 0) {
+            err("world.defer".into(), "cost must not be empty".into());
+        }
+        if df.escalate < 1.0 {
+            err("world.defer".into(), "escalate must be >= 1".into());
+        }
+        if df.text.trim().is_empty() || df.returning_text.trim().is_empty() {
+            err(
+                "world.defer".into(),
+                "text and returning_text are required".into(),
+            );
+        }
+    }
+    for (k, v) in &df.cost {
+        if c.meter(k).is_none() {
+            err("world.defer".into(), format!("cost on unknown meter '{k}'"));
+        }
+        if *v > 0 {
+            err(
+                "world.defer".into(),
+                format!("cost on '{k}' must not be positive"),
+            );
+        }
+        if df.why.get(k).is_none_or(|w| w.trim().is_empty()) {
+            err("world.defer".into(), format!("cost on '{k}' has no why"));
+        }
+    }
+    for d in &c.dilemmas {
+        let Some(x) = &d.deferred else {
+            continue;
+        };
+        let loc = format!("dilemma '{}'", d.id);
+        if !d.deferrable {
+            err(
+                loc.clone(),
+                "has a [deferred] block but deferrable = false".into(),
+            );
+        }
+        if x.text.trim().is_empty() {
+            err(loc.clone(), "[deferred] text is empty".into());
+        }
+        if x.text.chars().count() > MAX_TEXT_CHARS {
+            err(loc.clone(), "[deferred] text is too long".into());
+        }
+        if x.escalate.is_some_and(|e| e < 1.0) {
+            err(loc, "[deferred] escalate must be >= 1".into());
+        }
+    }
     for f in &c.world.factions {
         if f.weight <= 0.0 {
             err(format!("faction '{}'", f.id), "weight must be > 0".into());

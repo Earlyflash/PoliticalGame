@@ -204,6 +204,7 @@ effects = { rural = -3 }
 [[dilemma]]
 id = "confidence_vote"
 title = "Motion of No Confidence"
+deferrable = false   # a crisis: it cannot wait
 advisor = "chief_of_staff"
 followup_only = true
 requires = { flags = ["coalition_broken"] }

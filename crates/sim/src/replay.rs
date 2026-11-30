@@ -32,6 +32,8 @@ pub enum Action {
     Choose { dilemma: String, option: usize },
     /// Commissioned a poll of this tier.
     Poll { tier: String },
+    /// Put `dilemma` off ("Sleep on it").
+    Defer { dilemma: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -140,6 +142,17 @@ impl Replay {
                     .map(|r| Step::Chose(Box::new(r)))
                     .map_err(|e: GameError| diverged(e.to_string()))
             }
+            Action::Defer { dilemma } => {
+                let current = game.state.current.clone().unwrap_or_default();
+                if &current != dilemma {
+                    return Err(diverged(format!(
+                        "expected dilemma `{dilemma}`, the game is on `{current}`"
+                    )));
+                }
+                game.defer()
+                    .map(|r| Step::Chose(Box::new(r)))
+                    .map_err(|e: GameError| diverged(e.to_string()))
+            }
             Action::Poll { tier } => game
                 .commission_poll(tier)
                 .map(|p| Step::Polled(Box::new(p)))
@@ -167,7 +180,12 @@ impl Game {
             .iter()
             .filter(|a| matches!(a, Action::Choose { .. }))
             .count();
-        let polls = self.state.actions.len() - choices;
+        let polls = self
+            .state
+            .actions
+            .iter()
+            .filter(|a| matches!(a, Action::Poll { .. }))
+            .count();
         if choices != self.state.history.len() || polls != self.state.polls.len() {
             return None;
         }

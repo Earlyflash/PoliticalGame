@@ -7,6 +7,7 @@
 [[dilemma]]
 id = "hostage_aid_worker"
 title = "The Aid Worker"
+deferrable = false   # a crisis: it cannot wait
 advisor = "foreign"
 requires = { min_turn = 2 }
 weight = 9
@@ -282,6 +283,7 @@ effects = { stability = -2, press = -2 }
 [[dilemma]]
 id = "last_dose"
 title = "One Dose"
+deferrable = false   # a crisis: it cannot wait
 advisor = "health"
 requires = { min_turn = 5 }
 weight = 9

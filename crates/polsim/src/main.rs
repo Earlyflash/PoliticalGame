@@ -551,6 +551,7 @@ fn print_report(r: &BalanceReport) {
     println!("== policy: {:?}  ({} runs)", r.policy, r.runs);
     println!("   win rate   {:>6.1}%", r.win_rate * 100.0);
     println!("   mean turns {:>6.1}", r.mean_turns);
+    println!("   defers/game {:>5.2}", r.mean_defers);
     println!("   endings:");
     let mut endings: Vec<_> = r.endings.iter().collect();
     endings.sort_by(|a, b| b.1.cmp(a.1));
@@ -569,11 +570,17 @@ fn print_report(r: &BalanceReport) {
         println!("   never fired: {}", r.never_fired.join(", "));
     }
     for (d, i, s) in &r.dominant_options {
-        println!(
-            "   dominant: {d} option {} picked {:.0}% of the time",
-            i + 1,
-            s * 100.0
-        );
+        // An index past the last option means "Sleep on it".
+        let deferred = r.dilemmas.get(d).is_some_and(|x| *i == x.pick_share.len());
+        if deferred {
+            println!("   dominant: {d} put off {:.0}% of the time", s * 100.0);
+        } else {
+            println!(
+                "   dominant: {d} option {} picked {:.0}% of the time",
+                i + 1,
+                s * 100.0
+            );
+        }
     }
     println!();
 }
@@ -739,7 +746,7 @@ fn play_loop(content: &Arc<Content>, game: &mut Game, reveal: bool) -> ExitCode 
         let opts = game.available_options();
         for (n, (_, c)) in opts.iter().enumerate() {
             let fx = if reveal {
-                format!("  {}", fmt_fx(content, &c.effects))
+                format!("  {}", fmt_fx(content, &game.option_effects(c)))
             } else {
                 String::new()
             };
@@ -756,6 +763,10 @@ fn play_loop(content: &Arc<Content>, game: &mut Game, reveal: bool) -> ExitCode 
                 );
             }
         }
+        let can_defer = game.can_defer();
+        if can_defer {
+            println!("  [s] Sleep on it (put it off, at a price)");
+        }
         let pick = loop {
             print!("> ");
             std::io::stdout().flush().ok();
@@ -770,9 +781,16 @@ fn play_loop(content: &Arc<Content>, game: &mut Game, reveal: bool) -> ExitCode 
             if line.trim() == "q" {
                 return ExitCode::SUCCESS;
             }
+            if can_defer && line.trim() == "s" {
+                break usize::MAX;
+            }
             println!("pick 1-{} (q to quit)", opts.len());
         };
-        let report = game.choose(pick).expect("valid option");
+        let report = if pick == usize::MAX {
+            game.defer().expect("deferrable")
+        } else {
+            game.choose(pick).expect("valid option")
+        };
         println!("\n→ {}", report.outcome);
         for c in &report.consequences {
             let m = content
@@ -1196,6 +1214,7 @@ mod tests {
             runs: 100,
             win_rate: win,
             mean_turns: 20.0,
+            mean_defers: 0.0,
             endings: [("retired".to_string(), 60), ("unrest".to_string(), 40)]
                 .into_iter()
                 .collect(),

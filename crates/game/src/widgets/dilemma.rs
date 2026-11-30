@@ -12,8 +12,16 @@ use eframe::egui::{Rect, Vec2, epaint::TextShape};
 use sim::Game;
 use sim::content::{Choice, Stance};
 
-/// Returns the chosen option index, once the player has picked an option
-/// and confirmed it.
+/// What the player decided on the dilemma card.
+pub(crate) enum Decision {
+    /// Took this option (index into the dilemma's options).
+    Choose(usize),
+    /// "Sleep on it": put the dilemma off for now.
+    Defer,
+}
+
+/// Returns the player's decision, once they have picked an option and
+/// confirmed it, or chosen to sleep on it.
 ///
 /// Every option is a compact row, so a five-option dilemma fits on a
 /// 1280x720 screen without scrolling. Clicking a row selects it and brings
@@ -24,7 +32,7 @@ pub(crate) fn dilemma_card(
     game: &Game,
     portraits: &mut Portraits,
     view: View,
-) -> Option<usize> {
+) -> Option<Decision> {
     let d = game.current_dilemma()?;
     let content = &game.content;
     let options = game.available_options();
@@ -68,7 +76,10 @@ pub(crate) fn dilemma_card(
         cabinet_room(ui, game, portraits, &lines, &alternatives);
         ui.add_space(10.0);
         option_list(ui, game, portraits, &options, view, &mut selected);
-        picked = decide(ui, &options, selected);
+        picked = decide(ui, &options, selected).map(Decision::Choose);
+        if sleep_on_it(ui, game) {
+            picked = Some(Decision::Defer);
+        }
     });
     ui.data_mut(|m| match selected {
         Some(s) => {
@@ -172,6 +183,42 @@ fn decide(
     picked
 }
 
+/// The quiet "Sleep on it" button under the options, when the dilemma can
+/// be put off. Returns true when clicked.
+fn sleep_on_it(ui: &mut egui::Ui, game: &Game) -> bool {
+    if !game.can_defer() {
+        return false;
+    }
+    let cfg = &game.content.world.defer;
+    let mut clicked = false;
+    ui.add_space(6.0);
+    ui.vertical_centered(|ui| {
+        let button = egui::Button::new(RichText::new("Sleep on it").size(14.0).color(MUTED))
+            .fill(egui::Color32::TRANSPARENT)
+            .stroke(Stroke::new(1.0, MUTED.gamma_multiply(0.6)));
+        let cost: Vec<String> = cfg
+            .cost
+            .iter()
+            .map(|(k, v)| {
+                let name = game
+                    .content
+                    .meter(k)
+                    .map_or(k.as_str(), |m| m.name.as_str());
+                format!("{name} {v:+}")
+            })
+            .collect();
+        let hint = format!(
+            "Put this off for {} quarters. Being seen to dither costs {} now, \
+             and when it comes back every option will hurt more. You can only \
+             put it off once.",
+            cfg.in_turns,
+            cost.join(", ")
+        );
+        clicked = ui.add(button).on_hover_text(hint).clicked();
+    });
+    clicked
+}
+
 /// One option as a compact, clickable paper slip: its label, the expected effects
 /// (with advisor estimates on) and the faces of the ministers for and
 /// against. Returns true when clicked.
@@ -253,7 +300,7 @@ fn option_row(
             });
             if view.estimates {
                 let ink = (PALETTE.ink_good, PALETTE.ink_bad);
-                changes_row_in(ui, content, &c.effects, view.hidden_stats, ink);
+                changes_row_in(ui, content, &game.option_effects(c), view.hidden_stats, ink);
             }
         })
         .response;

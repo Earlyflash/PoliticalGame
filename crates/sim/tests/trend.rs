@@ -12,9 +12,12 @@ fn content() -> Arc<Content> {
 fn play_out(game: &mut Game) {
     let mut step = 0;
     while !game.is_over() && step < 500 {
-        let opts = game.available_options();
-        let pick = opts[step % opts.len()].0;
-        game.choose(pick).expect("valid choice");
+        // Sleep on every fifth dilemma when allowed, so deferrals are covered.
+        if !(step % 5 == 4 && game.defer().is_ok()) {
+            let opts = game.available_options();
+            let pick = opts[step % opts.len()].0;
+            game.choose(pick).expect("valid choice");
+        }
         step += 1;
         assert_eq!(
             game.state.trend.len() as u32,

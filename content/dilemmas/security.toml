@@ -6,6 +6,7 @@
 [[dilemma]]
 id = "bombing_plot"
 title = "Midsummer"
+deferrable = false   # a crisis: it cannot wait
 advisor = "interior"
 weight = 14
 tags = ["security", "rights", "arc:surveillance"]
@@ -185,6 +186,7 @@ text = "You're putting a traitor on television to tell her story. Don't expect t
 [[dilemma]]
 id = "border_incident"
 title = "Shots at Kessel Pass"
+deferrable = false   # a crisis: it cannot wait
 advisor = "interior"
 weight = 14
 tags = ["security", "foreign", "arc:durmark"]
