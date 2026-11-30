@@ -1,0 +1,205 @@
+# ARC: Justice. Calder's prisons are full and every way out is a gamble with
+# public safety or public money. Flags: early_release (the scheme is running),
+# released_reoffended (a released man has made the news; both read by the
+# released man), cells_abroad (read by the inspection report's delayed effect).
+# Reads from other arcs: surveillance, face_scanners, muzzled_press.
+
+[[dilemma]]
+id = "prisons_full"
+title = "No Room at Harl"
+advisor = "justice"
+requires = { min_turn = 4 }
+weight = 10
+tags = ["justice", "security", "arc:justice"]
+text = """
+Calder's prisons are at 99% capacity. Last week a judge in Selm sent a man home because there was no cell to send him to, and the governors say two more wings are a riot away from closing. Amara Vos wants a decision this quarter; Tomas Brand says the courts will be sentencing nobody by spring.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["surveillance"] }
+text = "Brand's new surveillance powers have filled the remand wings faster than anyone planned for. Vos has made sure the figures are on your desk."
+
+[[dilemma.callbacks]]
+requires = { flags = ["face_scanners"] }
+text = "Since the station cameras went up, arrests for minor offences have nearly doubled. Most of them are waiting for a cell."
+
+[[dilemma.options]]
+label = "Release low-risk prisoners at half sentence"
+lean = -1
+outcome = "Four thousand prisoners walk out over six weeks with tags on their ankles. The wings breathe again. Every tabloid prints the same photograph of the gates at Harl."
+effects = { treasury = 2, stability = -3, military = -2, progressives = 2 }
+set_flags = ["early_release"]
+[dilemma.options.why]
+treasury = "Every empty cell saves the prison service money."
+stability = "People see prisoners walking free early and wonder who's next."
+military = "The police and the security establishment feel their work undone."
+progressives = "A first step away from locking up people who are no danger to anyone."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "These are fine-dodgers and petty thieves. The cells are for the people who frighten us."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "'Low-risk' is a judgement made by a tired probation officer with eighty cases. One of them will prove it wrong, and it'll be my officers who find the body."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.45
+requires = { flags = ["early_release"] }
+text = "A man let out halfway through his sentence attacks a nurse walking home from a night shift in Kessel. Her name is on every front page by morning."
+effects = { stability = -2, press = -3 }
+set_flags = ["released_reoffended"]
+
+[[dilemma.options]]
+label = "Rent cells across the border in Talvara"
+lean = 1
+outcome = "Talvara agrees to take six hundred Calderan prisoners at a price per head nobody wants to read aloud. The first bus leaves at dawn, so families find out from the news."
+effects = { treasury = -3, stability = 3, progressives = -2 }
+set_flags = ["cells_abroad"]
+[dilemma.options.why]
+treasury = "Talvara charges a premium, and the transport isn't free."
+stability = "The courts can keep sentencing; the system looks like it's working."
+progressives = "Prisoners sent hundreds of miles from their children."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "It's quick, it's somebody else's building, and the courts keep running. That's all I need."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "We'd be paying a neighbour three times what a cell here costs, every year, with nothing to show for it."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "against"
+text = "The day Talvara wants something from us, they'll be holding six hundred of our citizens. Think about that."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.5
+requires = { flags = ["cells_abroad"] }
+text = "An inspection report from the Talvaran prisons is leaked: forty men to a wing built for twenty, one shower working. Calder's name is on the contract."
+effects = { standing = -3, press = -2 }
+
+[[dilemma.options]]
+label = "Build an emergency jail on the old army base"
+lean = 2
+outcome = "Engineers move onto the disused barracks at Ostvik within the month. The town of Ostvik, population nine hundred, is told the same week as the newspapers."
+effects = { treasury = -5, stability = 4, military = 2, rural = -2 }
+[dilemma.options.why]
+treasury = "Concrete, fences and staff, all at emergency prices."
+stability = "Cells, soon, and in Calder. People like that."
+military = "The army gets the base off its books and the credit for the help."
+rural = "A small town gets a prison it never asked for, and nobody came to ask."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Build it, staff it, fill it. Every other option is somebody else's problem pretending to be a solution."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "Ostvik voted for us. Now it gets the fences and the floodlights and none of the say."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "Emergency building means emergency prices. This will cost twice the estimate and open a year late."
+[[dilemma.options.delayed]]
+in_turns = 5
+chance = 0.4
+text = "The Ostvik prison opens late and over budget, but the guards' wages have brought a café and a bakery back to the high street. The town council sends a cautious thank-you."
+effects = { rural = 2, treasury = -2 }
+
+[[dilemma.options]]
+label = "Stop jailing short sentences"
+lean = -2
+outcome = "From next month, anyone facing less than a year gets a community order instead: unpaid work, curfews, treatment. Vos calls it the end of the revolving door. Brand calls it the end of deterrence."
+effects = { treasury = 2, progressives = 2, business = -3, stability = -2 }
+[dilemma.options.why]
+treasury = "Community orders cost a fraction of a cell."
+progressives = "A justice system aimed at fixing people, not warehousing them."
+business = "Shopkeepers fear that theft now carries no real penalty."
+stability = "It looks, to many people, like going soft."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Short sentences don't work. They lose people their jobs and their homes, and they come back worse."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "Tell a shoplifter there's no prison and watch what happens to every high street in Calder."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "Shop theft in the big cities rises sharply. The retailers' association publishes a list of stores that now lock up their shelves."
+effects = { business = -2, stability = -1 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "the_released_man"
+title = "The Released Man"
+advisor = "interior"
+requires = { flags = ["released_reoffended", "early_release"] }
+weight = 30
+tags = ["justice", "security", "press", "arc:justice"]
+text = """
+The nurse attacked in Kessel will live, but will not work again. Her brother, a bus driver called Piet Halden, is outside Parliament every morning with her photograph. Brand's briefing is short: the man had been flagged as a risk, and released anyway under your scheme.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["muzzled_press"] }
+text = "Kanal Nord's reviewed management is running the story gently. The independent papers are making up for it."
+
+[[dilemma.options]]
+label = "End the scheme and apologise to the family"
+lean = 1
+outcome = "You meet Piet Halden and say sorry, on camera. The scheme closes on Friday. By the following month the prison governors are writing to you again."
+effects = { press = 3, stability = 2, treasury = -2, progressives = -2 }
+clear_flags = ["early_release"]
+[dilemma.options.why]
+press = "A leader who says sorry is a story with an ending."
+stability = "People feel someone has listened."
+treasury = "The cells fill back up, and the bill comes with them."
+progressives = "One terrible case used to bury a sensible policy."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Close it and say sorry. The public will forgive a mistake; they won't forgive us defending it."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Close it and the prisons are full again by spring. Nothing about the problem we had has changed."
+
+[[dilemma.options]]
+label = "Keep the scheme, but tighten the risk checks"
+lean = 0
+outcome = "Every release now needs two probation officers' signatures and a police check. Releases slow to a trickle. Halden says the rules came one nurse too late."
+effects = { treasury = -2, workers = -2, press = 1 }
+[dilemma.options.why]
+treasury = "Extra checks mean extra staff."
+workers = "The probation officers' union says its members are being made to carry the blame."
+press = "A visible response, though not the one the papers wanted."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Visible action, scheme intact. It's the only version of this week where we don't lose something we need."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "Probation officers are already drowning. You're adding paperwork and calling it safety."
+
+[[dilemma.options]]
+label = "Defend the scheme with the figures"
+lean = -2
+outcome = "You stand at the dispatch box with the numbers: four thousand released, a reoffending rate lower than ordinary parole. It is true. It is also not what anyone hears."
+effects = { press = -3, progressives = 3, stability = -2 }
+[dilemma.options.why]
+press = "Statistics against a hospital photograph: the papers know who wins."
+progressives = "Someone in government is defending evidence over panic."
+stability = "It sounds, to many, like you don't care."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "One crime is one too many. But the figures are the figures, and they're better than the alternative."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "You can't read a spreadsheet at a family. My officers have to face these people; you only have to face Parliament."
