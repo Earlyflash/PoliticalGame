@@ -49,6 +49,8 @@ struct Args {
     select: Option<usize>,
     /// Start with the chronicle panel shown.
     chronicle: bool,
+    /// Start with the pollsters' window open (the phone picked up).
+    phone: bool,
     /// Step through this replay file (`--autoplay N` stops after N decisions).
     replay: Option<std::path::PathBuf>,
     screenshot: Option<std::path::PathBuf>,
@@ -76,11 +78,12 @@ impl Args {
                 "--size" => a.size = it.next().and_then(|v| parse_size(&v)),
                 "--select" => a.select = it.next().and_then(|v| v.parse().ok()),
                 "--chronicle" => a.chronicle = true,
+                "--phone" => a.phone = true,
                 "--replay" => a.replay = it.next().map(Into::into),
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--replay FILE] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--phone] [--replay FILE] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -157,6 +160,7 @@ impl LeaderApp {
             estimates: app.args.estimates,
             hidden_stats: app.args.hidden_stats,
             chronicle: app.args.chronicle,
+            phone: app.args.phone,
         };
         if let Some(seed) = app.args.seed {
             app.seed = seed;
