@@ -1,6 +1,6 @@
 //! The report card shown after each choice.
 
-use super::{advisor_name, big_button, card, changes_row, delta_text, section, when};
+use super::{YOUR_MARK, advisor_name, big_button, card, changes_row, delta_text, section, when};
 use crate::portraits::Portraits;
 use crate::style::{BAD, ECHO, GOOD, MUTED};
 use eframe::egui::{self, RichText};
@@ -101,9 +101,12 @@ pub(crate) fn report_card(
                 ("DEFEATED", BAD)
             };
             ui.label(
-                RichText::new(format!("Election day: {:.1}% — {msg}", el.share))
-                    .size(26.0)
-                    .color(color),
+                RichText::new(format!(
+                    "Election day: {} {:.1}% — {msg}",
+                    content.world.election.party, el.share
+                ))
+                .size(26.0)
+                .color(color),
             );
             if let Some(count) = &el.count {
                 ui.add_space(6.0);
@@ -164,14 +167,22 @@ fn election_table(ui: &mut egui::Ui, count: &sim::election::Count) {
                 } else {
                     MUTED
                 };
-                let name = if partner {
+                let yours = p.id == sim::election::YOUR_PARTY;
+                let name = if yours {
+                    format!("{YOUR_MARK} {} (your party)", p.name)
+                } else if partner {
                     format!("{} (partner)", p.name)
                 } else {
                     p.name.clone()
                 };
-                ui.label(RichText::new(name).color(color));
-                ui.label(RichText::new(format!("{:.1}%", p.votes)).color(color));
-                ui.label(RichText::new(format!("{} seats", p.seats)).color(color));
+                // Bold your own row so it stands out from your partners'.
+                let cell = |text: String| {
+                    let t = RichText::new(text).color(color);
+                    if yours { t.strong() } else { t }
+                };
+                ui.label(cell(name));
+                ui.label(cell(format!("{:.1}%", p.votes)));
+                ui.label(cell(format!("{} seats", p.seats)));
                 ui.end_row();
             }
         });

@@ -2,7 +2,7 @@
 
 use super::game_over::game_over_card;
 use crate::style::{ACCENT, BAD, GOOD};
-use crate::widgets::{dilemma_card, log_panel, meters_panel, report_card, vote_word};
+use crate::widgets::{YOUR_MARK, dilemma_card, log_panel, meters_panel, report_card, vote_word};
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, RichText};
 use std::sync::Arc;
@@ -55,6 +55,16 @@ impl LeaderApp {
                     if !why.is_empty() {
                         label.on_hover_text(why);
                     }
+                    ui.separator();
+                    // Spell it out on the first turn; after that the mark is enough.
+                    let party = &content.world.election.party;
+                    let text = if game.state.turn == 0 {
+                        format!("{YOUR_MARK} Your party: {party}")
+                    } else {
+                        format!("{YOUR_MARK} {party}")
+                    };
+                    ui.label(RichText::new(text).size(16.0).color(ACCENT))
+                        .on_hover_text(format!("You lead the {party}."));
                 });
             });
             ui.add_space(6.0);

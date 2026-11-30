@@ -2,7 +2,7 @@
 //! another. Only shown with hidden stats, where polls are the way to put
 //! numbers on the factions.
 
-use super::section;
+use super::{YOUR_MARK, section};
 use crate::style::{ACCENT, BAD, GOOD, MUTED};
 use eframe::egui::{self, Color32, RichText};
 use sim::Game;
@@ -73,10 +73,11 @@ pub(crate) fn polls_section(ui: &mut egui::Ui, game: &Game) -> Option<String> {
                 ACCENT
             };
             ui.label(
-                RichText::new("Vote")
+                RichText::new(format!("{YOUR_MARK} {} vote", content.world.election.party))
                     .strong()
                     .color(fade(Color32::LIGHT_GRAY)),
-            );
+            )
+            .on_hover_text("Your party's share of the national vote.");
             ui.label(
                 RichText::new(format!("{:.0}% ±{:.0}", v.estimate, (v.high - v.low) / 2.0))
                     .strong()
