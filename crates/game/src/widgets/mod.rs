@@ -5,6 +5,7 @@ mod dilemma;
 mod hemicycle;
 mod log;
 mod meters;
+mod ministry;
 mod polls;
 mod report;
 mod run_chart;
