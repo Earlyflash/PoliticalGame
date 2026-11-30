@@ -584,6 +584,9 @@ pub struct Scenario {
     /// Position in the picker, lowest first (ties by id).
     #[serde(default)]
     pub order: i32,
+    /// How hard the start is, shown on the "choose your start" screen.
+    #[serde(default)]
+    pub difficulty: Difficulty,
     /// meter id -> starting value.
     #[serde(default)]
     pub start: BTreeMap<String, i32>,
@@ -599,6 +602,28 @@ pub struct Scenario {
     /// Flags already set when the game starts.
     #[serde(default)]
     pub flags: Vec<String>,
+}
+
+/// How hard a starting scenario is, for the player choosing one. A label
+/// only: the scenario's overrides are what make it hard.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Difficulty {
+    Easy,
+    #[default]
+    Normal,
+    Hard,
+}
+
+impl Difficulty {
+    /// "Easy", "Normal" or "Hard".
+    pub fn label(self) -> &'static str {
+        match self {
+            Difficulty::Easy => "Easy",
+            Difficulty::Normal => "Normal",
+            Difficulty::Hard => "Hard",
+        }
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]

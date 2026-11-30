@@ -51,6 +51,8 @@ struct Args {
     chronicle: bool,
     /// Start new games in this scenario (an id from content/scenarios).
     scenario: Option<String>,
+    /// Open on the "Choose your start" screen (for screenshots).
+    choose_start: bool,
     /// Start with the pollsters' window open (the phone picked up).
     phone: bool,
     /// Step through this replay file (`--autoplay N` stops after N decisions).
@@ -87,10 +89,11 @@ impl Args {
                 "--replay" => a.replay = it.next().map(Into::into),
                 "--scenario" => a.scenario = it.next(),
                 "--seats" => a.seats = it.next().and_then(|v| v.parse().ok()),
+                "--choose-start" => a.choose_start = true,
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--phone] [--scenario ID] [--replay FILE] [--seats F] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--phone] [--scenario ID] [--choose-start] [--replay FILE] [--seats F] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -178,6 +181,7 @@ impl LeaderApp {
                 None => eprintln!("--scenario {id}: no such scenario"),
             }
         }
+        app.title.choosing = app.args.choose_start;
         app.refresh_save_slot();
         if app.args.resume {
             app.continue_game();
