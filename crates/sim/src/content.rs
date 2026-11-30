@@ -348,6 +348,19 @@ pub struct DeferredDef {
     pub escalate: Option<f32>,
 }
 
+/// A dilemma that breaks as news and needs a fast call.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct UrgentDef {
+    /// How long the player has, in seconds of real time (GUI only).
+    pub seconds: u32,
+    /// The option taken when time runs out, counted from 1.
+    pub default_option: usize,
+    /// "Events overtake you": put before the default option's outcome when
+    /// time runs out.
+    pub text: String,
+}
+
 /// How approval becomes votes, seats and a government. See [`crate::election`].
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, default)]
@@ -612,6 +625,11 @@ pub struct Dilemma {
     /// `defer.returning_text` and `defer.escalate` apply.
     #[serde(default)]
     pub deferred: Option<DeferredDef>,
+    /// Breaking news: the GUI gives the player `seconds` to decide, then
+    /// takes the default option. The sim has no clock; see
+    /// [`crate::Game::time_out`]. Urgent dilemmas can't be slept on.
+    #[serde(default)]
+    pub urgent: Option<UrgentDef>,
     pub options: Vec<Choice>,
     /// Filled in by the loader, not authored.
     #[serde(skip)]

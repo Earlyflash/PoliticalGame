@@ -9,6 +9,7 @@
 id = "varn_flood"
 title = "The River at Varn"
 deferrable = false   # a crisis: it cannot wait
+urgent = { seconds = 30, default_option = 2, text = "Nightfall came before your answer. Brand gave the order he could give on his own authority: get the people out." }
 advisor = "interior"
 requires = { min_turn = 4 }
 weight = 14
