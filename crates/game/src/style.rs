@@ -16,8 +16,6 @@ pub(crate) struct Palette {
     pub muted: Color32,
     pub echo: Color32,
     pub card: Color32,
-    /// An option row on a card: between `card` and `bubble`.
-    pub card_row: Color32,
     /// Body text: brighter than egui's default grey, for legibility.
     pub text: Color32,
     pub bubble: Color32,
@@ -35,6 +33,15 @@ pub(crate) struct Palette {
     pub wood: Color32,
     pub wood_dark: Color32,
     pub leather: Color32,
+    /// The dilemma folder and the option slips on the desk.
+    pub manila: Color32,
+    pub manila_dark: Color32,
+    /// Dark text on paper, and its green and red for good and bad changes.
+    pub ink: Color32,
+    pub ink_good: Color32,
+    pub ink_bad: Color32,
+    /// Red rubber-stamp ink.
+    pub stamp: Color32,
 }
 
 impl Palette {
@@ -45,7 +52,6 @@ impl Palette {
         muted: Color32::from_rgb(172, 174, 186),
         echo: Color32::from_rgb(150, 170, 220),
         card: Color32::from_rgb(34, 36, 44),
-        card_row: Color32::from_rgb(41, 44, 54),
         text: Color32::from_rgb(226, 226, 232),
         bubble: Color32::from_rgb(48, 51, 62),
         outline: Color32::from_rgb(28, 22, 34),
@@ -59,6 +65,12 @@ impl Palette {
         wood: Color32::from_rgb(122, 78, 48),
         wood_dark: Color32::from_rgb(84, 52, 34),
         leather: Color32::from_rgb(104, 40, 44),
+        manila: Color32::from_rgb(196, 160, 98),
+        manila_dark: Color32::from_rgb(142, 108, 62),
+        ink: Color32::from_rgb(40, 32, 30),
+        ink_good: Color32::from_rgb(30, 104, 52),
+        ink_bad: Color32::from_rgb(160, 40, 32),
+        stamp: Color32::from_rgb(178, 44, 40),
     };
 
     /// Hook for the colourblind option (#63): good/bad become blue/orange,
@@ -68,6 +80,8 @@ impl Palette {
     pub(crate) const COLOURBLIND: Palette = Palette {
         good: Color32::from_rgb(90, 160, 230),
         bad: Color32::from_rgb(235, 150, 50),
+        ink_good: Color32::from_rgb(30, 84, 160),
+        ink_bad: Color32::from_rgb(160, 84, 10),
         ..Palette::STANDARD
     };
 }
@@ -82,7 +96,6 @@ pub(crate) const MUTED: Color32 = PALETTE.muted;
 pub(crate) const ECHO: Color32 = PALETTE.echo;
 pub(crate) const CARD: Color32 = PALETTE.card;
 pub(crate) const BUBBLE: Color32 = PALETTE.bubble;
-pub(crate) const CARD_ROW: Color32 = PALETTE.card_row;
 
 pub(crate) fn setup_style(ctx: &egui::Context) {
     let mut v = egui::Visuals::dark();

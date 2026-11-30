@@ -1,10 +1,14 @@
 //! The dilemma card: briefing, options and ministers' advice.
+//!
+//! The dilemma is an opened cabinet folder on the desk, and each option a
+//! paper slip in it; the one you pick gets a red rubber stamp.
 
 use super::cabinet::{Line, cabinet_room};
-use super::{View, advisor_name, card_sized, changes_row};
+use super::{View, advisor_name, changes_row_in};
 use crate::portraits::Portraits;
-use crate::style::{ACCENT, BAD, BUBBLE, CARD_ROW, ECHO, GOOD, MUTED};
-use eframe::egui::{self, Align, Layout, RichText, Stroke};
+use crate::style::{ACCENT, BAD, CARD, ECHO, GOOD, MUTED, PALETTE};
+use eframe::egui::{self, Align, Align2, FontId, Layout, Pos2, RichText, Shape, Stroke};
+use eframe::egui::{Rect, Vec2, epaint::TextShape};
 use sim::Game;
 use sim::content::{Choice, Stance};
 
@@ -28,7 +32,8 @@ pub(crate) fn dilemma_card(
     let key = selection_key(game);
     let mut selected: Option<usize> = ui.data(|m| m.get_temp(key));
     let mut picked = None;
-    card_sized(ui, super::DILEMMA_WIDTH, 20.0, |ui| {
+    let tab = format!("CABINET PAPER · No. {}", game.state.turn + 1);
+    folder(ui, super::DILEMMA_WIDTH, &tab, |ui| {
         ui.label(RichText::new(&d.title).size(24.0).color(ACCENT));
         ui.add_space(6.0);
         let briefer = d.advisor.as_deref().and_then(|a| content.advisor(a));
@@ -82,8 +87,8 @@ fn option_list(
     view: View,
     selected: &mut Option<usize>,
 ) {
-    for (i, c) in options {
-        if option_row(ui, game, portraits, c, view, *selected == Some(*i)) {
+    for (n, (i, c)) in options.iter().enumerate() {
+        if option_row(ui, game, portraits, c, n + 1, view, *selected == Some(*i)) {
             *selected = Some(*i);
         }
         ui.add_space(6.0);
@@ -157,7 +162,7 @@ fn decide(
     picked
 }
 
-/// One option as a compact, clickable row: its label, the expected effects
+/// One option as a compact, clickable paper slip: its label, the expected effects
 /// (with advisor estimates on) and the faces of the ministers for and
 /// against. Returns true when clicked.
 fn option_row(
@@ -165,28 +170,51 @@ fn option_row(
     game: &Game,
     portraits: &mut Portraits,
     c: &Choice,
+    number: usize,
     view: View,
     selected: bool,
 ) -> bool {
     let content = &game.content;
     let stroke = if selected {
-        Stroke::new(2.0, ACCENT)
+        Stroke::new(2.0, PALETTE.stamp)
     } else {
-        Stroke::new(1.0, BUBBLE.gamma_multiply(1.6))
+        Stroke::new(1.0, PALETTE.manila_dark)
+    };
+    let paper = if selected {
+        PALETTE.parchment
+    } else {
+        PALETTE.parchment.gamma_multiply(0.9)
     };
     let frame = egui::Frame::new()
-        .fill(if selected { BUBBLE } else { CARD_ROW })
+        .fill(paper)
         .stroke(stroke)
-        .corner_radius(6.0)
-        .inner_margin(egui::Margin::symmetric(12, 8))
+        .corner_radius(2.0)
+        .inner_margin(egui::Margin {
+            left: STUB as i8 + 10,
+            right: 12,
+            top: 8,
+            bottom: 8,
+        })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
+            ui.visuals_mut().override_text_color = Some(PALETTE.ink);
             ui.horizontal(|ui| {
-                ui.label(RichText::new(&c.label).size(17.0).strong());
+                ui.label(
+                    RichText::new(&c.label)
+                        .size(17.0)
+                        .strong()
+                        .color(PALETTE.ink),
+                );
+                if selected {
+                    stamp(ui, "CHOSEN");
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
                     // Opponents rightmost, so the eye catches the cost first.
-                    for (stance, color) in [(Stance::Against, BAD), (Stance::For, GOOD)] {
+                    for (stance, color) in [
+                        (Stance::Against, PALETTE.ink_bad),
+                        (Stance::For, PALETTE.ink_good),
+                    ] {
                         for a in game.advice(c).filter(|a| a.stance == stance) {
                             let (name, role) = advisor_name(content, &a.advisor);
                             let face = portraits.show(ui, &a.advisor, name, 26.0, false);
@@ -208,19 +236,130 @@ fn option_row(
                 });
             });
             if view.estimates {
-                changes_row(ui, content, &c.effects, view.hidden_stats);
+                let ink = (PALETTE.ink_good, PALETTE.ink_bad);
+                changes_row_in(ui, content, &c.effects, view.hidden_stats, ink);
             }
         })
         .response;
+    tear_off_stub(ui.painter(), frame.rect, number);
     let resp = ui.interact(frame.rect, frame.id.with("click"), egui::Sense::click());
     if resp.hovered() && !selected {
         ui.painter().rect_stroke(
             frame.rect,
-            6.0,
-            Stroke::new(1.0, ACCENT.gamma_multiply(0.6)),
+            2.0,
+            Stroke::new(1.5, PALETTE.ink.gamma_multiply(0.6)),
             egui::StrokeKind::Inside,
         );
     }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
         .clicked()
+}
+
+/// Width of the numbered tear-off stub at the left of each option slip.
+const STUB: f32 = 30.0;
+
+/// The slip's numbered stub, cut off by a perforated line.
+fn tear_off_stub(painter: &egui::Painter, slip: Rect, number: usize) {
+    let x = slip.min.x + STUB;
+    let mut y = slip.min.y + 3.0;
+    while y < slip.max.y - 3.0 {
+        let end = (y + 3.0).min(slip.max.y - 3.0);
+        painter.line_segment(
+            [Pos2::new(x, y), Pos2::new(x, end)],
+            Stroke::new(1.0, PALETTE.manila_dark),
+        );
+        y += 6.0;
+    }
+    painter.text(
+        Pos2::new(slip.min.x + STUB / 2.0, slip.center().y),
+        Align2::CENTER_CENTER,
+        number.to_string(),
+        FontId::proportional(15.0),
+        PALETTE.ink.gamma_multiply(0.7),
+    );
+}
+
+/// A red rubber stamp, slightly askew, laid inline after the slip's label.
+fn stamp(ui: &mut egui::Ui, text: &str) {
+    let galley =
+        ui.painter()
+            .layout_no_wrap(text.to_string(), FontId::monospace(13.0), PALETTE.stamp);
+    let size = galley.size() + Vec2::new(14.0, 6.0);
+    let (rect, _) = ui.allocate_exact_size(size + Vec2::new(8.0, 0.0), egui::Sense::hover());
+    let centre = rect.center();
+    let angle: f32 = -0.08;
+    let (sin, cos) = angle.sin_cos();
+    let turn = |v: Vec2| centre + Vec2::new(v.x * cos - v.y * sin, v.x * sin + v.y * cos);
+    let half = size / 2.0;
+    let corners = [
+        Vec2::new(-half.x, -half.y),
+        Vec2::new(half.x, -half.y),
+        Vec2::new(half.x, half.y),
+        Vec2::new(-half.x, half.y),
+    ]
+    .map(turn);
+    let ink = PALETTE.stamp.gamma_multiply(0.85);
+    ui.painter()
+        .add(Shape::closed_line(corners.to_vec(), Stroke::new(2.0, ink)));
+    let text_pos = turn(-galley.size() / 2.0);
+    ui.painter()
+        .add(TextShape::new(text_pos, galley, ink).with_angle(angle));
+}
+
+/// An opened manila folder: a labelled tab and back cover around the dark
+/// sheet that holds the dilemma.
+fn folder(ui: &mut egui::Ui, max_width: f32, tab: &str, add: impl FnOnce(&mut egui::Ui)) {
+    const EDGE: i8 = 12;
+    const TAB_H: f32 = 24.0;
+    const SHEET_MARGIN: f32 = 20.0;
+    let width = ui.available_width().min(max_width);
+    ui.vertical_centered(|ui| {
+        let back = ui.painter().add(Shape::Noop);
+        let outer = egui::Frame::new()
+            .inner_margin(egui::Margin {
+                left: EDGE,
+                right: EDGE,
+                top: EDGE + TAB_H as i8,
+                bottom: EDGE,
+            })
+            .show(ui, |ui| {
+                egui::Frame::new()
+                    .fill(CARD)
+                    .inner_margin(SHEET_MARGIN)
+                    .corner_radius(3.0)
+                    .show(ui, |ui| {
+                        let inner = width - 2.0 * (EDGE as f32 + SHEET_MARGIN);
+                        ui.set_width(inner.max(0.0));
+                        ui.with_layout(egui::Layout::top_down(egui::Align::Min), add);
+                    });
+            })
+            .response
+            .rect;
+        let painter = ui.painter();
+        let galley = painter.layout_no_wrap(tab.to_string(), FontId::monospace(13.0), PALETTE.ink);
+        let tab_rect = Rect::from_min_size(
+            outer.min + Vec2::new(18.0, 0.0),
+            Vec2::new(galley.size().x + 28.0, TAB_H + 6.0),
+        );
+        let body = Rect::from_min_max(outer.min + Vec2::new(0.0, TAB_H), outer.max);
+        let edge = Stroke::new(1.5, PALETTE.manila_dark);
+        let mut shapes = vec![
+            Shape::rect_filled(tab_rect, 4.0, PALETTE.manila),
+            Shape::rect_stroke(tab_rect, 4.0, edge, egui::StrokeKind::Inside),
+            Shape::rect_filled(body, 6.0, PALETTE.manila),
+            Shape::rect_stroke(body, 6.0, edge, egui::StrokeKind::Inside),
+        ];
+        // Cover the tab's bottom edge where it joins the folder.
+        shapes.push(Shape::rect_filled(
+            Rect::from_min_max(
+                Pos2::new(tab_rect.min.x + 1.5, body.min.y - 1.0),
+                Pos2::new(tab_rect.max.x - 1.5, body.min.y + 2.0),
+            ),
+            0.0,
+            PALETTE.manila,
+        ));
+        let label = tab_rect.min + Vec2::new(14.0, (TAB_H - galley.size().y) / 2.0 + 1.0);
+        shapes.push(Shape::galley(label, galley, PALETTE.ink));
+        painter.set(back, Shape::Vec(shapes));
+    });
 }
