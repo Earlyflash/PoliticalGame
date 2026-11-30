@@ -242,6 +242,7 @@ id = "health"
 name = "Dr. Oskar Lind"
 role = "Minister of Health"
 resign_text = "Dr. Oskar Lind resigns and returns to the wards. 'I will not lend a doctor's name to decisions doctors would not make,' he tells the cameras."
+disloyal_text = "Dr. Oskar Lind has started answering health questions with 'you would have to ask Number One'. The medical association has started inviting him to dinner."
 
 [[advisors]]
 id = "agriculture"
@@ -262,3 +263,4 @@ id = "chief_of_staff"
 name = "Aldo Fenn"
 role = "Chief of Staff"
 resign_text = "Aldo Fenn clears his desk. He has kept every memo, and every journalist in the capital knows it."
+disloyal_text = "Aldo Fenn still runs your diary, but your office has noticed whose calls he now takes in the corridor."
