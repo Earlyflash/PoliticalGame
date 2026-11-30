@@ -7,8 +7,8 @@
 #
 # Rule (the same one the scheduled builds follow; see ideas/README.md):
 # open issues of type Idea, not claimed (Stage empty/Todo, no `in-progress`
-# label, built-in Status not started), every issue on the "Depends on:" line
-# closed, no open PR linking it, no open PR's idea in the same Area. Highest
+# or `in-test` label, built-in Status not started), every issue on the
+# "Depends on:" line closed or in test (merged into next), no open PR linking it, no open PR's idea in the same Area. Highest
 # Priority wins (Urgent > High > Medium > Low > unset), then lowest number.
 # Field values are read from the API, not hard-coded labels.
 set -euo pipefail
@@ -25,6 +25,9 @@ issues = [i for i in issues if "pull_request" not in i]
 prs = json.load(open(f"{d}/prs.json"))
 by_num = {i["number"]: i for i in issues}
 closed = {i["number"] for i in issues if i["state"] == "closed"}
+# Merged into next but not yet main: the work exists on next, which builds
+# branch from, so it satisfies a dependency.
+closed |= {i["number"] for i in issues if "in-test" in {l["name"] for l in i.get("labels") or []}}
 
 def fields(i):
     out = {}
@@ -49,7 +52,7 @@ def claimed(i, f):
     stage = str(f.get("stage") or "todo").lower()
     status = ((i.get("status") or {}).get("category") or "").lower()
     labels = {l["name"] for l in i.get("labels") or []}
-    return stage != "todo" or "in-progress" in labels or status in {"in_progress", "done", "completed"}
+    return stage != "todo" or labels & {"in-progress", "in-test"} or status in {"in_progress", "done", "completed"}
 
 ok = []
 for i in issues:
