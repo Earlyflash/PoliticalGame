@@ -451,6 +451,7 @@ pub fn validate(c: &Content) -> Vec<Issue> {
     let mut note_reads = |r: &Requirements| {
         read.extend(r.flags.iter().cloned());
         read.extend(r.not_flags.iter().cloned());
+        read.extend(r.any_flags.iter().cloned());
     };
     for d in &c.dilemmas {
         note_reads(&d.requires);
@@ -797,6 +798,12 @@ fn check_reqs(
                 format!("requires flag '{f}' which no option ever sets (unreachable)"),
             );
         }
+    }
+    if !r.any_flags.is_empty() && !r.any_flags.iter().any(|f| settable.contains(f.as_str())) {
+        err(
+            loc.to_string(),
+            "any_flags lists no flag that any option ever sets (unreachable)".into(),
+        );
     }
     if let (Some(a), Some(b)) = (r.min_turn, r.max_turn)
         && a > b

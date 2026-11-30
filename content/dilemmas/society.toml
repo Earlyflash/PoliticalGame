@@ -336,6 +336,9 @@ text = "Many carry photographs from the Selm docks: soldiers loading cargo past 
 [[dilemma.callbacks]]
 requires = { flags = ["surveillance"] }
 text = "Brand mentions, almost in passing, that the new surveillance powers have already identified the organisers. 'We know who they all are.'"
+[[dilemma.callbacks]]
+requires = { flags = ["conscription"] }
+text = "A whole school year marches in together, call-up papers held above their heads. Some are already in uniform."
 
 [[dilemma.options]]
 label = "Clear the square by force"
