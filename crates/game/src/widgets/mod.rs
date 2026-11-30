@@ -169,6 +169,9 @@ pub(crate) fn vote_word(game: &sim::Game) -> &'static str {
     }
 }
 
+/// Marks the player's own party wherever parties are listed.
+pub(crate) const YOUR_MARK: &str = "★";
+
 pub(crate) fn changes_row(ui: &mut egui::Ui, content: &Content, fx: &Effects, hidden: bool) {
     if fx.is_empty() {
         return;
