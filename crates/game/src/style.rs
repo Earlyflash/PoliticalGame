@@ -29,6 +29,12 @@ pub(crate) struct Palette {
     pub night: Color32,
     pub plum: Color32,
     pub parchment: Color32,
+    /// Cabinet room: panelled wall, table wood and chair leather.
+    pub wall: Color32,
+    pub wall_dark: Color32,
+    pub wood: Color32,
+    pub wood_dark: Color32,
+    pub leather: Color32,
 }
 
 impl Palette {
@@ -48,6 +54,11 @@ impl Palette {
         night: Color32::from_rgb(20, 15, 38),
         plum: Color32::from_rgb(46, 27, 74),
         parchment: Color32::from_rgb(242, 230, 208),
+        wall: Color32::from_rgb(44, 38, 52),
+        wall_dark: Color32::from_rgb(36, 30, 42),
+        wood: Color32::from_rgb(122, 78, 48),
+        wood_dark: Color32::from_rgb(84, 52, 34),
+        leather: Color32::from_rgb(104, 40, 44),
     };
 
     /// Hook for the colourblind option (#63): good/bad become blue/orange,

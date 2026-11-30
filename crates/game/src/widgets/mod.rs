@@ -1,5 +1,6 @@
 //! Reusable pieces of the game screen: side panels, cards and small helpers.
 
+mod cabinet;
 mod dilemma;
 mod log;
 mod meters;
