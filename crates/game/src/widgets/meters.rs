@@ -1,13 +1,18 @@
 //! Left panel: nation stats, faction approval, cabinet confidence.
 
 use super::polls::polls_section;
-use super::{Band, meter_bar, section, short_role};
+use super::{Band, in_danger, meter_bar, meter_tip, section, short_role};
 use crate::style::{BAD, MUTED};
 use eframe::egui::{self, RichText};
 use sim::Game;
 use sim::content::{CABINET_BANDS, FACTION_BANDS, STAT_BANDS, band_index};
 
 /// Returns the id of a poll tier the player asked to commission.
+///
+/// Kept short on purpose (playtesters found the sides overwhelming): the
+/// nation's stats are always shown; factions and the cabinet sit in
+/// sections that start closed, and while closed list only the meters close
+/// to trouble. Every bar's tooltip says what it does to the game.
 pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Option<String> {
     let content = &game.content;
     let mut poll = None;
@@ -21,61 +26,93 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Opti
                 game.value(&m.id),
                 m.max,
                 m.fail_below,
-                &m.description,
+                &meter_tip(m, ""),
                 hidden.then(|| Band::of(m, game.value(&m.id), &STAT_BANDS)),
             );
         }
-        ui.add_space(12.0);
-        section(ui, "FACTION APPROVAL");
+        ui.add_space(8.0);
         let total: f32 = content.world.factions.iter().map(|f| f.weight).sum();
-        for f in &content.world.factions {
-            let name = format!("{}  ({:.0}% of voters)", f.name, f.weight / total * 100.0);
+        let faction = |ui: &mut egui::Ui, f: &sim::MeterDef| {
+            let share = f.weight / total * 100.0;
             meter_bar(
                 ui,
-                &name,
+                &format!("{}  ({share:.0}% of voters)", f.name),
                 game.value(&f.id),
                 f.max,
                 f.fail_below,
-                &f.description,
+                &meter_tip(
+                    f,
+                    &format!(
+                        "Their approval decides how {share:.0}% of voters lean at the election."
+                    ),
+                ),
                 hidden.then(|| Band::of(f, game.value(&f.id), &FACTION_BANDS)),
             );
+        };
+        let open = collapsible(ui, "FACTION APPROVAL", |ui| {
+            for f in &content.world.factions {
+                faction(ui, f);
+            }
+            if hidden {
+                poll = polls_section(ui, game);
+            }
+        });
+        if !open {
+            for f in &content.world.factions {
+                if in_danger(game.value(&f.id), f.fail_below) {
+                    faction(ui, f);
+                }
+            }
         }
-        if hidden {
-            poll = polls_section(ui, game);
-        }
-        ui.add_space(12.0);
-        section(ui, "CABINET CONFIDENCE");
+        ui.add_space(8.0);
         let cab = &content.world.cabinet;
-        for a in &content.world.advisors {
-            if game.in_cabinet(&a.id) {
-                meter_bar(
-                    ui,
-                    &format!("{} · {}", a.name, short_role(&a.role)),
-                    game.confidence(&a.id),
-                    100,
-                    Some(cab.resign_below),
-                    &a.role,
-                    hidden.then(|| {
-                        let index = band_index(
-                            game.confidence(&a.id),
-                            cab.resign_below,
-                            100,
-                            CABINET_BANDS.len(),
-                        );
-                        Band {
-                            word: CABINET_BANDS[index],
-                            index,
-                            count: CABINET_BANDS.len(),
-                        }
-                    }),
-                );
-            } else {
-                ui.label(
-                    RichText::new(format!("{} — resigned", a.name))
-                        .strikethrough()
-                        .color(MUTED),
-                );
-                ui.add_space(4.0);
+        let minister = |ui: &mut egui::Ui, a: &sim::content::AdvisorDef| {
+            meter_bar(
+                ui,
+                &format!("{} · {}", a.name, short_role(&a.role)),
+                game.confidence(&a.id),
+                100,
+                Some(cab.resign_below),
+                &format!(
+                    "{}\n\nTheir confidence in you. At {} or below they resign; {} resignations bring the government down.",
+                    a.role, cab.resign_below, cab.max_resignations
+                ),
+                hidden.then(|| {
+                    let index = band_index(
+                        game.confidence(&a.id),
+                        cab.resign_below,
+                        100,
+                        CABINET_BANDS.len(),
+                    );
+                    Band {
+                        word: CABINET_BANDS[index],
+                        index,
+                        count: CABINET_BANDS.len(),
+                    }
+                }),
+            );
+        };
+        let open = collapsible(ui, "CABINET CONFIDENCE", |ui| {
+            for a in &content.world.advisors {
+                if game.in_cabinet(&a.id) {
+                    minister(ui, a);
+                } else {
+                    ui.label(
+                        RichText::new(format!("{} — resigned", a.name))
+                            .strikethrough()
+                            .color(MUTED),
+                    );
+                    ui.add_space(4.0);
+                }
+            }
+        });
+        if !open {
+            for a in &content.world.advisors {
+                if game.in_cabinet(&a.id)
+                    && in_danger(game.confidence(&a.id), Some(cab.resign_below))
+                {
+                    minister(ui, a);
+                }
             }
         }
         ui.label(
@@ -92,12 +129,22 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Opti
             }),
         );
         if !game.state.history.is_empty() {
-            ui.add_space(12.0);
-            section(ui, "YOUR RECORD");
-            ui.label(format!("Seen as: {}", game.lean_label())).on_hover_text(
-                "How commentators read your decisions so far. The press is not neutral about it.",
-            );
+            ui.add_space(8.0);
+            ui.label(RichText::new(format!("Seen as: {}", game.lean_label())).color(MUTED))
+                .on_hover_text(
+                    "How commentators read your decisions so far. The press is not neutral about it.",
+                );
         }
     });
     poll
+}
+
+/// A section heading that opens and closes (closed at first). Returns
+/// whether it is open.
+fn collapsible(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) -> bool {
+    egui::CollapsingHeader::new(RichText::new(title).color(MUTED).strong())
+        .default_open(false)
+        .show(ui, add)
+        .body_returned
+        .is_some()
 }

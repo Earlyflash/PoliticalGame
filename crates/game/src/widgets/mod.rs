@@ -6,7 +6,7 @@ mod meters;
 mod polls;
 mod report;
 
-pub(crate) use dilemma::dilemma_card;
+pub(crate) use dilemma::{dilemma_card, select_option};
 pub(crate) use log::log_panel;
 pub(crate) use meters::meters_panel;
 pub(crate) use report::report_card;
@@ -36,6 +36,9 @@ pub(crate) struct View {
     pub estimates: bool,
     /// Words and rough bars instead of exact numbers.
     pub hidden_stats: bool,
+    /// Show the chronicle (log of past events) on the right. Off by default:
+    /// useful while developing, clutter in play.
+    pub chronicle: bool,
 }
 
 /// A meter reduced to a word: which of `count` bands it is in (0 = worst).
@@ -58,6 +61,28 @@ impl<'a> Band<'a> {
             count,
         }
     }
+}
+
+/// A meter close enough to its fail line (or to empty) to need attention.
+pub(crate) fn in_danger(value: i32, fail: Option<i32>) -> bool {
+    fail.is_some_and(|f| value - f < 15) || value < 25
+}
+
+/// Hover text for a meter: what it is, then what it does to the game.
+pub(crate) fn meter_tip(m: &MeterDef, effect: &str) -> String {
+    let mut tip = m.description.trim().to_string();
+    let rule = match (m.fail_below, m.fail_above) {
+        (Some(f), _) => format!("If it falls to {f} or below, your government falls."),
+        (None, Some(f)) => format!("If it rises to {f} or above, your government falls."),
+        (None, None) => String::new(),
+    };
+    for line in [effect, rule.as_str()] {
+        if !line.is_empty() {
+            tip.push_str("\n\n");
+            tip.push_str(line);
+        }
+    }
+    tip
 }
 
 pub(crate) fn meter_bar(
@@ -83,7 +108,7 @@ pub(crate) fn meter_bar(
             (frac, b.word.to_string(), color)
         }
         None => {
-            let danger = fail.is_some_and(|f| value - f < 15) || value < 25;
+            let danger = in_danger(value, fail);
             let color = if danger {
                 BAD
             } else if value >= 60 {
@@ -167,14 +192,24 @@ pub(crate) fn changes_row(ui: &mut egui::Ui, content: &Content, fx: &Effects, hi
 }
 
 pub(crate) fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
-    let width = ui.available_width().min(720.0);
+    card_sized(ui, 720.0, 28.0, add);
+}
+
+/// A centred card at most `max_width` wide with `margin` inside.
+pub(crate) fn card_sized(
+    ui: &mut egui::Ui,
+    max_width: f32,
+    margin: f32,
+    add: impl FnOnce(&mut egui::Ui),
+) {
+    let width = ui.available_width().min(max_width);
     ui.vertical_centered(|ui| {
         egui::Frame::new()
             .fill(CARD)
-            .inner_margin(28.0)
+            .inner_margin(margin)
             .corner_radius(10.0)
             .show(ui, |ui| {
-                ui.set_width((width - 56.0).max(0.0));
+                ui.set_width((width - 2.0 * margin).max(0.0));
                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), add);
             });
     });

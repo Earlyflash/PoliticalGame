@@ -16,6 +16,10 @@ pub(crate) struct Palette {
     pub muted: Color32,
     pub echo: Color32,
     pub card: Color32,
+    /// An option row on a card: between `card` and `bubble`.
+    pub card_row: Color32,
+    /// Body text: brighter than egui's default grey, for legibility.
+    pub text: Color32,
     pub bubble: Color32,
     // Pixel art
     /// Dark outline around sprites and tiles.
@@ -32,9 +36,11 @@ impl Palette {
         accent: Color32::from_rgb(214, 170, 92),
         good: Color32::from_rgb(110, 190, 120),
         bad: Color32::from_rgb(220, 100, 90),
-        muted: Color32::from_rgb(150, 150, 160),
+        muted: Color32::from_rgb(172, 174, 186),
         echo: Color32::from_rgb(150, 170, 220),
         card: Color32::from_rgb(34, 36, 44),
+        card_row: Color32::from_rgb(41, 44, 54),
+        text: Color32::from_rgb(226, 226, 232),
         bubble: Color32::from_rgb(48, 51, 62),
         outline: Color32::from_rgb(28, 22, 34),
         gold: Color32::from_rgb(247, 196, 106),
@@ -65,9 +71,17 @@ pub(crate) const MUTED: Color32 = PALETTE.muted;
 pub(crate) const ECHO: Color32 = PALETTE.echo;
 pub(crate) const CARD: Color32 = PALETTE.card;
 pub(crate) const BUBBLE: Color32 = PALETTE.bubble;
+pub(crate) const CARD_ROW: Color32 = PALETTE.card_row;
 
 pub(crate) fn setup_style(ctx: &egui::Context) {
-    ctx.set_visuals(egui::Visuals::dark());
+    let mut v = egui::Visuals::dark();
+    // egui's default dark text is a mid grey; playtesters found it hard to
+    // read. Brighten plain text, and buttons' labels a touch more.
+    v.widgets.noninteractive.fg_stroke.color = PALETTE.text;
+    v.widgets.inactive.fg_stroke.color = PALETTE.text;
+    v.widgets.hovered.fg_stroke.color = Color32::WHITE;
+    v.widgets.active.fg_stroke.color = Color32::WHITE;
+    ctx.set_visuals(v);
     ctx.global_style_mut(|s| {
         s.spacing.item_spacing = Vec2::new(8.0, 6.0);
         s.spacing.button_padding = Vec2::new(14.0, 8.0);
