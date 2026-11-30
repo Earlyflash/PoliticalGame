@@ -60,6 +60,12 @@ appeal = { workers = 3.0, progressives = 1.0 }  # who it draws when they don't v
 partner_min = 53.0        # joins your government if its factions' approval of you
                           # (weighted by appeal) is at least this; omit = never
 ```
+In `[election]`, `honeymoon = 5` (0-100, default 0) is the confidence every
+sitting minister gains when you win an election and stay in office, logged
+with `honeymoon_text`. After such a win the sim sets flag `coalition` and
+`partner_<party id>` for each partner when you govern with partners, and
+clears them when you govern alone; `content/dilemmas/coalition.toml` reads
+them.
 
 Your vote is the faction-weighted sum of `approval x conversion`; each
 faction's other voters split between parties by `appeal`. Seats are D'Hondt.

@@ -1020,6 +1020,7 @@ impl Game {
                 let count = self.projected_election(noise);
                 let share = count.yours().votes;
                 let won = count.won;
+                let partners = count.coalition.clone();
                 let result = ElectionResult {
                     term,
                     share,
@@ -1043,12 +1044,61 @@ impl Game {
                     self.end(Ending::Retired { terms: term }, report);
                     return;
                 }
+                self.take_office(&partners, report);
             }
 
             if self.draw_next(&mut report.events) {
                 return;
             }
         }
+    }
+
+    /// After a won election that keeps you in office: set the coalition
+    /// flags content reads (`coalition` and `partner_<party id>` when you
+    /// govern with partners, cleared when you govern alone) and give the
+    /// cabinet its honeymoon confidence boost.
+    fn take_office(&mut self, partners: &[String], report: &mut TurnReport) {
+        let ec = &self.content.world.election;
+        self.state.flags.remove("coalition");
+        for p in &ec.parties {
+            self.state.flags.remove(&format!("partner_{}", p.id));
+        }
+        if !partners.is_empty() {
+            self.state.flags.insert("coalition".into());
+            for p in partners {
+                self.state.flags.insert(format!("partner_{p}"));
+            }
+        }
+        if ec.honeymoon == 0 {
+            return;
+        }
+        let text = if ec.honeymoon_text.trim().is_empty() {
+            "Re-elected, your cabinet closes ranks behind you.".to_string()
+        } else {
+            ec.honeymoon_text.trim().to_string()
+        };
+        let boost = ec.honeymoon;
+        let sitting: Vec<String> = self
+            .content
+            .world
+            .advisors
+            .iter()
+            .map(|a| a.id.clone())
+            .filter(|id| self.in_cabinet(id))
+            .collect();
+        for id in sitting {
+            if let Some(c) = self.state.confidence.get_mut(&id) {
+                *c = (*c + boost).clamp(0, 100);
+            }
+        }
+        let entry = LogEntry {
+            turn: self.state.turn,
+            text,
+            changes: Effects::new(),
+            origin: None,
+        };
+        self.state.log.push(entry.clone());
+        report.events.push(entry);
     }
 
     /// The press treats governments differently depending on their lean.

@@ -313,6 +313,11 @@ pub struct ElectionConfig {
     pub threshold: f32,
     /// The opposition. Empty = one generic opposition party.
     pub parties: Vec<PartyDef>,
+    /// Confidence every sitting minister gains when you win an election and
+    /// stay in office (0 = no honeymoon).
+    pub honeymoon: i32,
+    /// Log line for the honeymoon. Empty = a generic line.
+    pub honeymoon_text: String,
 }
 
 impl Default for ElectionConfig {
@@ -323,6 +328,8 @@ impl Default for ElectionConfig {
             conversion: 1.0,
             threshold: 0.0,
             parties: Vec::new(),
+            honeymoon: 0,
+            honeymoon_text: String::new(),
         }
     }
 }

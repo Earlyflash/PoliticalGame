@@ -52,6 +52,12 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             "conversion must be in (0, 1]".into(),
         );
     }
+    if !(0..=100).contains(&el.honeymoon) {
+        err(
+            "world.election".into(),
+            "honeymoon must be within 0..=100".into(),
+        );
+    }
     let mut party_ids = BTreeSet::new();
     for p in &el.parties {
         let loc = format!("party '{}'", p.id);
@@ -282,6 +288,20 @@ pub fn validate(c: &Content) -> Vec<Issue> {
     for sc in &c.scenarios {
         settable.extend(sc.flags.iter().cloned());
     }
+    // Set after a won election when you govern with partners.
+    if c.world
+        .election
+        .parties
+        .iter()
+        .any(|p| p.partner_min.is_some())
+    {
+        settable.insert("coalition".into());
+    }
+    for p in &c.world.election.parties {
+        if p.partner_min.is_some() {
+            settable.insert(format!("partner_{}", p.id));
+        }
+    }
     let mut note_reads = |r: &Requirements| {
         read.extend(r.flags.iter().cloned());
         read.extend(r.not_flags.iter().cloned());
@@ -328,7 +348,7 @@ pub fn validate(c: &Content) -> Vec<Issue> {
     // Decisions nothing ever remembers.
     for f in &settable {
         // The sim sets these for every minister; content needn't read all.
-        let sim_set = ["resigned_", "disloyal_", "loyal_"];
+        let sim_set = ["resigned_", "disloyal_", "loyal_", "partner_"];
         if !read.contains(*f) && !sim_set.iter().any(|p| f.starts_with(p)) {
             warn(
                 format!("flag '{f}'"),

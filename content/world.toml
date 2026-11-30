@@ -20,6 +20,12 @@ party = "Civic Union"
 seats = 151
 conversion = 0.8
 threshold = 4.0
+# Winning an election that keeps you in office: every sitting minister gains
+# `honeymoon` confidence. Governing with partners sets flag `coalition` and
+# `partner_<party id>` for each partner (cleared when you govern alone);
+# content/dilemmas/coalition.toml reads them.
+honeymoon = 5
+honeymoon_text = "Re-elected. For a few weeks the cabinet remembers why it backed you: ministers who were muttering in corridors are suddenly first to the microphones."
 
 [[election.parties]]
 id = "common_cause"
