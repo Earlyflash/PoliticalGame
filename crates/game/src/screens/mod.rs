@@ -3,8 +3,11 @@
 mod game;
 mod game_over;
 mod office_scene;
+mod pause;
 mod title;
 mod title_scene;
+
+pub(crate) use pause::{Page, PauseState};
 
 /// Title-screen state: when the splash gave way to the menu (seconds of UI
 /// time; `None` while the splash shows), which menu item has focus and the
