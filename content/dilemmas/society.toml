@@ -444,6 +444,7 @@ label = "Whip the party in favour"
 lean = -2
 outcome = "The bill passes. Outside Parliament, couples who have waited thirty years kiss in the rain. Two MPs cross the floor."
 effects = { progressives = 10, rural = -8, standing = 3, stability = -2 }
+set_flags = ["marriage_whipped"]
 [dilemma.options.why]
 progressives = "A generational victory."
 rural = "The churches feel you've declared war on them."
@@ -481,6 +482,7 @@ label = "Quietly kill the bill in committee"
 lean = 2
 outcome = "The bill dies of 'procedural irregularities'. Nobody believes the procedure."
 effects = { progressives = -9, rural = 5, press = -3 }
+set_flags = ["marriage_bill_killed"]
 [dilemma.options.why]
 progressives = "Betrayal on a core issue."
 rural = "The churches are grateful."
@@ -602,6 +604,10 @@ tags = ["rural", "environment"]
 text = """
 The Varn river is at its lowest in a century. Farmers want emergency irrigation rights, but the capital draws its drinking water from the same reservoirs. Without water, the harvest fails. With it, the city may face rationing by August.
 """
+[[dilemma.callbacks]]
+requires = { flags = ["marriage_whipped"] }
+text = "The rural bishops have not forgotten the marriage vote. Their parishes are where the wells are drying, and from the pulpit they say the capital only listens to itself."
+
 [[dilemma.callbacks]]
 requires = { flags = ["backed_wilk"] }
 text = "Jonas Wilk, who owes you for standing by him over the villa, has already promised the farmers their water. He assures you it will be 'fine'."

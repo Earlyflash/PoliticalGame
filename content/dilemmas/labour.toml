@@ -368,6 +368,12 @@ text = "The nurses' leader has a line ready for every camera: 'The President fou
 requires = { flags = ["selm_deal"], not_flags = ["caved_selm"] }
 text = "The nurses' leader has read the Selm deal closely. 'Five years without a single docker sacked, paid for by the state. We are only asking for a pay rise.'"
 [[dilemma.callbacks]]
+requires = { flags = ["rent_controls"] }
+text = "Half the nurses on the ballot can't afford to live near their hospitals. The rent-controlled flats in the capital never come up for rent, and the ones that do get four hundred applicants by lunchtime."
+[[dilemma.callbacks]]
+requires = { flags = ["public_homes"] }
+text = "The union has added a new demand: nurses first in line for the public homes you promised. The first of them won't be finished for years."
+[[dilemma.callbacks]]
 requires = { flags = ["fever_lockdown"] }
 text = "These are the same nurses who were applauded from balconies during the lockdown. They have not forgotten, and they don't intend to let you."
 
