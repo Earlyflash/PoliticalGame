@@ -321,6 +321,40 @@ in a scenario carries its id and its own content version.
 follows "Take the oath"; say how hard it is in the `description` too. A
 scenario marked easy or hard must override something.
 
+## `history.toml`
+
+How the history books remember a finished game: three rival accounts on the
+game-over screen (and at the end of `polsim play`), built by
+`sim::legacy::legacy`. Each fragment is written three times, by a
+sympathetic biographer, a hostile opposition paper and a neutral school
+textbook. An account is one **opening** (the heaviest that fits the
+ending), up to four **decisions** (heaviest first, ties by id) and one
+**verdict**. Requirements are checked against the *true* final state.
+
+```toml
+[biographer]                  # also [opposition] and [textbook]
+title = "The Weight They Carried"
+byline = "An admiring biography of the {leader}"
+
+[[fragment]]
+id = "dec_imf"
+part = "decision"             # opening | decision (default) | verdict
+weight = 8                    # higher = more consequential, told first
+endings = ["lost_election"]   # optional: retired | lost_election |
+                              # collapse | cabinet_collapse, or an exact
+                              # cause like collapse:treasury, lost_election:term1
+requires = { flags = ["imf_program"], min = { treasury = 40 } }
+biographer = "..."
+opposition = "..."
+textbook = "..."
+```
+
+Placeholders: `{country}`, `{leader}`, `{quarters}`, `{lean}`. Refer to the
+leader as "they". The validator wants three different texts per fragment,
+real flags, meters and endings, an unconditional opening for every ending
+kind and an unconditional verdict, so no account is ever empty. Reading a
+flag here doesn't stop it counting as dangling: a dilemma must still read it.
+
 ## Validator checks (`polsim validate`)
 
 Errors: duplicate/invalid ids, unknown meters/advisors/followups, flags that

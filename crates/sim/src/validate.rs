@@ -668,6 +668,7 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             }
         }
     }
+    check_history(c, &settable, &mut err, &mut warnings);
     for d in &c.dilemmas {
         for (a, b) in pareto_dominated(c, d) {
             warnings.push(Issue {
@@ -751,6 +752,90 @@ fn check_reqs(
         err(
             loc.to_string(),
             "min_turn is beyond the end of the game".into(),
+        );
+    }
+}
+
+/// `history.toml`: three voices with titles, fragments with unique ids and
+/// three distinct texts, real endings, flags and meters, and an opening and
+/// a verdict that fit every game so no account comes out empty.
+fn check_history(
+    c: &Content,
+    settable: &BTreeSet<&str>,
+    err: &mut impl FnMut(String, String),
+    warnings: &mut Vec<Issue>,
+) {
+    use crate::legacy::{ENDING_KINDS, Part, Voice};
+    let h = &c.history;
+    if h.fragment.is_empty() {
+        return;
+    }
+    for v in Voice::ALL {
+        if h.voice(v).title.trim().is_empty() {
+            err("history".into(), format!("voice {v:?} needs a title"));
+        }
+    }
+    let mut ids = BTreeSet::new();
+    for f in &h.fragment {
+        let loc = format!("history fragment '{}'", f.id);
+        if !is_ident(&f.id) || !ids.insert(f.id.as_str()) {
+            err(loc.clone(), "ids must be unique and snake_case".into());
+        }
+        let texts: Vec<&str> = Voice::ALL.iter().map(|v| f.text(*v).trim()).collect();
+        if texts.iter().any(|t| t.is_empty()) {
+            err(
+                loc.clone(),
+                "needs biographer, opposition and textbook text".into(),
+            );
+        } else if texts[0] == texts[1] || texts[1] == texts[2] || texts[0] == texts[2] {
+            err(
+                loc.clone(),
+                "the three voices must tell it differently".into(),
+            );
+        }
+        if texts.iter().any(|t| t.chars().count() > 400) {
+            warnings.push(Issue {
+                severity: Severity::Warning,
+                location: loc.clone(),
+                message: "a text is over 400 chars; keep fragments to a paragraph".into(),
+            });
+        }
+        for e in &f.endings {
+            let ok = ENDING_KINDS.contains(&e.as_str())
+                || e.strip_prefix("collapse:").is_some_and(|m| {
+                    c.meter(m)
+                        .is_some_and(|d| d.fail_below.is_some() || d.fail_above.is_some())
+                })
+                || e.strip_prefix("lost_election:term")
+                    .and_then(|n| n.parse::<u32>().ok())
+                    .is_some_and(|n| n >= 1 && n <= c.world.game.terms);
+            if !ok {
+                err(loc.clone(), format!("unknown ending '{e}'"));
+            }
+        }
+        check_reqs(c, &f.requires, settable, &loc, err);
+    }
+    for kind in ENDING_KINDS {
+        let covered = h.fragment.iter().any(|f| {
+            f.part == Part::Opening
+                && f.requires.is_empty()
+                && (f.endings.is_empty() || f.endings.iter().any(|e| e == kind))
+        });
+        if !covered {
+            err(
+                "history".into(),
+                format!("no unconditional opening for the '{kind}' ending"),
+            );
+        }
+    }
+    if !h
+        .fragment
+        .iter()
+        .any(|f| f.part == Part::Verdict && f.requires.is_empty() && f.endings.is_empty())
+    {
+        err(
+            "history".into(),
+            "needs an unconditional verdict as a fallback".into(),
         );
     }
 }
