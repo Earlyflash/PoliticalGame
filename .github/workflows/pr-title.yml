@@ -5,7 +5,7 @@ name: PR title format
 # Conventional Commit (see CONTRIBUTING.md).
 on:
   pull_request:
-    branches: [main]
+    branches: [main, next]
     types: [opened, edited, synchronize, reopened]
 
 # Read-only token: these jobs never write to the repo.

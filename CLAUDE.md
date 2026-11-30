@@ -59,10 +59,15 @@ to be done by automated agents; this file is their contract.
    Conventional Commits for commits and PR titles (`feat:`, `fix:`, `docs:`,
    `refactor:`, `test:`, `admin:`); one small PR per idea using
    `.github/pull_request_template.md`, whose body says `Closes #N` for the
-   idea issue it builds; rebase on `main` before review; put
-   user-facing changes in a new `changes/<feature>.md` fragment (format:
-   `changes/README.md`), never in `CHANGELOG.md` itself. PRs are
-   squash-merged by a human. Never commit secrets or build output.
+   idea issue it builds; put user-facing changes in a new
+   `changes/<feature>.md` fragment (format: `changes/README.md`), never in
+   `CHANGELOG.md` itself. Never commit secrets or build output.
+   **Build PRs target `next`, not `main`:** branch from and rebase on `next`,
+   open the PR into `next`, and enable auto-merge (squash); it merges itself
+   once CI is green and a workflow closes its issue. Paul merges `next` into
+   `main` in batches through one PR (`scripts/auto/promote-next.sh` keeps it
+   current). Never enable auto-merge on a PR into `main`. Release and
+   `admin/` PRs about the repo itself may still go straight to `main`.
 
 10. **Ideas are GitHub issues** of type Idea, with issue fields Priority,
    Effort, Area and Overnight-Safe (read them from the API; more may be

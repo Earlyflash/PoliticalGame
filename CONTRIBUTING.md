@@ -11,9 +11,10 @@ same rules.
   housekeeping (e.g. `feat/flood-arc`, `bugfix/approval-clamp`,
   `admin/release-v0.2.0`).
 - Never use auto-generated names such as `claude/...` or `auto/...`.
-- Branch from the latest `main`, and rebase on `main` before asking for review.
-- Never force-push `main`. Force-pushing your own feature branch after a rebase
-  is fine.
+- Branch from the latest `next` (see "Batching through next"), and rebase on
+  it before asking for review. Release PRs branch from `main`.
+- Never force-push `main` or `next`. Force-pushing your own feature branch
+  after a rebase is fine.
 
 ## Commits and PR titles
 
@@ -54,8 +55,31 @@ format, because it becomes the squash-merge commit message. CI checks it.
 - Leave the shared generated files to the release PR, so parallel PRs don't
   conflict: don't commit `docs/DECISION_TREE.md`, and don't tighten the
   RATCHET values in `balance.toml` (never loosen them either).
-- Merging is manual and code changes always get human review.
 - PRs are squash-merged, and the branch is deleted after merge.
+
+## Batching through next
+
+`next` is the integration branch. Paul reviews and merges it into `main` in
+batches, instead of merging every build PR one by one.
+
+- **Build PRs** (`feat/`, `bugfix/`) target `next`. Enable auto-merge
+  (squash) when you open one: it merges itself once both CI gates pass. No
+  approval is needed on `next`.
+- **Issues:** GitHub only honours `Closes #N` on the default branch, so
+  `.github/workflows/close-issues-on-next.yml` closes them when the PR
+  merges into `next`.
+- **The batch PR:** `scripts/auto/promote-next.sh` (run by the 06:05 tidy-up)
+  opens or refreshes one `admin: merge next into main` PR listing every build
+  it carries. Paul reviews it and merges it with **Create a merge commit**,
+  not squash, so the two branches stay in step. Only Paul merges into `main`;
+  never enable auto-merge on a PR into `main`.
+- **Straight to main:** release PRs and repo `admin/` PRs may still target
+  `main`. The same script then opens `admin: sync main into next`, which
+  merges itself with a merge commit.
+- **Dropping a build** before the batch merge: revert its squash commit on
+  `next` with a PR into `next`.
+- Repo settings for all this (auto-merge, the `next` ruleset, merge commits
+  for the batch PR) are applied once by `scripts/setup-next-branch.sh`.
 
 ## Hygiene
 

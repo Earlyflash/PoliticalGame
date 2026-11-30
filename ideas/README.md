@@ -69,7 +69,9 @@ Overnight-Safe = Yes. The highest Priority wins, then the lowest issue number
    or `fix:` PR without one) and has an `## Outcome` section. Set Stage to
    *In review*. A partly built idea (one step of several) says `Part of #N`
    instead, and a comment on the issue says which step it delivers.
-3. **Merge:** GitHub closes the issue. If the work is abandoned or the PR is
+3. **Merge:** build PRs merge into `next` by themselves once CI is green,
+   and a workflow closes the issue then (CONTRIBUTING.md, "Batching through
+   next"). A PR straight into `main` closes it the usual way. If the work is abandoned or the PR is
    closed without merging, set Stage back to *Todo* (or remove the label);
    the morning tidy-up does this too. After a `Part of #N` step merges,
    Stage goes back to *Todo* so the next step can be picked.

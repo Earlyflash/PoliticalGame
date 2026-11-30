@@ -41,9 +41,11 @@ docs, `balance.toml` targets) and review merged results.
    balance numbers. Merging the PR closes the issue.
 4. **Gates** — CI re-runs `scripts/check.sh` on Linux and Windows. Failing
    PRs are never merged.
-5. **Merge** — manual for now. Once trust is established, enable auto-merge
-   for content-only PRs (`content/**`) that pass CI; keep code
-   changes human-reviewed.
+5. **Merge** — build PRs target the integration branch `next` and merge
+   themselves (squash) once CI passes; a workflow closes their issues. Paul
+   reviews and merges `next` into `main` in batches through one PR that
+   `scripts/auto/promote-next.sh` keeps current (CONTRIBUTING.md, "Batching
+   through next"). Nothing auto-merges into `main`.
 
 ## Why it's safe to let agents loose
 
@@ -92,9 +94,11 @@ Claude Code scheduled task). Start with one run a day and read the PRs.
 
 The project's own scheduled tasks are Claude Code cloud runs: an overnight
 build (01:05 and 03:05 London, no new build after 03:30, stop by 04:30) that
-picks the next idea issue by the rule above and opens one PR, and a 06:05
-tidy-up that rebases open PRs, puts stuck or abandoned ideas back to Todo,
-and posts a merge order. Neither ever merges.
+picks the next idea issue by the rule above and opens one PR into `next`
+with auto-merge on, and a 06:05 tidy-up that rebases open PRs onto `next`,
+puts stuck or abandoned ideas back to Todo, and runs
+`scripts/auto/promote-next.sh` to refresh the batch PR into `main`. Neither
+ever merges into `main`.
 
 ## Next steps
 
@@ -102,5 +106,5 @@ and posts a merge order. Neither ever merges.
       qualitative notes ("this chain was boring", "tone too one-sided") as
       idea issues — a signal the bots can't give.
 - [ ] Screenshot diffing in CI for GUI changes.
-- [ ] Auto-merge content-only PRs once the reviewer trusts the loop.
+- [x] Auto-merge build PRs into `next`; Paul batch-merges `next` into `main`.
 - [x] Track balance metrics over time (append JSON to `reports/`).

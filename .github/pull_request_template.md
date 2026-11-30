@@ -33,7 +33,7 @@ Closes #
 ## Checklist
 
 - [ ] `./scripts/check.sh` passes locally (default `BALANCE_RUNS`)
-- [ ] Branch is `feat/<feature>`, `bugfix/<feature>` or `admin/<feature>` and rebased on `main`
+- [ ] Branch is `feat/<feature>`, `bugfix/<feature>` or `admin/<feature>` and rebased on `next` (build PRs) or `main`
 - [ ] PR title and commits follow Conventional Commits
 - [ ] User-facing change described in a new `changes/<feature>.md` fragment (not in `CHANGELOG.md`)
 - [ ] Content changes: every option has a `why`, an `outcome`, a minister against it and an honest `lean`; no dangling flags

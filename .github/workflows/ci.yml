@@ -1,14 +1,14 @@
 name: Build and test
 
-# Every PR and every push to main. The two "gates (...)" jobs are the checks
-# the main ruleset requires, so their names must stay exactly
-# "gates (ubuntu-latest)" and "gates (windows-latest)". Rename them only
-# together with the ruleset's required checks.
+# Every PR into main or next, and every push to main. The two "gates (...)"
+# jobs are the checks the main and next rulesets require, so their names must
+# stay exactly "gates (ubuntu-latest)" and "gates (windows-latest)". Rename
+# them only together with both rulesets' required checks.
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, next]
   workflow_dispatch:
 
 # A new push to a PR cancels its older, still-running checks. Runs on main
