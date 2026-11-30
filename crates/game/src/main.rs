@@ -55,6 +55,9 @@ struct Args {
     choose_start: bool,
     /// Start with the pollsters' window open (the phone picked up).
     phone: bool,
+    /// Start with the pause menu open (`--pause`), or its options page
+    /// (`--pause-options`), for screenshots.
+    pause: Option<screens::Page>,
     /// Step through this replay file (`--autoplay N` stops after N decisions).
     replay: Option<std::path::PathBuf>,
     /// Show this much of election night's seat count (0 to 1) instead of
@@ -86,6 +89,8 @@ impl Args {
                 "--select" => a.select = it.next().and_then(|v| v.parse().ok()),
                 "--chronicle" => a.chronicle = true,
                 "--phone" => a.phone = true,
+                "--pause" => a.pause = Some(screens::Page::Main),
+                "--pause-options" => a.pause = Some(screens::Page::Options),
                 "--replay" => a.replay = it.next().map(Into::into),
                 "--scenario" => a.scenario = it.next(),
                 "--seats" => a.seats = it.next().and_then(|v| v.parse().ok()),
@@ -93,7 +98,7 @@ impl Args {
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--phone] [--scenario ID] [--choose-start] [--replay FILE] [--seats F] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--phone] [--pause] [--pause-options] [--scenario ID] [--choose-start] [--replay FILE] [--seats F] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -156,6 +161,7 @@ struct LeaderApp {
     shot_requested: bool,
     portraits: Portraits,
     title: screens::TitleState,
+    pause: screens::PauseState,
 }
 
 impl LeaderApp {
@@ -201,6 +207,9 @@ impl LeaderApp {
         }
         if let (Some(n), Some(game)) = (app.args.select, &app.game) {
             widgets::select_option(&cc.egui_ctx, game, n);
+        }
+        if let (Some(page), Some(_)) = (app.args.pause, &app.game) {
+            app.pause.open_at(page);
         }
         app
     }
@@ -255,6 +264,7 @@ impl LeaderApp {
                 shot_requested: false,
                 portraits,
                 title: Default::default(),
+                pause: Default::default(),
             },
             Err(e) => Self {
                 content: None,
@@ -269,6 +279,7 @@ impl LeaderApp {
                 shot_requested: false,
                 portraits,
                 title: Default::default(),
+                pause: Default::default(),
             },
         }
     }
@@ -301,7 +312,10 @@ impl eframe::App for LeaderApp {
                 });
             }
             Screen::Title => self.title_screen(ui),
-            _ => self.game_screen(ui),
+            _ => {
+                self.game_screen(ui);
+                self.pause_menu(ui);
+            }
         }
         self.handle_screenshot(ui.ctx());
     }
