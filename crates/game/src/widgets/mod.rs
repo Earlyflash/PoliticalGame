@@ -2,12 +2,14 @@
 
 mod cabinet;
 mod dilemma;
+mod hemicycle;
 mod log;
 mod meters;
 mod polls;
 mod report;
 
 pub(crate) use dilemma::{Decision, dilemma_card, select_option};
+pub(crate) use hemicycle::fix_seat_progress;
 pub(crate) use log::log_panel;
 pub(crate) use meters::meters_panel;
 pub(crate) use polls::polls_section;
