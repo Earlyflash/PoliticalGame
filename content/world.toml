@@ -187,6 +187,109 @@ why = { stability = "Ministries wait on a decision that doesn't come.", press = 
 text = "You send \"{title}\" back for more work. The problem doesn't wait with it."
 returning_text = "Back on your desk after you slept on it. The options are the same; the price of each has gone up."
 
+# The press as a second player (crates/sim/src/newsroom.rs). Each quarter
+# the papers look at the stories you hoped stayed buried and may run one:
+# chance % = juice + the paper's appetite, + side_bonus if it's the kind of
+# story that paper's side loves, + hostile_bonus if the paper opposes your
+# lean, - relation_weight per point of goodwill, capped at max_chance. Each
+# story runs once. Between dilemmas you may make one press move a quarter.
+[newsroom]
+every = 1
+min_decisions = 3
+max_chance = 45
+relation_weight = 10
+relation_limit = 3
+side_bonus = 10
+hostile_bonus = 10
+text = "{paper} runs the story: “{headline}”"
+
+[[newsroom.paper]]
+id = "beacon"
+appetite = 10
+
+[[newsroom.paper]]
+id = "sentinel"
+appetite = 15
+
+[[newsroom.story]]
+id = "ransom"
+requires = { flags = ["ransom_paid"] }
+juice = 20
+side = "right"
+headline = "Four million to kidnappers, paid by you"
+text = "The paper has the 'logistics contract' and the name of the shipping firm that moved the money."
+effects = { standing = -2, press = -2 }
+why = { standing = "Allies who refuse to pay ransoms now have it in writing.", press = "Every outlet follows the paper's lead." }
+set_flags = ["story_broke"]
+dilemma = "press_story_breaks"
+
+[[newsroom.story]]
+id = "informant"
+requires = { flags = ["informant_kept"] }
+juice = 20
+side = "left"
+headline = "Police shielded a killer to keep their informant"
+text = "A detective on the Varga case has talked. The widow is on the front page."
+effects = { progressives = -2, press = -2 }
+why = { progressives = "A murderer protected by the state, in print.", press = "The story runs for days." }
+set_flags = ["story_broke"]
+dilemma = "press_story_breaks"
+
+[[newsroom.story]]
+id = "dorn_report"
+requires = { flags = ["dorn_coverup"], not_flags = ["dorn_exposed"] }
+juice = 25
+headline = "The report they buried: Dorn's water and the minister who knew"
+text = "Someone has sent the paper the 'preliminary' report, with your office's covering note."
+effects = { rural = -2, press = -3 }
+why = { rural = "Dorn's farmers read that their wells were known to be poisoned.", press = "A cover-up is the only story in town." }
+set_flags = ["story_broke"]
+dilemma = "press_story_breaks"
+
+[[newsroom.story]]
+id = "snooping"
+requires = { flags = ["surveillance_abuse"] }
+juice = 15
+side = "left"
+headline = "Interior analysts searched the files of their own critics"
+text = "The paper has the search logs. Two of the names are its own journalists."
+effects = { progressives = -2, press = -2 }
+why = { progressives = "The powers they warned about, used as they warned.", press = "Journalists were on the list; the press takes it personally." }
+set_flags = ["story_broke"]
+dilemma = "press_story_breaks"
+
+[[newsroom.move]]
+id = "interview"
+label = "Grant an interview"
+description = "A long sit-down with one paper. It warms to you; its rival feels snubbed."
+text = "You give {paper} a long interview. The rival papers are pointedly not invited."
+relation = 1
+rivals = -1
+effects = { press = 1 }
+why = { press = "For once a front page carries your words, not your critics'." }
+
+[[newsroom.move]]
+id = "leak"
+label = "Hand them a story"
+description = "Give one paper an exclusive on the opposition. It owes you; someone may trace the leak."
+text = "Your office hands {paper} an exclusive on the opposition leader's tax affairs."
+relation = 2
+effects = { standing = -1 }
+why = { standing = "Diplomats and colleagues notice a government that plays dirty."}
+set_flags = ["leaked_to_press"]
+
+[[newsroom.move]]
+id = "attack"
+label = "Attack the paper"
+description = "Call it out in public. Your base rallies; the paper digs harder."
+text = "You name {paper} at a rally as 'the opposition's newsletter'. The crowd cheers."
+relation = -2
+effects = { press = -2 }
+if_left = { business = 2, rural = 1 }
+if_right = { workers = 2, progressives = 1 }
+why = { press = "Even rival papers close ranks when one is attacked.", business = "Business owners who think the left paper has it in for them cheer.", rural = "The countryside has never trusted a city paper.", workers = "Union members who think the right paper sneers at them cheer.", progressives = "A government standing up to a hostile owner." }
+set_flags = ["fought_press"]
+
 # ---------------------------------------------------------------- stats ---
 
 [[stats]]

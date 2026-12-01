@@ -47,7 +47,7 @@ impl LeaderApp {
                     decisions += 1;
                     self.screen = Screen::Report(report);
                 }
-                Ok(Step::Polled(_)) => {}
+                Ok(Step::Polled(_) | Step::Pressed(_)) => {}
                 Err(e) => {
                     eprintln!("--replay {}: {e}", path.display());
                     break;

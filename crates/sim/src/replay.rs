@@ -34,6 +34,8 @@ pub enum Action {
     Poll { tier: String },
     /// Put `dilemma` off ("Sleep on it").
     Defer { dilemma: String },
+    /// Made press move `action` towards `paper` (see [`crate::newsroom`]).
+    Press { press_move: String, paper: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,6 +87,7 @@ impl std::error::Error for ReplayError {}
 pub enum Step {
     Chose(Box<crate::game::TurnReport>),
     Polled(Box<crate::game::Poll>),
+    Pressed(Box<crate::game::LogEntry>),
 }
 
 impl Replay {
@@ -157,6 +160,10 @@ impl Replay {
                 .commission_poll(tier)
                 .map(|p| Step::Polled(Box::new(p)))
                 .map_err(|e: PollError| diverged(format!("poll `{tier}`: {e}"))),
+            Action::Press { press_move, paper } => game
+                .press_move(press_move, paper)
+                .map(|e| Step::Pressed(Box::new(e)))
+                .map_err(|e| diverged(format!("press `{press_move}` on `{paper}`: {e}"))),
         }
     }
 
@@ -186,7 +193,16 @@ impl Game {
             .iter()
             .filter(|a| matches!(a, Action::Poll { .. }))
             .count();
-        if choices != self.state.history.len() || polls != self.state.polls.len() {
+        let pressed = self
+            .state
+            .actions
+            .iter()
+            .filter(|a| matches!(a, Action::Press { .. }))
+            .count();
+        if choices != self.state.history.len()
+            || polls != self.state.polls.len()
+            || pressed != self.state.press_moves.len()
+        {
             return None;
         }
         Some(Replay {

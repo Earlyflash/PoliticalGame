@@ -188,6 +188,42 @@ cost = {}             # meter changes when commissioned; never positive
 cooldown = 4          # turns before this tier can be used again (default 1)
 ```
 
+## `world.toml` — the newsroom (the press as a player)
+
+`[newsroom]` makes the papers in `press.toml` act on their own (see
+`crates/sim/src/newsroom.rs`). Each quarter (`every`, after
+`min_decisions`), every `[[newsroom.story]]` whose `requires` hold and that
+hasn't run yet is scored for each `[[newsroom.paper]]`; the best one may run,
+rolled with a `Rng` seeded from the game seed and the turn, so the main
+random stream is untouched. Chance (%) = `juice` + the paper's `appetite`,
++ `side_bonus` when the story's `side` matches the paper's slant, +
+`hostile_bonus` when the paper's slant opposes your lean, − `relation_weight`
+× the paper's goodwill towards you, capped at `max_chance`. A story that runs
+applies `effects` (each with a `why`), sets `set_flags`, logs
+"`{paper}` runs the story: `{headline}`" with "because of" the decision that
+set its flag, and queues `dilemma` (usually `followup_only`) the same quarter.
+
+```toml
+[[newsroom.story]]
+id = "ransom"
+requires = { flags = ["ransom_paid"] }   # needs at least one flag
+juice = 20
+side = "right"          # left | right | any (default)
+headline = "Four million to kidnappers, paid by you"
+text = "What the paper has."
+effects = { standing = -2 }
+why = { standing = "..." }
+set_flags = ["story_broke"]
+dilemma = "press_story_breaks"
+```
+
+Press moves (`[[newsroom.move]]`) take no turn; one a quarter, from the
+phone. `relation` changes the chosen paper's goodwill, `rivals` every other
+paper's, clamped to ±`relation_limit`. `effects` always apply; `if_left` /
+`if_right` add effects by the chosen paper's side (e.g. attacking a right
+paper rallies the left). Every meter in the three lists needs a `why`. Goodwill
+also warms or cools a paper's headlines: one tone step per point.
+
 ## Breaking news (`urgent`)
 
 A dilemma with `urgent = { seconds, default_option, text }` arrives as a

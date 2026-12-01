@@ -63,7 +63,15 @@ fn rival_papers_split_on_a_partisan_choice() {
     let budget = c.dilemma("budget_review").expect("budget dilemma");
     let tax: &Choice = &budget.options[0];
     assert!(tax.lean <= -2);
-    let pages = press::front_pages(&c.press, &[], &budget.id, &budget.title, tax, 0, 50);
+    let pages = press::front_pages(
+        &c.press,
+        &[],
+        &budget.id,
+        &budget.title,
+        tax,
+        0,
+        press::Mood::meter(50),
+    );
     let tones: Vec<Tone> = pages.iter().map(|p| p.tone).collect();
     assert_eq!(tones, [Tone::Friendly, Tone::Harsh]);
     // The authored override wins over the templates.
@@ -79,8 +87,24 @@ fn a_hostile_press_shows_on_both_papers() {
         .iter()
         .find(|o| o.lean == 0)
         .expect("a centrist option");
-    let warm = press::front_pages(&c.press, &[], &budget.id, &budget.title, freeze, 0, 90);
-    let cold = press::front_pages(&c.press, &[], &budget.id, &budget.title, freeze, 0, 5);
+    let warm = press::front_pages(
+        &c.press,
+        &[],
+        &budget.id,
+        &budget.title,
+        freeze,
+        0,
+        press::Mood::meter(90),
+    );
+    let cold = press::front_pages(
+        &c.press,
+        &[],
+        &budget.id,
+        &budget.title,
+        freeze,
+        0,
+        press::Mood::meter(5),
+    );
     assert!(warm.iter().all(|p| p.tone == Tone::Friendly));
     assert!(cold.iter().all(|p| p.tone == Tone::Harsh));
 }

@@ -1,0 +1,310 @@
+# ARC: The press as a second player (world.toml [newsroom]). A paper runs a
+# story you hoped stayed buried (sets story_broke and queues the first
+# dilemma here); fighting a paper (fought_press) brings its owner to
+# dinner; handing a paper a story (leaked_to_press, also the press move
+# "Hand them a story") can be traced.
+# Flags: story_broke, denied_story, fought_press, leaked_to_press, press_deal.
+
+[[dilemma]]
+id = "press_story_breaks"
+title = "The Story Breaks"
+advisor = "chief_of_staff"
+followup_only = true
+cooldown = 4
+deferrable = false
+tags = ["press", "scandal", "arc:newsroom"]
+text = """
+This morning's front page is the one you hoped would never be printed. The editor has the documents and a source inside government, and wants your comment by six. Every other outlet will follow by lunchtime, and your ministers are already asking each other which of them the paper means.
+"""
+
+[[dilemma.options]]
+label = "Deny it and question their sources"
+lean = 1
+outcome = "Your spokesman calls the story 'a confection of half-truths'. The editor replies that she looks forward to publishing the other half."
+effects = { press = -3, stability = 1 }
+set_flags = ["denied_story"]
+[dilemma.options.why]
+press = "Editors take a flat denial as a dare."
+stability = "Officials keep their heads down and their jobs."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Papers print rumours every day. Give this one oxygen and it lives for a month."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "If there's a paper trail, the denial becomes the second story. I can't defend a statement the documents contradict."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.4
+text = "A second batch of documents appears, this time with your spokesman's denial printed beside them."
+effects = { press = -4, standing = -2 }
+
+[[dilemma.options]]
+label = "Come clean and apologise"
+lean = -1
+outcome = "You stand at the podium and say it was wrong. The questions go on for an hour. By evening, some of the columnists are calling it brave."
+effects = { press = 3, standing = -2, stability = -2 }
+[dilemma.options.why]
+press = "Papers can't run a cover-up story once there's no cover-up."
+standing = "Partners abroad hear the admission, not the apology."
+stability = "Officials wonder who will be next to be thrown in front of the cameras."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Own it today and it's one bad week. Get found out lying and it's the rest of the term."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "An apology is an admission. Every committee in parliament will be calling us for a year."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.5
+text = "Because you admitted one thing, the opposition demands an inquiry into everything else. Officials spend months answering it."
+effects = { stability = -2 }
+
+[[dilemma.options]]
+label = "Blame an official and move on"
+lean = 1
+outcome = "A deputy director is suspended 'pending review'. The story moves to page four, and then away."
+effects = { press = 1 }
+confidence = { interior = -8 }
+[dilemma.options.why]
+press = "A name and a suspension give the papers an ending."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Somebody signed the papers. It doesn't have to be you."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "My people did what they were told. Hang one of them out and you'll never get a straight briefing from this department again."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.35
+text = "The suspended official gives a long interview, with the emails that show who really decided."
+effects = { press = -5, standing = -1 }
+
+[[dilemma.options]]
+label = "Sue the paper for libel"
+lean = 2
+outcome = "Government lawyers serve the writ by lunchtime. Your supporters love it. The paper prints the writ on its front page."
+effects = { press = -5, stability = 1 }
+set_flags = ["fought_press"]
+[dilemma.options.why]
+press = "Every paper reads a writ against one of them as a writ against all of them."
+stability = "Your side sees a government that fights back."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "They printed stolen documents. Make them pay for it, and the next leaker thinks twice."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Libel cases are won on truth. Discovery puts every memo we have in front of a judge."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.5
+text = "The libel case collapses at the first hearing. The government pays the paper's costs."
+effects = { press = -3, treasury = -2 }
+
+[[dilemma.options]]
+label = "Bury it under a bigger story"
+lean = 0
+outcome = "By noon a rival paper has an exclusive on the opposition leader's tax affairs, and nobody remembers where it came from. Yet."
+effects = { press = 2, standing = -1 }
+set_flags = ["leaked_to_press"]
+[dilemma.options.why]
+press = "The news cycle moves on to someone else's scandal."
+standing = "Diplomats and colleagues notice a government that plays dirty."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Papers have one front page a day. Fill it for them."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Leaking a private citizen's tax file is a crime in my department's own statute book. I'd be prosecuting it."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.3
+text = "The opposition leader's accountant tells a magazine who rang him the night before the exclusive ran."
+effects = { press = -2 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "press_owner_calls"
+title = "The Proprietor"
+advisor = "finance"
+requires = { flags = ["fought_press"], min_turn = 3 }
+once = true
+weight = 14
+tags = ["press", "economy", "arc:newsroom"]
+text = """
+Anselm Vorne owns the paper you have been fighting, two radio stations and half the country's local titles. Over dinner he offers a truce: his papers will 'move on', if you drop the levy on online advertising that would cost his group millions. That levy was going to pay for regional newsrooms his own group has been closing.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["denied_story"] }
+text = "He mentions, twice, that he still has the documents your office said did not exist."
+
+[[dilemma.callbacks]]
+requires = { flags = ["story_broke"] }
+text = "His group's papers ran the story you most wanted buried. He calls it 'nothing personal'."
+
+[[dilemma.options]]
+label = "Take the truce and drop the levy"
+lean = 2
+outcome = "The levy disappears from the budget in a footnote. Within a fortnight, Vorne's front pages find other things to be angry about."
+effects = { press = 5, treasury = -3, progressives = -3 }
+set_flags = ["press_deal"]
+[dilemma.options.why]
+press = "The loudest critic in the country goes quiet."
+treasury = "The levy's revenue was already in the budget."
+progressives = "A newspaper owner bought a tax cut with his front pages."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "He prints a million copies a day. We print press releases. Take the peace."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "The levy is in the budget. Drop it and I have a hole to fill with something less popular."
+[[dilemma.options.delayed]]
+in_turns = 5
+chance = 0.4
+text = "A rival paper prints the guest list from Vorne's dinner, and the date the levy was dropped."
+effects = { press = -4, standing = -2 }
+
+[[dilemma.options]]
+label = "Refuse and keep the levy"
+lean = -1
+outcome = "You thank him for dinner. The levy passes. Vorne's papers start a long series on ministers' expenses."
+effects = { press = -3, treasury = 2, business = -2 }
+[dilemma.options.why]
+press = "The campaign against you gets a second wind."
+treasury = "The levy raises what it was meant to."
+business = "Advertisers pass the cost on, and grumble."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "The levy pays for three hundred local reporting jobs. I'm not trading them for a nicer headline."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "You can win the vote and lose every news cycle until the election."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "The expenses series finds a minister's second home. It is not much, but it runs for a week."
+effects = { press = -3 }
+
+[[dilemma.options]]
+label = "Report his offer to the media regulator"
+lean = -2
+outcome = "The regulator opens an inquiry into whether a proprietor tried to trade coverage for policy. Vorne calls it 'the state coming for the free press'."
+effects = { press = -2, standing = 2, business = -3, progressives = 2 }
+[dilemma.options.why]
+press = "Other owners wonder whether they're next."
+standing = "Observers abroad note a government that refused a bribe."
+business = "Investors dislike a regulator let loose on owners."
+progressives = "Somebody finally said no to the owners."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Turning a dinner into a regulatory case is using the state against a newspaper. The next government inherits that weapon."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "If a man can buy policy with front pages, nobody else's vote counts for much."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.4
+text = "The regulator's report is watered down after Vorne's lawyers get to it. It concludes that 'lessons have been learned'."
+effects = { progressives = -2 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "press_leak_traced"
+title = "The Source"
+advisor = "chief_of_staff"
+requires = { flags = ["leaked_to_press"], min_turn = 2 }
+once = true
+weight = 14
+tags = ["press", "parliament", "arc:newsroom"]
+text = """
+The opposition has worked out who gave the paper its exclusive on their leader's tax affairs: your office. Their whips have stopped pairing votes, and their leader wants you to name the aide who did it. She did exactly what your chief of staff asked her to.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["press_deal"] }
+text = "Vorne's papers, which ran the exclusive, have suddenly lost interest in the question of who leaked it."
+
+[[dilemma.options]]
+label = "Sack the aide"
+lean = 0
+outcome = "The aide clears her desk the same afternoon. The opposition calls it a start. Your chief of staff stops speaking in meetings."
+effects = { press = 2, standing = -1 }
+confidence = { chief_of_staff = -10 }
+[dilemma.options.why]
+press = "A head on the block ends the story."
+standing = "Everyone in parliament knows who really gave the order."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Somebody leaked a private citizen's tax affairs. That's a firing offence in any department I've run."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "She did what I asked. Throw her out and every aide in this building learns that loyalty runs one way."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.4
+text = "The sacked aide's book proposal is doing the rounds. Chapter three is about you."
+effects = { press = -3 }
+
+[[dilemma.options]]
+label = "Stand by her: the story was true"
+lean = 1
+outcome = "You tell the house the public had a right to know. The opposition whips go to war."
+effects = { press = -2, stability = -2 }
+[dilemma.options.why]
+press = "Columnists on both sides call it dirty politics."
+stability = "Without pairing, every vote is a knife-edge."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "The man dodged his taxes. We didn't invent that."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "Without pairing, the budget bill goes through by two votes, if the sick turn up. I can't plan a budget on that."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "The opposition returns the favour: a paper friendly to them runs a minister's private medical records."
+effects = { press = -3, standing = -1 }
+
+[[dilemma.options]]
+label = "Apologise to their leader in private"
+lean = -1
+outcome = "You meet in an office with no windows and say sorry. Pairing resumes the following week."
+effects = { stability = 1, press = -1 }
+[dilemma.options.why]
+stability = "Parliament goes back to its normal rhythms."
+press = "Lobby journalists hear there was a meeting."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "We need their votes on the pensions bill. Swallow it."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "Private apologies don't stay private. They'll have it in print by Thursday."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.5
+text = "The opposition leader's office briefs the apology to the papers, word for word."
+effects = { press = -3 }

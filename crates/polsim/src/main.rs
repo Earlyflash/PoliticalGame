@@ -641,6 +641,13 @@ fn cmd_replay(content: Arc<Content>, file: &std::path::Path, turns: Option<usize
                 "{header} · poll ({}): vote {:.1}% ({:.1}-{:.1})",
                 p.tier, p.vote.estimate, p.vote.low, p.vote.high
             ),
+            Ok(sim::Step::Pressed(e)) => {
+                println!(
+                    "{header} · press: {}  {}",
+                    e.text,
+                    fmt_fx(&content, &e.changes)
+                )
+            }
             Ok(sim::Step::Chose(report)) => {
                 decisions += 1;
                 let label = game
