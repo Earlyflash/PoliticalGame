@@ -71,6 +71,8 @@ pub(crate) struct Settings {
     pub classic: bool,
     /// Countdowns on breaking-news dilemmas.
     pub timers: bool,
+    /// The first-game guide has been finished or skipped.
+    pub guide_seen: bool,
 }
 
 impl Default for Settings {
@@ -90,6 +92,7 @@ impl Default for Settings {
             chronicle: false,
             classic: false,
             timers: true,
+            guide_seen: false,
         }
     }
 }
@@ -181,6 +184,7 @@ mod tests {
             muted: true,
             estimates: true,
             timers: false,
+            guide_seen: true,
             ..Settings::default()
         };
         assert_eq!(Settings::from_toml(&s.to_toml()).unwrap(), s);

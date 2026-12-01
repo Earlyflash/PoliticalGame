@@ -20,6 +20,7 @@ const SHOT_TIME: f64 = 6.0;
 enum MenuItem {
     Continue,
     NewGame,
+    HowToPlay,
     Options,
     Quit,
 }
@@ -64,7 +65,12 @@ impl LeaderApp {
         if matches!(self.save_slot, SaveSlot::Ready(_)) {
             items.push(MenuItem::Continue);
         }
-        items.extend([MenuItem::NewGame, MenuItem::Options, MenuItem::Quit]);
+        items.extend([
+            MenuItem::NewGame,
+            MenuItem::HowToPlay,
+            MenuItem::Options,
+            MenuItem::Quit,
+        ]);
         self.title.focus = self.title.focus.min(items.len() - 1);
 
         if self.title.choosing {
@@ -74,7 +80,7 @@ impl LeaderApp {
 
         let mut chosen = None;
         let mut store = false;
-        let menu_live = menu_live && !self.title.options;
+        let menu_live = menu_live && !self.title.options && !self.title.how_to_play;
         if menu_live {
             ui.input(|i| {
                 if i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::S) {
@@ -140,10 +146,11 @@ impl LeaderApp {
                                 for (n, item) in items.iter().enumerate() {
                                     let label = match item {
                                         MenuItem::Continue => "Continue",
-                                        MenuItem::NewGame if items.len() == 4 => {
+                                        MenuItem::NewGame if items[0] == MenuItem::Continue => {
                                             "Take the oath (new game)"
                                         }
                                         MenuItem::NewGame => "Take the oath",
+                                        MenuItem::HowToPlay => "How to play",
                                         MenuItem::Options => "Options",
                                         MenuItem::Quit => "Quit",
                                     };
@@ -200,12 +207,17 @@ impl LeaderApp {
             }
         }
 
+        if self.title.how_to_play && self.how_to_play_window(ui.ctx()) {
+            self.title.how_to_play = false;
+        }
+
         match chosen {
             Some(MenuItem::Continue) => {
                 self.continue_game();
             }
             Some(MenuItem::NewGame) if c.scenarios.is_empty() => self.new_game(),
             Some(MenuItem::NewGame) => self.title.choosing = true,
+            Some(MenuItem::HowToPlay) => self.title.how_to_play = true,
             Some(MenuItem::Options) => {
                 self.options = Default::default();
                 self.title.options = true;
