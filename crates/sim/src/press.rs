@@ -89,6 +89,25 @@ fn default_step() -> i32 {
     20
 }
 
+/// How the press feels: the Press meter, and each paper's goodwill towards
+/// you (paper id -> points, see [`crate::newsroom`]; missing = 0).
+#[derive(Debug, Clone, Copy)]
+pub struct Mood<'a> {
+    pub press: i32,
+    pub goodwill: &'a std::collections::BTreeMap<String, i32>,
+}
+
+impl Mood<'static> {
+    /// The Press meter alone, every paper neutral towards you.
+    pub fn meter(press: i32) -> Self {
+        static NONE: std::collections::BTreeMap<String, i32> = std::collections::BTreeMap::new();
+        Mood {
+            press,
+            goodwill: &NONE,
+        }
+    }
+}
+
 /// One paper's front page on a decision.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FrontPage {
@@ -102,10 +121,16 @@ pub struct FrontPage {
 /// at `press`. Agreement counts in whole steps: a left paper (-2) on a
 /// left option (-2) scores +4/3 ≈ +1; a hostile press pulls everyone down.
 pub fn tone(slant: i32, lean: i32, press: i32, step: i32) -> Tone {
+    tone_with(slant, lean, press, step, 0)
+}
+
+/// [`tone`] for a paper with `goodwill` towards you (see
+/// [`crate::newsroom`]): each point is one step friendlier or harsher.
+pub fn tone_with(slant: i32, lean: i32, press: i32, step: i32, goodwill: i32) -> Tone {
     // Score in thirds, to keep it in integers: agreement is slant*lean/3,
     // the meter is (press-50)/step.
     let step = step.max(1);
-    let score3 = slant.signum() * lean * slant.abs() + 3 * (press - 50) / step;
+    let score3 = slant.signum() * lean * slant.abs() + 3 * (press - 50) / step + 3 * goodwill;
     match score3 {
         s if s >= 3 => Tone::Friendly,
         s if s <= -3 => Tone::Harsh,
@@ -136,7 +161,7 @@ pub fn as_headline(s: &str) -> String {
 }
 
 /// Every paper's front page on `choice` in dilemma `title`, taken on
-/// `turn`, with the Press meter at `press`. Empty without press content.
+/// `turn`, in the press's `mood`. Empty without press content.
 pub fn front_pages(
     press_def: &Press,
     vars: &[(&str, &str)],
@@ -144,8 +169,9 @@ pub fn front_pages(
     title: &str,
     choice: &Choice,
     turn: u32,
-    press: i32,
+    mood: Mood,
 ) -> Vec<FrontPage> {
+    let Mood { press, goodwill } = mood;
     let turn_s = turn.to_string();
     let label = as_headline(&choice.label);
     press_def
@@ -153,7 +179,8 @@ pub fn front_pages(
         .iter()
         .enumerate()
         .filter_map(|(i, p)| {
-            let tone = tone(p.slant, choice.lean, press, press_def.press_step);
+            let g = goodwill.get(&p.id).copied().unwrap_or(0);
+            let tone = tone_with(p.slant, choice.lean, press, press_def.press_step, g);
             // An authored headline is written for a press that's neither
             // warm nor hostile; once the meter moves the tone, templates
             // take over so the words match the mood.
@@ -218,6 +245,13 @@ mod tests {
         assert_eq!(tone(-2, 0, 10, 20), Tone::Harsh);
         assert_eq!(tone(-2, -2, 10, 20), Tone::Neutral);
         assert_eq!(tone(2, -1, 90, 20), Tone::Friendly);
+    }
+
+    #[test]
+    fn goodwill_warms_a_paper() {
+        assert_eq!(tone_with(2, -2, 50, 20, 0), Tone::Harsh);
+        assert_eq!(tone_with(2, -2, 50, 20, 1), Tone::Neutral);
+        assert_eq!(tone_with(-2, 0, 50, 20, -1), Tone::Harsh);
     }
 
     #[test]

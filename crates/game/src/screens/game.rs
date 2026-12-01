@@ -5,7 +5,8 @@ use super::office_scene;
 use crate::style::{ACCENT, BAD, GOOD};
 use crate::widgets::{
     CARD_WIDTH, DILEMMA_WIDTH, Decision, Outlook, View, YOUR_MARK, dilemma_card, log_panel,
-    meters_panel, notebook_frame, polls_section, report_card, swingometer, vote_word,
+    meters_panel, notebook_frame, polls_section, press_section, report_card, swingometer,
+    vote_word,
 };
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, RichText};
@@ -181,7 +182,7 @@ impl LeaderApp {
                 let line = ui
                     .interact(phone, egui::Id::unique("desk-phone"), egui::Sense::click())
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .on_hover_text("Ring the pollsters");
+                    .on_hover_text("Ring the pollsters or the papers");
                 if line.hovered() {
                     office_scene::phone_highlight(ui.painter(), phone);
                 }
@@ -200,18 +201,27 @@ impl LeaderApp {
         // The pollsters' line: commission a poll and read the latest one.
         let mut open = self.view.phone;
         let mut asked = None;
-        egui::Window::new("The pollsters")
+        let mut pressed = None;
+        egui::Window::new("The phone")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
             .default_width(260.0)
             .pivot(egui::Align2::LEFT_BOTTOM)
             .default_pos(anchor)
-            .show(ui.ctx(), |ui| asked = polls_section(ui, game));
+            .show(ui.ctx(), |ui| {
+                asked = polls_section(ui, game);
+                // Between dilemmas only: a move is made before the decision.
+                if matches!(self.screen, Screen::Playing) {
+                    ui.separator();
+                    pressed = press_section(ui, game);
+                }
+            });
         self.view.phone = open;
         // Polls take no turn; save straight away so a reload can't reroll.
         let polled = asked.is_some_and(|tier| game.commission_poll(&tier).is_ok());
-        if polled && next.is_none() {
+        let moved = pressed.is_some_and(|(m, p)| game.press_move(&m, &p).is_ok());
+        if (polled || moved) && next.is_none() {
             self.autosave();
         }
         if let Some(s) = next {

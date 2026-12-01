@@ -473,6 +473,13 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             }
         }
     }
+    for st in &c.world.newsroom.story {
+        note_reads(&st.requires);
+        settable.extend(st.set_flags.iter().cloned());
+    }
+    for m in &c.world.newsroom.moves {
+        settable.extend(m.set_flags.iter().cloned());
+    }
     check_scenarios(c, &read, &mut err);
     let settable_ref: BTreeSet<&str> = settable.iter().map(String::as_str).collect();
     let settable = settable_ref;
@@ -481,7 +488,15 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         .iter()
         .flat_map(|d| d.options.iter())
         .filter_map(|o| o.followup.as_deref())
+        .chain(
+            c.world
+                .newsroom
+                .story
+                .iter()
+                .filter_map(|s| s.dilemma.as_deref()),
+        )
         .collect();
+    check_newsroom(c, &settable, &mut err);
 
     let mut warnings = Vec::new();
     let mut warn = |loc: String, msg: String| {
@@ -901,6 +916,87 @@ fn check_history(
             "history".into(),
             "needs an unconditional verdict as a fallback".into(),
         );
+    }
+}
+
+/// `[newsroom]`: papers that exist in `press.toml`, stories that need a
+/// flag to exist and lead to real dilemmas, moves with known meters, and a
+/// `why` for every effect.
+fn check_newsroom(c: &Content, settable: &BTreeSet<&str>, err: &mut impl FnMut(String, String)) {
+    let n = &c.world.newsroom;
+    let fx_check = |loc: &str,
+                    lists: &[&crate::content::Effects],
+                    why: &crate::content::Reasons,
+                    err: &mut dyn FnMut(String, String)| {
+        for k in lists.iter().flat_map(|e| e.keys()) {
+            if c.meter(k).is_none() {
+                err(loc.to_string(), format!("unknown meter '{k}'"));
+            } else if why.get(k).is_none_or(|w| w.trim().is_empty()) {
+                err(loc.to_string(), format!("effect on '{k}' needs a why"));
+            }
+        }
+    };
+    if n.every > 0 && !(1..=100).contains(&n.max_chance) {
+        err("newsroom".into(), "max_chance must be 1..=100".into());
+    }
+    if n.relation_limit < 0 || n.relation_weight < 0 {
+        err(
+            "newsroom".into(),
+            "relation_limit and relation_weight can't be negative".into(),
+        );
+    }
+    let mut ids = BTreeSet::new();
+    for p in &n.paper {
+        let loc = format!("newsroom paper '{}'", p.id);
+        if !ids.insert(p.id.as_str()) {
+            err(loc.clone(), "listed twice".into());
+        }
+        if !c.press.paper.iter().any(|q| q.id == p.id) {
+            err(loc.clone(), "not a paper in press.toml".into());
+        }
+        if !(0..=100).contains(&p.appetite) {
+            err(loc, "appetite must be 0..=100".into());
+        }
+    }
+    let mut ids = BTreeSet::new();
+    for st in &n.story {
+        let loc = format!("newsroom story '{}'", st.id);
+        if !is_ident(&st.id) || !ids.insert(st.id.as_str()) {
+            err(loc.clone(), "ids must be unique and snake_case".into());
+        }
+        if st.requires.flags.is_empty() && st.requires.any_flags.is_empty() {
+            err(
+                loc.clone(),
+                "needs a flag in requires: a story is about something you did".into(),
+            );
+        }
+        if st.headline.trim().is_empty() || st.text.trim().is_empty() {
+            err(loc.clone(), "needs a headline and text".into());
+        }
+        if !(0..=100).contains(&st.juice) {
+            err(loc.clone(), "juice must be 0..=100".into());
+        }
+        if let Some(d) = &st.dilemma
+            && c.dilemma(d).is_none()
+        {
+            err(loc.clone(), format!("unknown dilemma '{d}'"));
+        }
+        check_reqs(c, &st.requires, settable, &loc, err);
+        fx_check(&loc, &[&st.effects], &st.why, err);
+    }
+    let mut ids = BTreeSet::new();
+    for m in &n.moves {
+        let loc = format!("newsroom move '{}'", m.id);
+        if !is_ident(&m.id) || !ids.insert(m.id.as_str()) {
+            err(loc.clone(), "ids must be unique and snake_case".into());
+        }
+        if m.label.trim().is_empty() || m.text.trim().is_empty() {
+            err(loc.clone(), "needs a label and text".into());
+        }
+        if m.relation == 0 && m.rivals == 0 {
+            err(loc.clone(), "changes no paper's goodwill".into());
+        }
+        fx_check(&loc, &[&m.effects, &m.if_left, &m.if_right], &m.why, err);
     }
 }
 

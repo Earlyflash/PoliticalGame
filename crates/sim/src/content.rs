@@ -299,6 +299,9 @@ pub struct World {
     pub election: ElectionConfig,
     #[serde(default)]
     pub defer: DeferConfig,
+    /// The press as a second player (see [`crate::newsroom`]).
+    #[serde(default)]
+    pub newsroom: crate::newsroom::Newsroom,
 }
 
 /// "Sleep on it": putting a decision off for a while, at a price. See
@@ -829,6 +832,7 @@ impl Content {
         let press_path = dir.join("press.toml");
         if press_path.is_file() {
             content.press = parse_file(&press_path)?;
+            content.refresh_version();
         }
         let voices_path = dir.join("voices.toml");
         if voices_path.is_file() {
@@ -897,13 +901,23 @@ impl Content {
             .unwrap_or(&[])
     }
 
-    fn refresh_version(&mut self) {
+    pub(crate) fn refresh_version(&mut self) {
         self.version = fingerprint(
             &self.world,
             &self.dilemmas,
             &self.scenarios,
             self.scenario.as_deref(),
         );
+        // The papers' slants steer the newsroom, so they count too.
+        if !self.press.paper.is_empty() {
+            let papers = serde_json::to_string(&self.press.paper).unwrap_or_default();
+            let mut hash = u64::from_str_radix(&self.version, 16).unwrap_or(0);
+            for b in papers.bytes() {
+                hash ^= u64::from(b);
+                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+            }
+            self.version = format!("{hash:016x}");
+        }
     }
 
     /// Build content from in-memory TOML strings (used by tests).

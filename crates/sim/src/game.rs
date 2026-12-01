@@ -6,6 +6,7 @@ use crate::content::{
     Requirements, Stance, SuccessorDef, UrgentDef,
 };
 use crate::election::{self, Count, RegionResult};
+use crate::newsroom::PressError;
 use crate::replay::Action;
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
@@ -301,6 +302,16 @@ pub struct GameState {
     /// back escalated and can't be put off again.
     #[serde(default)]
     pub deferred: BTreeSet<String>,
+    /// paper id -> goodwill towards you (see [`crate::newsroom`]); missing
+    /// means 0.
+    #[serde(default)]
+    pub press_goodwill: BTreeMap<String, i32>,
+    /// Stories the papers have run, oldest first.
+    #[serde(default)]
+    pub stories: Vec<crate::newsroom::StoryRun>,
+    /// Press moves you have made, oldest first.
+    #[serde(default)]
+    pub press_moves: Vec<crate::newsroom::MoveTaken>,
     scheduled: Vec<Scheduled>,
     /// (due turn, dilemma id)
     queued: Vec<(u32, String)>,
@@ -358,6 +369,9 @@ impl Game {
                 actions: Vec::new(),
                 trend: Vec::new(),
                 deferred: BTreeSet::new(),
+                press_goodwill: BTreeMap::new(),
+                stories: Vec::new(),
+                press_moves: Vec::new(),
                 scheduled: Vec::new(),
                 queued: Vec::new(),
                 rng: Rng::new(seed),
@@ -1131,7 +1145,10 @@ impl Game {
             &dilemma.title,
             choice,
             turn,
-            press,
+            crate::press::Mood {
+                press,
+                goodwill: &self.state.press_goodwill,
+            },
         )
     }
 
@@ -1278,6 +1295,8 @@ impl Game {
                 report.events.push(entry);
             }
 
+            self.newsroom(turn, report);
+
             if self.check_collapse(report) {
                 return;
             }
@@ -1369,6 +1388,175 @@ impl Game {
         };
         self.state.log.push(entry.clone());
         report.events.push(entry);
+    }
+
+    /// A paper's goodwill towards you (0 = neutral).
+    pub fn goodwill(&self, paper: &str) -> i32 {
+        self.state.press_goodwill.get(paper).copied().unwrap_or(0)
+    }
+
+    /// Whether press move `action` aimed at `paper` can be made now.
+    pub fn can_press_move(&self, action: &str, paper: &str) -> Result<(), PressError> {
+        if self.is_over() {
+            return Err(PressError::GameOver);
+        }
+        let n = &self.content.world.newsroom;
+        if !n.moves.iter().any(|m| m.id == action) {
+            return Err(PressError::UnknownMove);
+        }
+        if !n.paper.iter().any(|p| p.id == paper)
+            || !self.content.press.paper.iter().any(|p| p.id == paper)
+        {
+            return Err(PressError::UnknownPaper);
+        }
+        if self
+            .state
+            .press_moves
+            .last()
+            .is_some_and(|m| m.turn == self.state.turn)
+        {
+            return Err(PressError::AlreadyThisQuarter);
+        }
+        Ok(())
+    }
+
+    /// Court, trade with or fight a paper. Takes no turn; one a quarter.
+    pub fn press_move(&mut self, action: &str, paper: &str) -> Result<LogEntry, PressError> {
+        self.can_press_move(action, paper)?;
+        let content = Arc::clone(&self.content);
+        let n = &content.world.newsroom;
+        let mv = n
+            .moves
+            .iter()
+            .find(|m| m.id == action)
+            .ok_or(PressError::UnknownMove)?;
+        let def = content
+            .press
+            .paper
+            .iter()
+            .find(|p| p.id == paper)
+            .ok_or(PressError::UnknownPaper)?;
+        let limit = n.relation_limit.max(0);
+        for desk in &n.paper {
+            let delta = if desk.id == paper {
+                mv.relation
+            } else {
+                mv.rivals
+            };
+            let g = self
+                .state
+                .press_goodwill
+                .entry(desk.id.clone())
+                .or_insert(0);
+            *g = (*g + delta).clamp(-limit, limit);
+        }
+        let changes = self.apply(&mv.effects_on(def.side()));
+        for f in &mv.set_flags {
+            self.state.flags.insert(f.clone());
+        }
+        let turn = self.state.turn;
+        let entry = LogEntry {
+            turn,
+            text: mv.text.replace("{paper}", &def.name),
+            changes,
+            origin: None,
+        };
+        self.state.log.push(entry.clone());
+        self.state.press_moves.push(crate::newsroom::MoveTaken {
+            turn,
+            action: mv.id.clone(),
+            paper: paper.to_string(),
+        });
+        self.state.actions.push(Action::Press {
+            press_move: mv.id.clone(),
+            paper: paper.to_string(),
+        });
+        Ok(entry)
+    }
+
+    /// The newsroom's quarter: maybe a paper runs a story you hoped stayed
+    /// buried. Uses its own seeded RNG so the main stream is untouched.
+    fn newsroom(&mut self, turn: u32, report: &mut TurnReport) {
+        let content = Arc::clone(&self.content);
+        let n = &content.world.newsroom;
+        if n.every == 0
+            || !turn.is_multiple_of(n.every)
+            || (self.state.history.len() as u32) < n.min_decisions
+        {
+            return;
+        }
+        let lean = self.lean();
+        let mut best: Option<(i32, &crate::newsroom::Story, &crate::press::Paper)> = None;
+        for story in &n.story {
+            if self.state.stories.iter().any(|r| r.story == story.id)
+                || !self.meets(&story.requires)
+            {
+                continue;
+            }
+            for desk in &n.paper {
+                let Some(paper) = content.press.paper.iter().find(|p| p.id == desk.id) else {
+                    continue;
+                };
+                let c = crate::newsroom::chance(
+                    n,
+                    desk.appetite,
+                    paper.slant,
+                    story,
+                    lean,
+                    self.goodwill(&desk.id),
+                );
+                if best.is_none_or(|(b, _, _)| c > b) {
+                    best = Some((c, story, paper));
+                }
+            }
+        }
+        let Some((c, story, paper)) = best else {
+            return;
+        };
+        let mut rng = Rng::new(
+            self.state.seed
+                ^ u64::from(turn + 1).wrapping_mul(0xD6E8_FEB8_6659_FD93)
+                ^ 0x5EED_F7E5_5EED_0F7E,
+        );
+        if rng.below(100) >= c.max(0) as u64 {
+            return;
+        }
+        let changes = self.apply(&story.effects);
+        for f in &story.set_flags {
+            self.state.flags.insert(f.clone());
+        }
+        let headline = n
+            .text
+            .replace("{paper}", &paper.name)
+            .replace("{headline}", story.headline.trim());
+        let entry = LogEntry {
+            turn,
+            text: format!("{headline} {}", story.text.trim()),
+            changes,
+            origin: self.origin_of(&story.requires.flags),
+        };
+        self.state.log.push(entry.clone());
+        report.events.push(entry);
+        self.state.stories.push(crate::newsroom::StoryRun {
+            turn,
+            story: story.id.clone(),
+            paper: paper.id.clone(),
+        });
+        if let Some(d) = &story.dilemma {
+            self.state.queued.push((turn, d.clone()));
+        }
+    }
+
+    /// The latest decision that set one of `flags`, for "because of …".
+    fn origin_of(&self, flags: &[String]) -> Option<Origin> {
+        self.state.history.iter().rev().find_map(|o| {
+            let d = self.content.dilemma(&o.dilemma)?;
+            let c = d.options.iter().find(|c| c.label == o.choice)?;
+            c.set_flags
+                .iter()
+                .any(|f| flags.contains(f))
+                .then(|| o.clone())
+        })
     }
 
     /// The press treats governments differently depending on their lean.
