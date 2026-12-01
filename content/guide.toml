@@ -1,0 +1,91 @@
+# The first-game guide and the "How to play" page (crates/game, idea #60).
+# Read by the desktop front-end only; the simulation never sees it.
+#
+# [[step]]: short notes shown during a player's first game, one at a time.
+#   turn  = the quarter (0-based) from which the note may show; keep notes
+#           within the first three quarters (0, 1, 2).
+#   point = what the note points at: "meters", "ministers", "vote",
+#           "factions" or "chronicle".
+# [[how_to_play]]: sections of the page opened from the title screen.
+
+[[step]]
+turn = 0
+point = "meters"
+title = "The nation"
+text = """
+These dials are Calder: the Treasury, the economy, stability, standing \
+abroad and the press. Each has a red fail line. Let any one fall that far and \
+your government falls with it. Hover over a dial to see what it does."""
+
+[[step]]
+turn = 0
+point = "ministers"
+title = "Your cabinet"
+text = """
+Every quarter a problem lands on your desk. Your ministers tell you what they \
+think, and they argue from their own briefs: Finance guards the money, \
+Interior guards order. Someone always argues against. Pick the option \
+you can live with."""
+
+[[step]]
+turn = 1
+point = "vote"
+title = "Keeping office"
+text = """
+To win, you must survive to the election and keep enough seats to govern. The \
+gauge at the top right is your chance of re-election. Hover over it to see \
+how it is worked out."""
+
+[[step]]
+turn = 1
+point = "factions"
+title = "Who votes for you"
+text = """
+The factions under the dials are the voters behind the seats. Each one's \
+approval sways its share of the vote. You only see their mood roughly; ring \
+the pollsters (the phone on your desk) to put numbers on it."""
+
+[[step]]
+turn = 2
+point = "chronicle"
+title = "Nothing is forgotten"
+text = """
+Decisions come back. Some effects land quarters later, marked "because of …", \
+and old choices change the problems you meet. Tick Chronicle at the top to \
+keep a log of what has happened so far."""
+
+[[how_to_play]]
+heading = "Your job"
+text = """
+You lead the government of the Republic of Calder for a term of twelve \
+quarters, then face the voters. Survive the term, and win enough seats to \
+keep governing."""
+
+[[how_to_play]]
+heading = "Each quarter"
+text = """
+A dilemma lands on your desk. Read what your ministers say for and against \
+each option, then choose. There is rarely a right answer: someone gets hurt \
+whichever way you go. You may sleep on some decisions, at a price."""
+
+[[how_to_play]]
+heading = "How you lose"
+text = """
+Your government falls if any of the nation's dials (Treasury, economy, \
+stability, standing, press) drops to its red line, or if too many ministers lose \
+confidence in you and resign. At the election, too few seats ends your time \
+in office."""
+
+[[how_to_play]]
+heading = "How you see the country"
+text = """
+You only see Calder through your ministers, your advisers and the papers. \
+Meters show words and rough bars unless you turn hidden stats off. Pick up \
+the phone on your desk to commission polls or work the press."""
+
+[[how_to_play]]
+heading = "Consequences"
+text = """
+Every choice moves the meters, the factions and your ministers' trust. Some \
+effects arrive quarters later, marked "because of …" in the report, and \
+earlier decisions shape which problems come next."""

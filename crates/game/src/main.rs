@@ -67,6 +67,11 @@ struct Args {
     /// Open the options window on this tab (`--options [TAB]`), from the
     /// title or, with `--pause`, from the pause menu, for screenshots.
     options: Option<screens::Tab>,
+    /// Show the first-game guide from this note (0-based) even in an
+    /// automated run (`--guide [N]`), for screenshots.
+    guide: Option<usize>,
+    /// Open the "How to play" page on the title screen.
+    how_to_play: bool,
     /// Step through this replay file (`--autoplay N` stops after N decisions).
     replay: Option<std::path::PathBuf>,
     /// Show this much of election night's seat count (0 to 1) instead of
@@ -106,6 +111,14 @@ impl Args {
                     }
                     a.options = Some(tab.unwrap_or_default());
                 }
+                "--guide" => {
+                    let n = it.peek().and_then(|t| t.parse().ok());
+                    if n.is_some() {
+                        it.next();
+                    }
+                    a.guide = Some(n.unwrap_or(0));
+                }
+                "--how-to-play" => a.how_to_play = true,
                 "--replay" => a.replay = it.next().map(Into::into),
                 "--scenario" => a.scenario = it.next(),
                 "--seats" => a.seats = it.next().and_then(|v| v.parse().ok()),
@@ -113,7 +126,7 @@ impl Args {
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--replay FILE] [--seats F] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--guide [N]] [--how-to-play] [--replay FILE] [--seats F] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -195,6 +208,9 @@ struct LeaderApp {
     title: screens::TitleState,
     pause: screens::PauseState,
     options: screens::OptionsState,
+    /// The first-game guide's words and how far through it this run is.
+    guide: screens::Guide,
+    guide_state: screens::GuideState,
     /// Video and audio settings; the gameplay ones live in `view` while
     /// playing and are copied back by `store_settings`.
     settings: Settings,
@@ -234,6 +250,8 @@ impl LeaderApp {
             }
         }
         app.title.choosing = app.args.choose_start;
+        app.title.how_to_play = app.args.how_to_play;
+        app.settings.guide_seen = settings.guide_seen;
         app.refresh_save_slot();
         if app.args.resume {
             app.continue_game();
@@ -315,6 +333,7 @@ impl LeaderApp {
     fn load(args: Args) -> Self {
         let dir = sim::find_content_dir();
         let portraits = Portraits::new(dir.as_deref());
+        let guide = screens::Guide::load(dir.as_deref());
         let loaded = dir
             .ok_or_else(|| "Could not find the content/ folder.".to_string())
             .and_then(|d| Content::load_dir(d).map_err(|e| e.to_string()));
@@ -334,6 +353,8 @@ impl LeaderApp {
                 title: Default::default(),
                 pause: Default::default(),
                 options: Default::default(),
+                guide: guide.clone(),
+                guide_state: Default::default(),
                 settings: Settings::default(),
             },
             Err(e) => Self {
@@ -351,6 +372,8 @@ impl LeaderApp {
                 title: Default::default(),
                 pause: Default::default(),
                 options: Default::default(),
+                guide: guide.clone(),
+                guide_state: Default::default(),
                 settings: Settings::default(),
             },
         }
@@ -366,6 +389,7 @@ impl LeaderApp {
                 .map(Arc::new)
                 .unwrap_or_else(|| Arc::clone(c));
             self.game = Some(Game::new(content, self.seed));
+            self.start_guide();
             self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1);
             self.screen = Screen::Playing;
             self.autosave();
@@ -393,6 +417,7 @@ impl eframe::App for LeaderApp {
                 if before != (v.classic, v.chronicle, v.hidden_stats, v.estimates) {
                     self.store_settings();
                 }
+                self.guide_note(ui.ctx());
                 self.pause_menu(ui);
             }
         }

@@ -87,6 +87,7 @@ impl LeaderApp {
             Some(Ok(g)) if !g.is_over() => {
                 self.game = Some(g);
                 self.screen = crate::Screen::Playing;
+                self.start_guide();
                 true
             }
             _ => {

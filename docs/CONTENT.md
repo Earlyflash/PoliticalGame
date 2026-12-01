@@ -500,3 +500,25 @@ over the pool. The validator wants a pool line for every faction in every
 mood, real factions, dilemmas and option labels, and a name, job and place
 for everyone. Pool lines must fit any decision that moved that faction
 that way, so write how it lands on the person, not the policy's name.
+
+## `guide.toml`
+
+The first-game guide and the "How to play" page, read by the desktop
+front-end only (the simulation never sees it). The guide shows its notes one
+at a time during a player's first game, until they finish or skip it; it
+then never returns (`guide_seen` in the player's settings).
+
+```toml
+[[step]]
+turn = 0              # the quarter (0-based) from which it may show: 0, 1 or 2
+point = "meters"      # where it sits: meters, factions, ministers, vote, chronicle
+title = "The nation"
+text = "These dials are Calder ..."
+
+[[how_to_play]]       # one section of the page on the title screen
+heading = "Your job"
+text = "You lead the government ..."
+```
+
+Steps must be in turn order and within the first three quarters, and every
+step and section needs words; the `game` crate's tests check the shipped file.
