@@ -1,5 +1,6 @@
 //! Full-window screens. Each adds methods to `LeaderApp`.
 
+mod cabinet_room;
 mod game;
 mod game_over;
 mod guide;
@@ -9,6 +10,7 @@ mod pause;
 mod title;
 mod title_scene;
 
+pub(crate) use cabinet_room::CabinetRoom;
 pub(crate) use guide::{Guide, GuideState};
 pub(crate) use options::{OptionsState, Tab};
 pub(crate) use pause::{Page, PauseState};

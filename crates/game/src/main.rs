@@ -82,6 +82,10 @@ struct Args {
     /// Show this much of election night's seat count (0 to 1) instead of
     /// animating it. `--screenshot` defaults to the full count.
     seats: Option<f32>,
+    /// Play the cabinet-room prototype instead of the game.
+    cabinet_room: bool,
+    /// Fast-forward the cabinet-room scene by this many seconds.
+    scene_time: Option<f32>,
     screenshot: Option<std::path::PathBuf>,
 }
 
@@ -130,10 +134,12 @@ impl Args {
                 "--scenario" => a.scenario = it.next(),
                 "--seats" => a.seats = it.next().and_then(|v| v.parse().ok()),
                 "--choose-start" => a.choose_start = true,
+                "--cabinet-room" => a.cabinet_room = true,
+                "--scene-time" => a.scene_time = it.next().and_then(|v| v.parse().ok()),
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--tray] [--sleep N] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--guide [N]] [--how-to-play] [--replay FILE] [--seats F] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--tray] [--sleep N] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--guide [N]] [--how-to-play] [--replay FILE] [--seats F] [--cabinet-room [--scene-time S]] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -221,6 +227,8 @@ struct LeaderApp {
     /// Video and audio settings; the gameplay ones live in `view` while
     /// playing and are copied back by `store_settings`.
     settings: Settings,
+    /// The cabinet-room prototype, when started with `--cabinet-room`.
+    cabinet_room: Option<screens::CabinetRoom>,
 }
 
 impl LeaderApp {
@@ -281,6 +289,14 @@ impl LeaderApp {
             widgets::select_option(&cc.egui_ctx, game, n);
         }
         app.settings = settings;
+        if app.args.cabinet_room {
+            let still = app.args.screenshot.is_some();
+            let skip = app
+                .args
+                .scene_time
+                .unwrap_or(if still { 14.0 } else { 0.0 });
+            app.cabinet_room = Some(screens::CabinetRoom::new(app.seed, skip, still));
+        }
         if let (Some(page), Some(_)) = (app.args.pause, &app.game) {
             app.pause.open_at(page);
         }
@@ -372,6 +388,7 @@ impl LeaderApp {
                 guide: guide.clone(),
                 guide_state: Default::default(),
                 settings: Settings::default(),
+                cabinet_room: None,
             },
             Err(e) => Self {
                 content: None,
@@ -391,6 +408,7 @@ impl LeaderApp {
                 guide: guide.clone(),
                 guide_state: Default::default(),
                 settings: Settings::default(),
+                cabinet_room: None,
             },
         }
     }
@@ -415,6 +433,13 @@ impl LeaderApp {
 
 impl eframe::App for LeaderApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if let Some(room) = self.cabinet_room.as_mut() {
+            if room.ui(ui, &mut self.portraits) {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            self.handle_screenshot(ui.ctx());
+            return;
+        }
         match &self.screen {
             Screen::Error(e) => {
                 let e = e.clone();
