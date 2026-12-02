@@ -3,7 +3,7 @@
 
 use crate::content::{
     Advice, Agenda, Callback, Choice, Content, Delayed, Dilemma, Effects, MeterRef, PollTier,
-    Requirements, Stance, SuccessorDef, UrgentDef,
+    PromiseDef, Requirements, Stance, SuccessorDef, UrgentDef,
 };
 use crate::election::{self, Count, RegionResult};
 use crate::newsroom::PressError;
@@ -671,7 +671,38 @@ impl Game {
                 add(&d.effects, d.chance as f64);
             }
         }
+        for p in self.broken_promises(c) {
+            add(&p.effects, 1.0);
+        }
         out
+    }
+
+    /// Campaign promises still standing (made and not yet broken), oldest
+    /// content first.
+    pub fn promises(&self) -> Vec<&PromiseDef> {
+        self.content
+            .dilemmas
+            .iter()
+            .flat_map(|d| d.options.iter())
+            .filter_map(|o| o.promise.as_ref())
+            .filter(|p| self.state.flags.contains(&p.flag))
+            .collect()
+    }
+
+    /// The standing promises `choice` would break if picked now.
+    pub fn broken_promises(&self, choice: &Choice) -> Vec<PromiseDef> {
+        choice
+            .breaks
+            .iter()
+            .filter(|f| self.state.flags.contains(*f))
+            .filter_map(|f| self.content.promise(f).cloned())
+            .collect()
+    }
+
+    /// True in the last quarter of a term, when campaign cards are drawn.
+    pub fn campaign_quarter(&self) -> bool {
+        let n = self.content.world.game.turns_per_term.max(1);
+        self.state.turn % n == n - 1
     }
 
     /// How an option lands with voters: faction effects by faction weight.
@@ -1073,6 +1104,7 @@ impl Game {
             .filter(|c| self.meets(&c.requires))
             .collect();
         let cabinet = self.cabinet_deltas(dilemma, option);
+        let broken = self.broken_promises(choice);
 
         let direct = self.apply(&effects);
         let consequences = direct
@@ -1089,6 +1121,9 @@ impl Game {
         }
         for f in &choice.clear_flags {
             self.state.flags.remove(f);
+        }
+        if let Some(p) = &choice.promise {
+            self.state.flags.insert(p.flag.clone());
         }
         self.schedule(&choice.delayed, &origin);
 
@@ -1107,6 +1142,21 @@ impl Game {
                 text: cb.text.trim().to_string(),
                 changes: c,
                 origin: None,
+            });
+        }
+        for p in broken {
+            let flags = [p.flag.clone()];
+            let made = self.origin_of(&flags);
+            let c = self.apply(&p.effects);
+            for (k, v) in &c {
+                *changes.entry(k.clone()).or_default() += v;
+            }
+            self.state.flags.remove(&p.flag);
+            callbacks.push(LogEntry {
+                turn,
+                text: p.text.trim().to_string(),
+                changes: c,
+                origin: made,
             });
         }
 
@@ -1570,10 +1620,9 @@ impl Game {
         self.state.history.iter().rev().find_map(|o| {
             let d = self.content.dilemma(&o.dilemma)?;
             let c = d.options.iter().find(|c| c.label == o.choice)?;
-            c.set_flags
-                .iter()
-                .any(|f| flags.contains(f))
-                .then(|| o.clone())
+            (c.set_flags.iter().any(|f| flags.contains(f))
+                || c.promise.as_ref().is_some_and(|p| flags.contains(&p.flag)))
+            .then(|| o.clone())
         })
     }
 
@@ -1757,7 +1806,10 @@ impl Game {
     }
 
     fn eligible(&self, d: &Dilemma) -> bool {
-        if d.followup_only || self.state.deferred.contains(&d.id) {
+        if d.followup_only
+            || self.state.deferred.contains(&d.id)
+            || (d.campaign && !self.campaign_quarter())
+        {
             return false;
         }
         if let Some(&last) = self.state.seen.get(&d.id)
@@ -1791,16 +1843,26 @@ impl Game {
     fn draw_next(&mut self, events: &mut Vec<LogEntry>) -> bool {
         let turn = self.state.turn;
 
+        // A campaign card comes first in the last quarter of a term; any
+        // followup due now waits a quarter.
+        let campaign = self
+            .content
+            .dilemmas
+            .iter()
+            .any(|d| d.campaign && self.eligible(d));
+
         // Followups take priority, oldest first.
         self.state.queued.sort();
-        if let Some(pos) = self.state.queued.iter().position(|(due, id)| {
-            *due <= turn
-                && self.content.dilemma(id).is_some_and(|d| {
-                    // A deferred dilemma always comes back: you only put
-                    // it off, it didn't go away.
-                    self.state.deferred.contains(id) || self.meets(&d.requires)
-                })
-        }) {
+        if !campaign
+            && let Some(pos) = self.state.queued.iter().position(|(due, id)| {
+                *due <= turn
+                    && self.content.dilemma(id).is_some_and(|d| {
+                        // A deferred dilemma always comes back: you only put
+                        // it off, it didn't go away.
+                        self.state.deferred.contains(id) || self.meets(&d.requires)
+                    })
+            })
+        {
             let (_, id) = self.state.queued.remove(pos);
             self.state.seen.insert(id.clone(), turn);
             self.state.current = Some(id);
@@ -1812,7 +1874,7 @@ impl Game {
             .dilemmas
             .iter()
             .enumerate()
-            .filter(|(_, d)| self.eligible(d))
+            .filter(|(_, d)| self.eligible(d) && (d.campaign || !campaign))
             .map(|(i, d)| (i, d.weight.max(1)))
             .collect();
         let total: u64 = pool.iter().map(|(_, w)| *w as u64).sum();

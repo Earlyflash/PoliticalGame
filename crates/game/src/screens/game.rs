@@ -89,6 +89,14 @@ impl LeaderApp {
                         ));
                         why.extend(now.explain(&game.content));
                     }
+                    let promises = game.promises();
+                    if !promises.is_empty() {
+                        why.push(String::new());
+                        why.push(
+                            "Your campaign promises (break one and its voters remember):".into(),
+                        );
+                        why.extend(promises.iter().map(|p| format!("• {}", p.name)));
+                    }
                     let why = why.join("\n");
                     ui.label(RichText::new(reading).size(16.0).strong().color(color))
                         .on_hover_text(&why);

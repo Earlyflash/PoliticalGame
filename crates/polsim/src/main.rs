@@ -897,6 +897,7 @@ fn cmd_graph(content: &Content) -> ExitCode {
             for cb in &o.callbacks {
                 flags.extend(cb.set_flags.iter().map(String::as_str));
             }
+            flags.extend(o.promise.iter().map(|p| p.flag.as_str()));
             for f in flags {
                 setters.entry(f).or_default().insert(d.id.as_str());
             }
@@ -933,6 +934,7 @@ fn cmd_graph(content: &Content) -> ExitCode {
             for cb in &o.callbacks {
                 reads.extend(cb.requires.flags.iter().map(String::as_str));
             }
+            reads.extend(o.breaks.iter().map(String::as_str));
         }
         for f in reads {
             for src in setters.get(f).into_iter().flatten() {
