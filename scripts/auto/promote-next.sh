@@ -25,14 +25,25 @@ changed_files() { # base head -> number of files whose content differs
   gh api "$API/compare/$1...$2" --jq '.files | length'
 }
 
-# 1. main -> next sync.
+# 1. main -> next sync. The next ruleset requires PRs to be up to date with
+#    next, which main itself never is, so the PR comes from a throwaway
+#    branch that starts at main; update-behind-prs.yml merges next into it.
+SYNC=admin/sync-main-into-next
 if [[ "$(changed_files next main)" -gt 0 ]]; then
-  n="$(open_pr next main)"
-  if [[ -z "$n" && "$DRY" != --dry-run ]]; then
-    n="$(gh api -X POST "$API/pulls" -f base=next -f head=main \
-      -f title="admin: sync main into next" \
-      -f body="Brings changes that went straight to \`main\` into \`next\`, so the next batch merge doesn't conflict. Merges itself with a merge commit once CI is green (scripts/auto/promote-next.sh)." \
-      --jq .number)"
+  n="$(open_pr next "$SYNC")"
+  if [[ "$DRY" != --dry-run ]]; then
+    main_sha="$(gh api "$API/git/ref/heads/main" --jq .object.sha)"
+    if [[ -n "$n" ]]; then # bring in anything newer on main
+      gh api -X POST "$API/merges" -f base="$SYNC" -f head=main --silent \
+        || echo "could not merge main into $SYNC (conflict?); fix #$n by hand" >&2
+    else
+      gh api -X PATCH "$API/git/refs/heads/$SYNC" -f sha="$main_sha" -F force=true --silent 2>/dev/null \
+        || gh api -X POST "$API/git/refs" -f ref="refs/heads/$SYNC" -f sha="$main_sha" --silent
+      n="$(gh api -X POST "$API/pulls" -f base=next -f head="$SYNC" \
+        -f title="admin: sync main into next" \
+        -f body="Brings changes that went straight to \`main\` into \`next\`, so the next batch merge doesn't conflict. Merges itself with a merge commit once CI is green (scripts/auto/promote-next.sh)." \
+        --jq .number)"
+    fi
   fi
   echo "sync main -> next: #${n:-<would open>}"
   [[ -n "$n" && "$DRY" != --dry-run ]] && auto_merge "$n" merge

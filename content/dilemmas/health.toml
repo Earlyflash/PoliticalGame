@@ -119,6 +119,8 @@ set_flags = ["fever_wave"]
 [[dilemma]]
 id = "triage"
 title = "Forty Ventilators"
+deferrable = false   # a crisis: it cannot wait
+urgent = { seconds = 25, default_option = 5, text = "The doctors waited for guidance until midnight. None came, so they stopped waiting." }
 advisor = "health"
 requires = { flags = ["fever_wave"] }
 weight = 45

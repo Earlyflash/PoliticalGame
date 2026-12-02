@@ -95,7 +95,11 @@ impl Game {
     }
 
     /// Resume a saved game. Refuses saves made against other content.
+    /// `content` may be the plain content: a save from a scenario game
+    /// re-applies its scenario.
     pub fn from_save(content: Arc<Content>, save: SaveGame) -> Result<Game, SaveError> {
+        let content = for_scenario(content, save.state.scenario.as_deref())
+            .ok_or_else(|| SaveError::Inconsistent("unknown scenario".into()))?;
         if save.format != SAVE_FORMAT {
             return Err(SaveError::UnknownFormat { found: save.format });
         }
@@ -114,5 +118,16 @@ impl Game {
             content,
             state: save.state,
         })
+    }
+}
+
+/// `content` with `scenario` applied, unless it already is. `None` if the
+/// content has no such scenario.
+pub(crate) fn for_scenario(content: Arc<Content>, scenario: Option<&str>) -> Option<Arc<Content>> {
+    match scenario {
+        Some(id) if content.scenario.as_deref() != Some(id) => {
+            content.with_scenario(id).map(Arc::new)
+        }
+        _ => Some(content),
     }
 }

@@ -1,0 +1,28 @@
+# The gentle way in, for a first game: more money in the bank, calmer
+# streets and a cabinet that trusts you.
+id = "steady_start"
+name = "A steady hand"
+description = "The gentlest way in, for a first term: fuller coffers, calmer streets and a cabinet that forgives your mistakes."
+order = 1
+difficulty = "easy"
+intro = "Your predecessor left the books in order and the country in a patient mood. The cabinet you inherited is eager to help, and the opposition is still arguing about who should lead it. You will not get a calmer start than this."
+
+[start]
+treasury = 50
+stability = 60
+press = 52
+workers = 56
+business = 54
+rural = 54
+progressives = 56
+military = 58
+
+[confidence]
+finance = 65
+interior = 65
+labour = 65
+foreign = 65
+health = 65
+agriculture = 65
+justice = 65
+chief_of_staff = 70

@@ -1,10 +1,11 @@
 # ARC: Calder and the world. Boats on the horizon, a trade bloc, an arms
 # deal, a gas deal with an old enemy. Flags: welcomed_refugees,
-# refugee_camps, drowning, in_trade_bloc, arms_to_regime.
+# refugee_camps, drowning, in_trade_bloc, arms_to_regime, conscription.
 
 [[dilemma]]
 id = "refugee_boats"
 title = "Boats on the Horizon"
+deferrable = false   # a crisis: it cannot wait
 advisor = "foreign"
 weight = 14
 tags = ["foreign", "migration", "arc:refugees"]
@@ -107,6 +108,7 @@ text = "We'd be handing Durmark a lever over us and a humanitarian scandal to pu
 [[dilemma]]
 id = "camp_fire"
 title = "Fire at Port Arn"
+deferrable = false   # a crisis: it cannot wait
 advisor = "justice"
 requires = { flags = ["refugee_camps"], min_turn = 4 }
 weight = 35
@@ -330,6 +332,9 @@ The Northern Trade Bloc has invited Calder to join. Tariff-free access to a mark
 [[dilemma.callbacks]]
 requires = { flags = ["allied_guarantee"] }
 text = "Castell notes that the security guarantee Calder accepted during the Durmark crisis came with an expectation: that Calder would say yes to this."
+[[dilemma.callbacks]]
+requires = { flags = ["marriage_bill_killed"] }
+text = "The bloc's rights commissioner has asked, politely and in writing, why Calder's marriage bill died in committee. The letter sits at the top of the negotiating file."
 [[dilemma.callbacks]]
 requires = { flags = ["castell_sacked"] }
 text = "Castell's replacement is still learning the bloc's acronyms. The bloc's negotiators, who liked Castell, have noticed."
@@ -621,3 +626,120 @@ text = "It's their land. Let them say."
 advisor = "finance"
 stance = "against"
 text = "You'll let eleven thousand people veto cheaper heating for four million?"
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "national_service"
+title = "Eighteen"
+advisor = "interior"
+requires = { any_flags = ["mobilised", "durmark_standoff", "durmark_appeased"], min_turn = 8 }
+weight = 25
+tags = ["security", "society", "arc:durmark"]
+text = """
+General Ashby Kerr tells Tomas Brand the army could hold Kessel Pass for a week, not a month. Calder ended compulsory service twenty years ago; Durmark drafts every eighteen-year-old for a year. Kerr wants the same here. The students' union has already booked Liberty Square, and parents with sons and daughters in their last year of school are writing to you in their thousands.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["mobilised"] }
+text = "Kerr points out that the reservists you sent to the border are mostly over forty, and their employers want them back."
+[[dilemma.callbacks]]
+requires = { flags = ["allied_guarantee"] }
+text = "Castell reminds you the bloc's guarantee came with a condition: Calder must carry its share of its own defence."
+
+[[dilemma.options]]
+label = "Compulsory service for all eighteen-year-olds"
+lean = 2
+outcome = "From next September every eighteen-year-old serves a year. The first intake is forty thousand strong, and the army has barracks for half of them."
+effects = { military = 7, rural = 2, stability = 2, progressives = -5, workers = -2, economy = -2 }
+set_flags = ["conscription"]
+[dilemma.options.why]
+military = "The army gets the numbers it has asked for since the shooting."
+rural = "Border villages see a country ready to defend them."
+stability = "A shared year in uniform, Kerr says, binds a country together."
+progressives = "A year of a young person's life taken by the state."
+workers = "Apprentices pulled off the shop floor for a year."
+economy = "Forty thousand young workers leave the labour market."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Durmark counts our soldiers before it counts its own. Give it a number that makes it think twice."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "against"
+text = "Every factory in the north takes its apprentices at eighteen. You're closing that door for a year, and some won't come back to it."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "Two thousand eighteen-year-olds refuse their call-up papers on the steps of the Defence Ministry. The first one prosecuted, a trainee nurse from Selm, becomes the face of every front page."
+effects = { progressives = -3, press = -3, stability = -2 }
+
+[[dilemma.options]]
+label = "A ballot: draw a few thousand by lottery"
+lean = 1
+outcome = "Six thousand birth dates are drawn live on television. The families whose dates come up do not see it as a game."
+effects = { military = 4, treasury = -2, progressives = -2 }
+set_flags = ["conscription"]
+[dilemma.options.why]
+military = "Not the army Kerr wanted, but a real one."
+treasury = "Training and paying six thousand conscripts."
+progressives = "Young lives decided by a drum of numbered balls."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "It tells Durmark we're serious without telling our allies we're preparing for war."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "The law treats citizens equally. A lottery that decides who carries a rifle will be in the constitutional court within the month."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.4
+text = "A minister's nephew, drawn in the ballot, is excused on medical grounds a week later. Nobody can find the doctor who signed the note."
+effects = { press = -4, stability = -1 }
+
+[[dilemma.options]]
+label = "Pay volunteers, with university credit"
+lean = -1
+outcome = "A year in uniform now comes with a salary and a free first year of university. The adverts run on every bus in the capital."
+effects = { treasury = -5, workers = 2, progressives = 2, military = 1 }
+[dilemma.options.why]
+treasury = "Salaries and tuition for every volunteer."
+workers = "A paid route to university for families who could never afford one."
+progressives = "Nobody is forced into uniform."
+military = "A few more recruits, if they come."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "Give working-class kids a ladder and they'll climb it. Don't give them a summons."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "We'd be paying university fees for soldiers we don't know will turn up. Kerr can't promise me a number."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.5
+text = "The first year's figures are in: a third of the places filled, mostly by young people from the northern mill towns. Kerr tells the press the scheme is 'a scholarship with a uniform'."
+effects = { military = -4, standing = -1 }
+
+[[dilemma.options]]
+label = "Spend on drones and allies instead"
+lean = 0
+outcome = "Calder orders three hundred surveillance drones from Varn Avionics and asks its allies for joint patrols. Nobody is called up."
+effects = { treasury = -4, standing = 2, military = -3, economy = 1 }
+[dilemma.options.why]
+treasury = "Drones are cheaper than an army, but not cheap."
+standing = "Allies like a partner that buys into joint patrols."
+military = "Officers hear that machines and foreigners will guard the pass."
+economy = "The order keeps a Varn factory busy for three years."
+[[dilemma.options.advice]]
+advisor = "foreign"
+stance = "for"
+text = "Small countries don't win by size. They win by friends and by seeing first."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "A drone can watch the pass. It can't hold it. You're outsourcing Calder's safety to a hangar and a phone call."
+[[dilemma.options.callbacks]]
+requires = { flags = ["allied_guarantee"] }
+text = "Because of the allied guarantee, the bloc pays for a third of the drones and flies them alongside ours."
+effects = { treasury = 2, standing = 1 }

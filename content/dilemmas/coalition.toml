@@ -1,0 +1,275 @@
+# ARC: Governing in coalition. When you win an election but need partners,
+# the sim sets `coalition` and `partner_<party id>` (see [election] in
+# world.toml). The junior partner then has its own price, its own veto and,
+# if you break with it, a confidence vote.
+# Flags: partner_appeased, coalition_strained (read by partner_veto),
+# coalition_broken (read by confidence_vote).
+
+[[dilemma]]
+id = "partner_demands"
+title = "The Junior Partner's Price"
+advisor = "chief_of_staff"
+requires = { flags = ["coalition"] }
+weight = 40
+tags = ["politics", "arc:coalition"]
+text = """
+Your coalition partners have sent a one-page letter: their flagship policy in the next budget, or they 'reflect on their position'. Their voters put you back in office and they know it. Your own backbenchers are asking who is actually running the country.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["partner_common_cause"] }
+text = "Common Cause wants a pension rise and a public-sector pay deal. The unions are already printing the placards to thank them."
+[[dilemma.callbacks]]
+requires = { flags = ["partner_enterprise"] }
+text = "The Enterprise Party wants a cut in business rates. The chambers of commerce have the press release drafted."
+[[dilemma.callbacks]]
+requires = { flags = ["partner_country_league"] }
+text = "The Country League wants the rural bus and post office fund doubled. Every market town in Calder has heard about it."
+[[dilemma.callbacks]]
+requires = { flags = ["partner_new_dawn"] }
+text = "New Dawn wants a date for closing the last coal plant. Their youth wing has promised to occupy the ministry if it slips."
+
+[[dilemma.options]]
+label = "Pay their price in full"
+lean = 0
+outcome = "Their policy goes into the budget word for word. Their leader thanks you on the steps of parliament; your own party watches from the windows."
+effects = { stability = 5, treasury = -6, press = -2 }
+set_flags = ["partner_appeased"]
+[dilemma.options.why]
+stability = "The coalition is safe for another year."
+treasury = "Their flagship has to be paid for."
+press = "The papers call it the tail wagging the dog."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "Nobody voted for their manifesto. I am being asked to fund it anyway, out of a budget that was already tight."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "A coalition that eats together stays together. This is the cheapest stability we will ever buy."
+[[dilemma.options.callbacks]]
+requires = { flags = ["partner_common_cause"] }
+text = "Pensioners and public-sector staff feel it first."
+effects = { workers = 4, business = -3 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["partner_enterprise"] }
+text = "The rates cut lands in every shopfront in Calder."
+effects = { business = 4, workers = -3 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["partner_country_league"] }
+text = "The buses run again in the hill towns."
+effects = { rural = 4, progressives = -2 }
+[[dilemma.options.callbacks]]
+requires = { flags = ["partner_new_dawn"] }
+text = "The coal towns read the closure date in the morning papers."
+effects = { progressives = 4, rural = -3 }
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.5
+text = "Having won once by threatening to walk, your partners try it again over a smaller bill. It works again."
+effects = { treasury = -3, press = -2 }
+
+[[dilemma.options]]
+label = "Offer half, and a review of the rest"
+lean = 0
+outcome = "You give them enough to save face and a review panel for the rest. They take it, without enthusiasm."
+effects = { treasury = -3, stability = 1, press = -1 }
+[dilemma.options.why]
+treasury = "Half a flagship still costs money."
+stability = "The coalition holds, grudgingly."
+press = "A review panel fools nobody in the lobby."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "Half a policy is the worst of both. They will say we cheated them and our side will say we caved."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "for"
+text = "Half the cost, and a review buys us a year. I can live with that."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.4
+text = "The review panel reports that the policy should be adopted in full. Your partners frame the report and hang it in their offices."
+effects = { stability = -2, press = -2 }
+set_flags = ["coalition_strained"]
+
+[[dilemma.options]]
+label = "Refuse, and say so in public"
+lean = 0
+outcome = "You tell the morning programmes that the budget is the government's, not a party's. Your backbenchers cheer. Your partners' leader does not take your calls."
+effects = { press = 3, standing = 1, stability = -6 }
+set_flags = ["coalition_strained"]
+[dilemma.options.why]
+press = "A leader who will not be pushed around."
+standing = "Neighbours like a government that knows its own mind."
+stability = "The coalition is suddenly very fragile."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "We do not have the seats to be proud. Every vote from now on goes down to the wire."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Give in once and every bill becomes a ransom note. Better to set the terms now."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.5
+text = "Your partners abstain on a routine bill to make a point. It falls by three votes."
+effects = { stability = -3 }
+
+[[dilemma]]
+id = "partner_veto"
+title = "A Veto at the Cabinet Table"
+advisor = "interior"
+requires = { flags = ["coalition"], min_turn = 15 }
+weight = 30
+tags = ["politics", "arc:coalition"]
+text = """
+The partners' minister has blocked your police powers bill at cabinet: it was in your manifesto, not theirs. The opposition says it would vote for it. Pass it with their votes and your partners call it a betrayal; drop it and the officers' unions call it a broken promise.
+"""
+[[dilemma.callbacks]]
+requires = { flags = ["coalition_strained"] }
+text = "Relations were already raw. Their leader tells a lunch that you 'have form' for going it alone."
+[[dilemma.callbacks]]
+requires = { flags = ["partner_appeased"] }
+text = "They got their flagship last time. They have noticed that threats work."
+
+[[dilemma.options]]
+label = "Drop the bill"
+lean = -1
+outcome = "The bill is shelved 'for further consultation'. The partners' minister shakes your hand for the cameras. The police federation's statement is two lines long and very cold."
+effects = { stability = 3, military = -3, press = -3 }
+[dilemma.options.why]
+stability = "The coalition survives the week."
+military = "Officers and veterans wanted those powers."
+press = "A manifesto promise dropped at a junior partner's word."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "I have stood in front of every chief constable in Calder and promised them this bill. I will not do it again."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "No bill is worth the government. Shelve it and bring it back when we have the seats."
+
+[[dilemma.options]]
+label = "Pass it with opposition votes"
+lean = 2
+outcome = "The bill passes with opposition votes. Your partners walk out of the chamber and, by evening, out of the government. The opposition leader tables a motion of no confidence before the ink is dry."
+effects = { military = 4, press = 2, stability = -5 }
+clear_flags = ["coalition"]
+set_flags = ["coalition_broken"]
+followup = "confidence_vote"
+followup_in = 1
+[dilemma.options.why]
+military = "The police get the powers they asked for."
+press = "A leader who keeps a manifesto promise."
+stability = "The coalition is over; the government hangs on a vote."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "You are swapping a coalition for one bill. Count the seats before you do it, because I have."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "We promised this. If the partners cannot live with our manifesto, better we find out now."
+[[dilemma.options.callbacks]]
+requires = { flags = ["coalition_strained"] }
+text = "After the budget row, the walkout is almost a relief to them."
+effects = { stability = -2 }
+
+[[dilemma.options]]
+label = "Buy them off with a ministry"
+lean = 0
+outcome = "You hand the partners the agriculture ministry in exchange for their votes. The bill passes. Your agriculture minister learns about it from the radio."
+effects = { military = 3, stability = 1, rural = -3 }
+confidence = { agriculture = -15 }
+[dilemma.options.why]
+military = "The police get their powers after all."
+stability = "The coalition holds, at a price."
+rural = "The farmers' ministry is now run by a party they didn't vote for."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "against"
+text = "My department is not a bargaining chip. The farmers will see a ministry traded for a police bill and draw their own conclusions."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Ministries are the currency of coalitions. Spend one and keep the bill."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.5
+text = "The partners' new agriculture minister reverses two of your old farm schemes in a month."
+effects = { rural = -3 }
+
+[[dilemma]]
+id = "confidence_vote"
+title = "Motion of No Confidence"
+deferrable = false   # a crisis: it cannot wait
+advisor = "chief_of_staff"
+followup_only = true
+requires = { flags = ["coalition_broken"] }
+tags = ["politics", "arc:coalition"]
+text = """
+The motion is down for Thursday. Without your old partners you are short by a handful of votes. Your chief of staff has three ways to find them, and none of them will look good in the history books.
+"""
+
+[[dilemma.options]]
+label = "Win over the independents with regional money"
+lean = 0
+outcome = "Four independent members find, after long talks, that their districts' hospitals and roads matter more than the motion. You survive by two votes."
+effects = { treasury = -8, rural = 3, press = -3, stability = 2 }
+[dilemma.options.why]
+treasury = "Every vote came with a road, a ward or a bridge."
+rural = "The independents' districts are mostly rural."
+press = "The papers print the price of each vote."
+stability = "The government survives, narrowly."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "We are buying votes one bypass at a time, and the bill comes to me."
+[[dilemma.options.advice]]
+advisor = "agriculture"
+stance = "for"
+text = "Those districts have waited years for this money. If it takes a vote to get it to them, so be it."
+
+[[dilemma.options]]
+label = "Crawl back to your old partners"
+lean = 0
+outcome = "You withdraw the police bill's toughest clauses and your old partners return, smirking. The motion fails. The police federation calls you 'the shortest-lived promise in Calder'."
+effects = { stability = 3, military = -4, press = -4 }
+set_flags = ["coalition"]
+clear_flags = ["coalition_broken"]
+[dilemma.options.why]
+stability = "The coalition is back together."
+military = "The bill is gutted to win them back."
+press = "A climbdown in a week."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "We passed that bill a week ago. Gutting it now makes every promise we make worthless."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "It is humiliating and it works. That is most of politics."
+
+[[dilemma.options]]
+label = "Dare them to bring you down"
+lean = 1
+outcome = "You tell parliament that any member who wants an election can vote for one. Enough of them blink. The motion fails by a single vote, and nobody in the government sleeps well."
+effects = { press = 3, stability = -4 }
+[dilemma.options.why]
+press = "A leader who called the opposition's bluff."
+stability = "Every vote from now on is a cliffhanger."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "against"
+text = "This is a bet with the government as the stake. If two of them hold their nerve, we are finished."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Most of them would lose their seats in an election. Make them say it out loud."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.5
+text = "Minority government grinds on: two bills fall in a month for want of a single vote."
+effects = { stability = -3, economy = -2 }

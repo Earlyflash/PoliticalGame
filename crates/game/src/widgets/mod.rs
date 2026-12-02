@@ -1,16 +1,30 @@
 //! Reusable pieces of the game screen: side panels, cards and small helpers.
 
+mod breaking;
 mod cabinet;
 mod dilemma;
+mod gauges;
+mod hemicycle;
 mod log;
 mod meters;
+mod ministry;
 mod polls;
+mod press_office;
 mod report;
+mod results_map;
+mod run_chart;
+mod street;
+mod swingometer;
 
-pub(crate) use dilemma::{dilemma_card, select_option};
-pub(crate) use log::log_panel;
+pub(crate) use dilemma::{Decision, dilemma_card, select_option};
+pub(crate) use hemicycle::fix_seat_progress;
+pub(crate) use log::{log_panel, notebook_frame};
 pub(crate) use meters::meters_panel;
+pub(crate) use polls::polls_section;
+pub(crate) use press_office::press_section;
 pub(crate) use report::report_card;
+pub(crate) use run_chart::run_chart;
+pub(crate) use swingometer::{Outlook, swingometer};
 
 use crate::style::{ACCENT, BAD, CARD, GOOD, MUTED};
 use eframe::egui::{self, RichText, Vec2};
@@ -40,6 +54,19 @@ pub(crate) struct View {
     /// Show the chronicle (log of past events) on the right. Off by default:
     /// useful while developing, clutter in play.
     pub chronicle: bool,
+    /// The pollsters' line is open: the phone on the desk was picked up.
+    pub phone: bool,
+    /// The in-tray on the desk is open: the dilemmas you slept on.
+    pub tray: bool,
+    /// The classic layout: plain panels and cards instead of the pixel-art
+    /// office, folder, notebook and gauges. Easier to read for some players.
+    pub classic: bool,
+    /// No countdown on breaking-news dilemmas (an accessibility option).
+    pub no_timers: bool,
+    /// The game is paused or the phone is up: countdowns stop.
+    pub paused: bool,
+    /// Skip arrival animations (set for `--screenshot`).
+    pub still: bool,
 }
 
 /// A meter reduced to a word: which of `count` bands it is in (0 = worst).
@@ -86,17 +113,15 @@ pub(crate) fn meter_tip(m: &MeterDef, effect: &str) -> String {
     tip
 }
 
-pub(crate) fn meter_bar(
-    ui: &mut egui::Ui,
-    name: &str,
+/// A meter's fill (0..1), its label and its colour, from its value or, with
+/// hidden stats, its band.
+fn meter_reading(
     value: i32,
     max: i32,
     fail: Option<i32>,
-    desc: &str,
-    band: Option<Band>,
-) {
-    let (frac, text, color) = match band {
-        // Hidden stats: a stepped bar and a word, coloured by band only.
+    band: Option<&Band>,
+) -> (f32, String, egui::Color32) {
+    match band {
         Some(b) => {
             let color = if b.index == 0 {
                 BAD
@@ -120,7 +145,19 @@ pub(crate) fn meter_bar(
             let frac = (value as f32 / max.max(1) as f32).clamp(0.0, 1.0);
             (frac, value.to_string(), color)
         }
-    };
+    }
+}
+
+pub(crate) fn meter_bar(
+    ui: &mut egui::Ui,
+    name: &str,
+    value: i32,
+    max: i32,
+    fail: Option<i32>,
+    desc: &str,
+    band: Option<Band>,
+) {
+    let (frac, text, color) = meter_reading(value, max, fail, band.as_ref());
     ui.label(name);
     ui.add(
         egui::ProgressBar::new(frac)
@@ -137,11 +174,11 @@ pub(crate) fn when(game: &Game, turn: u32) -> String {
     format!("T{} Q{}", turn / tpt + 1, turn % tpt + 1)
 }
 
-pub(crate) fn advisor_name<'a>(content: &'a Content, id: &'a str) -> (&'a str, &'a str) {
-    content
-        .advisor(id)
-        .map(|a| (a.name.as_str(), short_role(&a.role)))
-        .unwrap_or((id, ""))
+/// The name of whoever holds `id`'s seat now (a successor after a
+/// resignation), and the ministry's short role.
+pub(crate) fn advisor_name<'a>(game: &'a Game, id: &'a str) -> (&'a str, &'a str) {
+    let role = game.content.advisor(id).map_or("", |a| short_role(&a.role));
+    (game.minister_name(id), role)
 }
 
 /// A change to a meter: `+5`, or with hidden stats just its direction and
@@ -173,14 +210,22 @@ pub(crate) fn vote_word(game: &sim::Game) -> &'static str {
 /// Marks the player's own party wherever parties are listed.
 pub(crate) const YOUR_MARK: &str = "★";
 
-pub(crate) fn changes_row(ui: &mut egui::Ui, content: &Content, fx: &Effects, hidden: bool) {
+/// A row of meter changes in the given (good, bad) colours, e.g. ink on a
+/// paper slip.
+pub(crate) fn changes_row_in(
+    ui: &mut egui::Ui,
+    content: &Content,
+    fx: &Effects,
+    hidden: bool,
+    (good, bad): (egui::Color32, egui::Color32),
+) {
     if fx.is_empty() {
         return;
     }
     ui.horizontal_wrapped(|ui| {
         for (k, v) in fx {
             let name = content.meter(k).map(|m| m.name.as_str()).unwrap_or(k);
-            let color = if *v >= 0 { GOOD } else { BAD };
+            let color = if *v >= 0 { good } else { bad };
             let prefix = match content.meter_ref(k) {
                 // The pawn glyph looks like ▲ at this size; skip it next to arrows.
                 Some(MeterRef::Faction(_)) if !hidden => "♟ ",

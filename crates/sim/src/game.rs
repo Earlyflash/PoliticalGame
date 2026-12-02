@@ -3,9 +3,11 @@
 
 use crate::content::{
     Advice, Agenda, Callback, Choice, Content, Delayed, Dilemma, Effects, MeterRef, PollTier,
-    Requirements, Stance,
+    Requirements, Stance, SuccessorDef, UrgentDef,
 };
-use crate::election::{self, Count};
+use crate::election::{self, Count, RegionResult};
+use crate::newsroom::PressError;
+use crate::replay::Action;
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -50,6 +52,24 @@ pub struct ElectionResult {
     /// from before parties existed.
     #[serde(default)]
     pub count: Option<Count>,
+    /// How each region voted, in content order (empty when the world has no
+    /// regions, or in saves from before regions existed).
+    #[serde(default)]
+    pub regions: Vec<RegionResult>,
+}
+
+/// Every meter and the projected vote at one point in the game, for the
+/// end-of-run charts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Snapshot {
+    pub turn: u32,
+    /// meter id -> value
+    pub values: BTreeMap<String, i32>,
+    /// Your projected share of the vote (no swing), 0-100.
+    pub vote: f32,
+    /// Ministers who had resigned by then.
+    #[serde(default)]
+    pub resignations: u32,
 }
 
 /// A past decision, as the player would recognise it.
@@ -94,6 +114,18 @@ pub struct CabinetReaction {
     pub resigned: bool,
 }
 
+/// A replacement minister taking over a vacated seat.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Appointment {
+    /// The ministry (advisor id) they take over.
+    pub advisor: String,
+    pub name: String,
+    pub role: String,
+    pub bio: String,
+    /// Who they replace.
+    pub replaces: String,
+}
+
 /// Everything that happened as a result of one choice, for the UI to show.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct TurnReport {
@@ -106,10 +138,29 @@ pub struct TurnReport {
     pub callbacks: Vec<LogEntry>,
     /// Ministers' confidence changes, and resignations.
     pub cabinet: Vec<CabinetReaction>,
+    /// Replacement ministers appointed after resignations.
+    #[serde(default)]
+    pub appointments: Vec<Appointment>,
     /// Things that happened while the clock advanced (delayed effects...).
     pub events: Vec<LogEntry>,
     pub election: Option<ElectionResult>,
     pub ending: Option<Ending>,
+    /// True when this turn put the dilemma off ("Sleep on it") instead of
+    /// deciding it.
+    #[serde(default)]
+    pub deferred: bool,
+    /// True when the decision was a returning deferred dilemma, whose
+    /// losses had grown while it waited.
+    #[serde(default)]
+    pub escalated: bool,
+    /// True when an urgent dilemma's timer ran out and its default option
+    /// was taken for you.
+    #[serde(default)]
+    pub timed_out: bool,
+    /// How the papers reported the decision (see [`crate::press`]). Empty
+    /// when it was put off or there is no `press.toml`.
+    #[serde(default)]
+    pub papers: Vec<crate::press::FrontPage>,
 }
 
 /// One number as a poll measured it: a best guess and the range the true
@@ -173,6 +224,10 @@ pub enum GameError {
     GameOver,
     NoDilemma,
     InvalidOption(usize),
+    /// This dilemma can't be put off (see [`Game::can_defer`]).
+    CannotDefer,
+    /// The pending dilemma has no breaking-news timer.
+    NotUrgent,
 }
 
 impl std::fmt::Display for GameError {
@@ -181,6 +236,8 @@ impl std::fmt::Display for GameError {
             GameError::GameOver => write!(f, "the game is over"),
             GameError::NoDilemma => write!(f, "no dilemma is pending"),
             GameError::InvalidOption(i) => write!(f, "option {i} is not available"),
+            GameError::CannotDefer => write!(f, "this decision can't be put off"),
+            GameError::NotUrgent => write!(f, "this decision has no time limit"),
         }
     }
 }
@@ -194,6 +251,10 @@ pub struct GameState {
     /// The seed this game was started with (for replays and bug reports).
     #[serde(default)]
     pub seed: u64,
+    /// The starting scenario (see [`Content::with_scenario`]); `None` =
+    /// `world.toml` as written, as in saves made before scenarios.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scenario: Option<String>,
     /// 0-based turn counter.
     pub turn: u32,
     pub values: BTreeMap<String, i32>,
@@ -225,6 +286,32 @@ pub struct GameState {
     /// (e.g. an older save) means loyalist.
     #[serde(default)]
     pub agendas: BTreeMap<String, Agenda>,
+    /// advisor id -> successors appointed to that seat so far.
+    #[serde(default)]
+    pub appointed: BTreeMap<String, u32>,
+    /// Every player action, in order, for replays (see [`crate::replay`]).
+    /// Empty in saves made before replays existed.
+    #[serde(default)]
+    pub actions: Vec<Action>,
+    /// The meters at the start of each turn (index = turn), the last entry
+    /// being the state at the end of the game once it is over. Empty in
+    /// saves made before it existed; [`Game::snapshot_turns`] fills on.
+    #[serde(default)]
+    pub trend: Vec<Snapshot>,
+    /// Dilemmas put off with "Sleep on it" and not yet decided. Each comes
+    /// back escalated and can't be put off again.
+    #[serde(default)]
+    pub deferred: BTreeSet<String>,
+    /// paper id -> goodwill towards you (see [`crate::newsroom`]); missing
+    /// means 0.
+    #[serde(default)]
+    pub press_goodwill: BTreeMap<String, i32>,
+    /// Stories the papers have run, oldest first.
+    #[serde(default)]
+    pub stories: Vec<crate::newsroom::StoryRun>,
+    /// Press moves you have made, oldest first.
+    #[serde(default)]
+    pub press_moves: Vec<crate::newsroom::MoveTaken>,
     scheduled: Vec<Scheduled>,
     /// (due turn, dilemma id)
     queued: Vec<(u32, String)>,
@@ -246,33 +333,80 @@ impl Game {
             .map(|a| (a.id.clone(), a.confidence))
             .collect();
         let agendas = draw_agendas(&content, seed);
+        let flags = content.start_flags().iter().cloned().collect();
+        let log = content
+            .active_scenario()
+            .filter(|s| !s.intro.trim().is_empty())
+            .map(|s| LogEntry {
+                turn: 0,
+                text: s.intro.clone(),
+                changes: Effects::new(),
+                origin: None,
+            })
+            .into_iter()
+            .collect();
         let mut game = Self {
-            content,
             state: GameState {
                 seed,
+                scenario: content.scenario.clone(),
                 turn: 0,
                 values,
                 confidence,
                 resigned: Vec::new(),
                 lean_total: 0,
-                flags: BTreeSet::new(),
+                flags,
                 seen: BTreeMap::new(),
                 current: None,
                 elections: Vec::new(),
                 ending: None,
-                log: Vec::new(),
+                log,
                 history: Vec::new(),
                 polls: Vec::new(),
                 low_quarters: BTreeMap::new(),
                 high_quarters: BTreeMap::new(),
                 agendas,
+                appointed: BTreeMap::new(),
+                actions: Vec::new(),
+                trend: Vec::new(),
+                deferred: BTreeSet::new(),
+                press_goodwill: BTreeMap::new(),
+                stories: Vec::new(),
+                press_moves: Vec::new(),
                 scheduled: Vec::new(),
                 queued: Vec::new(),
                 rng: Rng::new(seed),
             },
+            content,
         };
         game.draw_next(&mut Vec::new());
+        game.snapshot_turns();
         game
+    }
+
+    /// The meters and projected vote now.
+    pub fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            turn: self.state.turn,
+            values: self.state.values.clone(),
+            vote: self.projected_election(0.0).yours().votes,
+            resignations: self.state.resigned.len() as u32,
+        }
+    }
+
+    /// Bring `trend` up to the current turn, and once the game is over make
+    /// its last entry the final state. Reads state only; no randomness.
+    fn snapshot_turns(&mut self) {
+        let now = self.snapshot();
+        while (self.state.trend.len() as u32) <= self.state.turn {
+            let mut s = now.clone();
+            s.turn = self.state.trend.len() as u32;
+            self.state.trend.push(s);
+        }
+        if self.is_over()
+            && let Some(last) = self.state.trend.last_mut()
+        {
+            *last = now;
+        }
     }
 
     pub fn is_over(&self) -> bool {
@@ -288,7 +422,59 @@ impl Game {
     }
 
     pub fn in_cabinet(&self, advisor: &str) -> bool {
-        !self.state.resigned.iter().any(|r| r == advisor)
+        let gone = self.state.resigned.iter().filter(|r| *r == advisor).count() as u32;
+        gone <= self.state.appointed.get(advisor).copied().unwrap_or(0)
+    }
+
+    /// The successor holding `advisor`'s seat, if one has been appointed.
+    pub fn successor(&self, advisor: &str) -> Option<&SuccessorDef> {
+        self.holder_def(
+            advisor,
+            self.state.appointed.get(advisor).copied().unwrap_or(0),
+        )
+    }
+
+    /// The `nth` holder of a seat after the original (0 = the original).
+    fn holder_def(&self, advisor: &str, nth: u32) -> Option<&SuccessorDef> {
+        let n = nth.checked_sub(1)? as usize;
+        self.content.advisor(advisor)?.successors.get(n)
+    }
+
+    /// Name of whoever holds (or last held) `advisor`'s seat.
+    pub fn minister_name<'a>(&'a self, advisor: &'a str) -> &'a str {
+        match (self.successor(advisor), self.content.advisor(advisor)) {
+            (Some(s), _) => &s.name,
+            (None, Some(a)) => &a.name,
+            (None, None) => advisor,
+        }
+    }
+
+    /// Art key for the seat's current holder: the advisor id for the
+    /// original minister, `<id>_<n>` for the nth successor.
+    pub fn portrait_id(&self, advisor: &str) -> String {
+        match self.state.appointed.get(advisor).copied().unwrap_or(0) {
+            0 => advisor.to_string(),
+            n => format!("{advisor}_{}", n + 1),
+        }
+    }
+
+    /// Names of the ministers who resigned, in order.
+    pub fn resigned_names(&self) -> Vec<String> {
+        let mut seen: BTreeMap<&str, u32> = BTreeMap::new();
+        self.state
+            .resigned
+            .iter()
+            .map(|id| {
+                let nth = seen.entry(id).or_default();
+                let name = match (self.holder_def(id, *nth), self.content.advisor(id)) {
+                    (Some(s), _) => s.name.clone(),
+                    (None, Some(a)) => a.name.clone(),
+                    (None, None) => id.clone(),
+                };
+                *nth += 1;
+                name
+            })
+            .collect()
     }
 
     /// Average political lean so far: negative = left, positive = right.
@@ -336,6 +522,17 @@ impl Game {
             return Vec::new();
         };
         let mut out = vec![d.text.trim().to_string()];
+        if self.is_returning() {
+            let own = d.deferred.as_ref().map_or("", |x| x.text.trim());
+            let text = if own.is_empty() {
+                self.content.world.defer.returning_text.trim()
+            } else {
+                own
+            };
+            if !text.is_empty() {
+                out.push(text.to_string());
+            }
+        }
         out.extend(
             d.callbacks
                 .iter()
@@ -464,7 +661,7 @@ impl Game {
                 out.push((k.clone(), *d as f64 * f));
             }
         };
-        add(&c.effects, 1.0);
+        add(&self.option_effects(c), 1.0);
         for d in &c.delayed {
             add(&d.effects, d.chance as f64);
         }
@@ -524,6 +721,11 @@ impl Game {
     /// The election if it were held now, after a uniform `swing` in approval.
     pub fn projected_election(&self, swing: f32) -> Count {
         election::count(&self.content, &self.approvals(), swing)
+    }
+
+    /// How each region would vote now, after a uniform `swing` in approval.
+    pub fn projected_regions(&self, swing: f32) -> Vec<RegionResult> {
+        election::regions(&self.content, &self.approvals(), swing)
     }
 
     pub fn poll_tier(&self, id: &str) -> Option<&PollTier> {
@@ -634,7 +836,151 @@ impl Game {
             origin: None,
         });
         self.state.polls.push(poll.clone());
+        self.state.actions.push(Action::Poll { tier: t.id.clone() });
         Ok(poll)
+    }
+
+    /// Whether the pending dilemma came back after being put off.
+    pub fn is_returning(&self) -> bool {
+        self.state
+            .current
+            .as_ref()
+            .is_some_and(|id| self.state.deferred.contains(id))
+    }
+
+    /// The in-tray: dilemmas put off with "Sleep on it" that are still
+    /// waiting to come back, with the turn each is due. The one on the desk
+    /// now (if it is a returning one) is not in the tray. Soonest first,
+    /// ties by id, so the order is stable.
+    pub fn in_tray(&self) -> Vec<(&Dilemma, u32)> {
+        let mut tray: Vec<(&Dilemma, u32)> = self
+            .state
+            .queued
+            .iter()
+            .filter(|(_, id)| {
+                self.state.deferred.contains(id) && self.state.current.as_ref() != Some(id)
+            })
+            .filter_map(|(due, id)| self.content.dilemma(id).map(|d| (d, *due)))
+            .collect();
+        tray.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.id.cmp(&b.0.id)));
+        tray
+    }
+
+    /// How much a returning dilemma's losses have grown (1.0 = not at all).
+    pub fn escalation(&self) -> f32 {
+        let Some(d) = self.current_dilemma() else {
+            return 1.0;
+        };
+        if !self.is_returning() {
+            return 1.0;
+        }
+        d.deferred
+            .as_ref()
+            .and_then(|x| x.escalate)
+            .unwrap_or(self.content.world.defer.escalate)
+            .max(1.0)
+    }
+
+    /// `effects` with every loss multiplied by `factor` (gains unchanged).
+    pub fn escalate(effects: &Effects, factor: f32) -> Effects {
+        effects
+            .iter()
+            .map(|(k, v)| {
+                let v = if *v < 0 {
+                    (*v as f32 * factor).round() as i32
+                } else {
+                    *v
+                };
+                (k.clone(), v)
+            })
+            .collect()
+    }
+
+    /// An option's direct effects as they would land now: escalated if
+    /// the dilemma was put off earlier.
+    pub fn option_effects(&self, c: &Choice) -> Effects {
+        match self.escalation() {
+            f if f > 1.0 => Self::escalate(&c.effects, f),
+            _ => c.effects.clone(),
+        }
+    }
+
+    /// Whether "Sleep on it" is open for the pending dilemma: the world
+    /// allows deferring, the dilemma is deferrable, it hasn't been put off
+    /// already, it would come back before the last quarter, and paying the
+    /// cost wouldn't cross a fail line.
+    pub fn can_defer(&self) -> bool {
+        let cfg = &self.content.world.defer;
+        let Some(d) = self.current_dilemma() else {
+            return false;
+        };
+        if self.is_over() || cfg.in_turns == 0 || !d.deferrable || self.is_returning() {
+            return false;
+        }
+        if self.state.turn + cfg.in_turns >= self.content.total_turns() {
+            return false;
+        }
+        cfg.cost.iter().all(|(id, delta)| {
+            let Some(m) = self.content.meter(id) else {
+                return true;
+            };
+            let after = (self.value(id) + delta).clamp(m.min, m.max);
+            !(m.fail_below.is_some_and(|f| after <= f) || m.fail_above.is_some_and(|f| after >= f))
+        })
+    }
+
+    /// "Sleep on it": put the pending dilemma off. You pay the world's
+    /// `defer.cost`, the quarter passes without a decision, and the dilemma
+    /// comes back `defer.in_turns` later with its losses escalated. It
+    /// cannot be put off a second time.
+    pub fn defer(&mut self) -> Result<TurnReport, GameError> {
+        if self.is_over() {
+            return Err(GameError::GameOver);
+        }
+        let content = Arc::clone(&self.content);
+        let id = self.state.current.clone().ok_or(GameError::NoDilemma)?;
+        let dilemma = content.dilemma(&id).ok_or(GameError::NoDilemma)?;
+        if !self.can_defer() {
+            return Err(GameError::CannotDefer);
+        }
+        let cfg = &content.world.defer;
+        self.state.actions.push(Action::Defer {
+            dilemma: dilemma.id.clone(),
+        });
+        let turn = self.state.turn;
+        let changes = self.apply(&cfg.cost);
+        let consequences = changes
+            .iter()
+            .map(|(k, v)| Consequence {
+                meter: k.clone(),
+                delta: *v,
+                why: cfg.why.get(k).cloned().unwrap_or_default(),
+            })
+            .collect();
+        self.state.deferred.insert(id.clone());
+        self.state.queued.push((turn + cfg.in_turns.max(1), id));
+        let outcome = if cfg.text.trim().is_empty() {
+            format!("You put \"{}\" off for now.", dilemma.title)
+        } else {
+            cfg.text.trim().replace("{title}", &dilemma.title)
+        };
+        self.state.log.push(LogEntry {
+            turn,
+            text: format!("{}: put off", dilemma.title),
+            changes: changes.clone(),
+            origin: None,
+        });
+        self.state.current = None;
+        let mut report = TurnReport {
+            outcome,
+            changes,
+            consequences,
+            deferred: true,
+            ..Default::default()
+        };
+        self.advance(&mut report);
+        self.snapshot_turns();
+        Ok(report)
     }
 
     /// Confidence change each minister would feel if `option` were chosen,
@@ -670,6 +1016,25 @@ impl Game {
         out
     }
 
+    /// The pending dilemma's breaking-news timer, if it has one.
+    pub fn urgent(&self) -> Option<&UrgentDef> {
+        self.current_dilemma()?.urgent.as_ref()
+    }
+
+    /// Time ran out on an urgent dilemma: events decide for you. Takes the
+    /// dilemma's `urgent.default_option` like [`Self::choose`] (so replays
+    /// and saves see an ordinary choice) and puts the urgent text before
+    /// its outcome. The GUI calls this; bots and `polsim` always choose.
+    pub fn time_out(&mut self) -> Result<TurnReport, GameError> {
+        let u = self.urgent().ok_or(GameError::NotUrgent)?;
+        let text = u.text.trim().to_string();
+        let option = u.default_option.saturating_sub(1);
+        let mut report = self.choose(option)?;
+        report.outcome = format!("{text}\n\n{}", report.outcome);
+        report.timed_out = true;
+        Ok(report)
+    }
+
     pub fn choose(&mut self, option: usize) -> Result<TurnReport, GameError> {
         if self.is_over() {
             return Err(GameError::GameOver);
@@ -681,6 +1046,12 @@ impl Game {
             return Err(GameError::InvalidOption(option));
         }
         let choice = &dilemma.options[option];
+        let effects = self.option_effects(choice);
+        let escalated = self.state.deferred.remove(&id);
+        self.state.actions.push(Action::Choose {
+            dilemma: dilemma.id.clone(),
+            option,
+        });
         let turn = self.state.turn;
         let origin = Origin {
             turn,
@@ -703,7 +1074,7 @@ impl Game {
             .collect();
         let cabinet = self.cabinet_deltas(dilemma, option);
 
-        let direct = self.apply(&choice.effects);
+        let direct = self.apply(&effects);
         let consequences = direct
             .iter()
             .map(|(k, v)| Consequence {
@@ -755,16 +1126,48 @@ impl Game {
         self.state.lean_total += choice.lean;
         self.state.current = None;
 
+        let papers = self.front_pages(dilemma, choice, turn);
         let mut report = TurnReport {
             outcome,
             changes,
             consequences,
             callbacks,
+            escalated,
+            papers,
             ..Default::default()
         };
         self.apply_cabinet(cabinet, &mut report);
         self.advance(&mut report);
+        self.snapshot_turns();
         Ok(report)
+    }
+
+    /// The papers' headlines on `choice`, judged by the Press meter as the
+    /// choice left it (before the quarter's drift).
+    fn front_pages(
+        &self,
+        dilemma: &Dilemma,
+        choice: &Choice,
+        turn: u32,
+    ) -> Vec<crate::press::FrontPage> {
+        let cfg = &self.content.world.game;
+        let press = if self.content.meter("press").is_some() {
+            self.value("press")
+        } else {
+            50
+        };
+        crate::press::front_pages(
+            &self.content.press,
+            &[("leader", &cfg.leader_title), ("country", &cfg.country)],
+            &dilemma.id,
+            &dilemma.title,
+            choice,
+            turn,
+            crate::press::Mood {
+                press,
+                goodwill: &self.state.press_goodwill,
+            },
+        )
     }
 
     fn apply_cabinet(&mut self, deltas: BTreeMap<String, i32>, report: &mut TurnReport) {
@@ -784,13 +1187,18 @@ impl Game {
                 self.state.resigned.push(advisor.clone());
                 self.state.flags.insert(format!("resigned_{advisor}"));
                 let changes = self.apply(&cfg.resignation_effects);
-                let def = self.content.advisor(&advisor);
-                let name = def.map(|a| a.name.as_str()).unwrap_or(&advisor);
-                let text = match def.map(|a| a.resign_text.trim()) {
-                    Some(t) if !t.is_empty() => t.to_string(),
-                    _ => {
-                        format!("{name} resigns from the cabinet and briefs the press against you.")
-                    }
+                let name = self.minister_name(&advisor).to_string();
+                let authored = match self.successor(&advisor) {
+                    Some(s) => s.resign_text.trim(),
+                    None => self
+                        .content
+                        .advisor(&advisor)
+                        .map_or("", |a| a.resign_text.trim()),
+                };
+                let text = if authored.is_empty() {
+                    format!("{name} resigns from the cabinet and briefs the press against you.")
+                } else {
+                    authored.to_string()
                 };
                 let entry = LogEntry {
                     turn: self.state.turn,
@@ -800,8 +1208,59 @@ impl Game {
                 };
                 self.state.log.push(entry.clone());
                 report.events.push(entry);
+                self.appoint_successor(&advisor, name, report);
             }
         }
+    }
+
+    /// Fill a vacated seat from its `successors`, unless the cabinet is
+    /// about to collapse anyway. The newcomer starts a fresh relationship:
+    /// their own starting confidence, no loyalty or disloyalty streak and
+    /// no `loyal_`/`disloyal_` flag. Everything else carries on.
+    fn appoint_successor(&mut self, advisor: &str, replaces: String, report: &mut TurnReport) {
+        let max = self.content.world.cabinet.max_resignations;
+        if max > 0 && self.state.resigned.len() as u32 >= max {
+            return;
+        }
+        let content = Arc::clone(&self.content);
+        let Some(def) = content.advisor(advisor) else {
+            return;
+        };
+        let n = self.state.appointed.get(advisor).copied().unwrap_or(0);
+        let Some(next) = def.successors.get(n as usize) else {
+            return;
+        };
+        self.state.appointed.insert(advisor.to_string(), n + 1);
+        self.state.confidence.insert(
+            advisor.to_string(),
+            next.confidence.unwrap_or(def.confidence),
+        );
+        self.state.low_quarters.remove(advisor);
+        self.state.high_quarters.remove(advisor);
+        self.state.flags.remove(&format!("loyal_{advisor}"));
+        self.state.flags.remove(&format!("disloyal_{advisor}"));
+        self.state
+            .agendas
+            .insert(advisor.to_string(), next.agenda.unwrap_or(Agenda::Loyalist));
+        let entry = LogEntry {
+            turn: self.state.turn,
+            text: format!(
+                "New {}: {}, replacing {replaces}. {}",
+                def.role,
+                next.name,
+                next.bio.trim()
+            ),
+            changes: Effects::new(),
+            origin: None,
+        };
+        self.state.log.push(entry);
+        report.appointments.push(Appointment {
+            advisor: advisor.to_string(),
+            name: next.name.clone(),
+            role: def.role.clone(),
+            bio: next.bio.trim().to_string(),
+            replaces,
+        });
     }
 
     fn advance(&mut self, report: &mut TurnReport) {
@@ -854,6 +1313,8 @@ impl Game {
                 report.events.push(entry);
             }
 
+            self.newsroom(turn, report);
+
             if self.check_collapse(report) {
                 return;
             }
@@ -865,6 +1326,7 @@ impl Game {
                 let count = self.projected_election(noise);
                 let share = count.yours().votes;
                 let won = count.won;
+                let partners = count.coalition.clone();
                 let result = ElectionResult {
                     term,
                     share,
@@ -877,6 +1339,7 @@ impl Game {
                         .map(|f| (f.id.clone(), self.value(&f.id)))
                         .collect(),
                     count: Some(count),
+                    regions: self.projected_regions(noise),
                 };
                 self.state.elections.push(result.clone());
                 report.election = Some(result);
@@ -888,12 +1351,230 @@ impl Game {
                     self.end(Ending::Retired { terms: term }, report);
                     return;
                 }
+                self.take_office(&partners, report);
             }
 
             if self.draw_next(&mut report.events) {
                 return;
             }
         }
+    }
+
+    /// After a won election that keeps you in office: set the coalition
+    /// flags content reads (`coalition` and `partner_<party id>` when you
+    /// govern with partners, cleared when you govern alone) and give the
+    /// cabinet its honeymoon confidence boost.
+    fn take_office(&mut self, partners: &[String], report: &mut TurnReport) {
+        let ec = &self.content.world.election;
+        self.state.flags.remove("coalition");
+        for p in &ec.parties {
+            self.state.flags.remove(&format!("partner_{}", p.id));
+        }
+        if !partners.is_empty() {
+            self.state.flags.insert("coalition".into());
+            for p in partners {
+                self.state.flags.insert(format!("partner_{p}"));
+            }
+        }
+        if ec.honeymoon == 0 {
+            return;
+        }
+        let text = if ec.honeymoon_text.trim().is_empty() {
+            "Re-elected, your cabinet closes ranks behind you.".to_string()
+        } else {
+            ec.honeymoon_text.trim().to_string()
+        };
+        let boost = ec.honeymoon;
+        let sitting: Vec<String> = self
+            .content
+            .world
+            .advisors
+            .iter()
+            .map(|a| a.id.clone())
+            .filter(|id| self.in_cabinet(id))
+            .collect();
+        for id in sitting {
+            if let Some(c) = self.state.confidence.get_mut(&id) {
+                *c = (*c + boost).clamp(0, 100);
+            }
+        }
+        let entry = LogEntry {
+            turn: self.state.turn,
+            text,
+            changes: Effects::new(),
+            origin: None,
+        };
+        self.state.log.push(entry.clone());
+        report.events.push(entry);
+    }
+
+    /// A paper's goodwill towards you (0 = neutral).
+    pub fn goodwill(&self, paper: &str) -> i32 {
+        self.state.press_goodwill.get(paper).copied().unwrap_or(0)
+    }
+
+    /// Whether press move `action` aimed at `paper` can be made now.
+    pub fn can_press_move(&self, action: &str, paper: &str) -> Result<(), PressError> {
+        if self.is_over() {
+            return Err(PressError::GameOver);
+        }
+        let n = &self.content.world.newsroom;
+        if !n.moves.iter().any(|m| m.id == action) {
+            return Err(PressError::UnknownMove);
+        }
+        if !n.paper.iter().any(|p| p.id == paper)
+            || !self.content.press.paper.iter().any(|p| p.id == paper)
+        {
+            return Err(PressError::UnknownPaper);
+        }
+        if self
+            .state
+            .press_moves
+            .last()
+            .is_some_and(|m| m.turn == self.state.turn)
+        {
+            return Err(PressError::AlreadyThisQuarter);
+        }
+        Ok(())
+    }
+
+    /// Court, trade with or fight a paper. Takes no turn; one a quarter.
+    pub fn press_move(&mut self, action: &str, paper: &str) -> Result<LogEntry, PressError> {
+        self.can_press_move(action, paper)?;
+        let content = Arc::clone(&self.content);
+        let n = &content.world.newsroom;
+        let mv = n
+            .moves
+            .iter()
+            .find(|m| m.id == action)
+            .ok_or(PressError::UnknownMove)?;
+        let def = content
+            .press
+            .paper
+            .iter()
+            .find(|p| p.id == paper)
+            .ok_or(PressError::UnknownPaper)?;
+        let limit = n.relation_limit.max(0);
+        for desk in &n.paper {
+            let delta = if desk.id == paper {
+                mv.relation
+            } else {
+                mv.rivals
+            };
+            let g = self
+                .state
+                .press_goodwill
+                .entry(desk.id.clone())
+                .or_insert(0);
+            *g = (*g + delta).clamp(-limit, limit);
+        }
+        let changes = self.apply(&mv.effects_on(def.side()));
+        for f in &mv.set_flags {
+            self.state.flags.insert(f.clone());
+        }
+        let turn = self.state.turn;
+        let entry = LogEntry {
+            turn,
+            text: mv.text.replace("{paper}", &def.name),
+            changes,
+            origin: None,
+        };
+        self.state.log.push(entry.clone());
+        self.state.press_moves.push(crate::newsroom::MoveTaken {
+            turn,
+            action: mv.id.clone(),
+            paper: paper.to_string(),
+        });
+        self.state.actions.push(Action::Press {
+            press_move: mv.id.clone(),
+            paper: paper.to_string(),
+        });
+        Ok(entry)
+    }
+
+    /// The newsroom's quarter: maybe a paper runs a story you hoped stayed
+    /// buried. Uses its own seeded RNG so the main stream is untouched.
+    fn newsroom(&mut self, turn: u32, report: &mut TurnReport) {
+        let content = Arc::clone(&self.content);
+        let n = &content.world.newsroom;
+        if n.every == 0
+            || !turn.is_multiple_of(n.every)
+            || (self.state.history.len() as u32) < n.min_decisions
+        {
+            return;
+        }
+        let lean = self.lean();
+        let mut best: Option<(i32, &crate::newsroom::Story, &crate::press::Paper)> = None;
+        for story in &n.story {
+            if self.state.stories.iter().any(|r| r.story == story.id)
+                || !self.meets(&story.requires)
+            {
+                continue;
+            }
+            for desk in &n.paper {
+                let Some(paper) = content.press.paper.iter().find(|p| p.id == desk.id) else {
+                    continue;
+                };
+                let c = crate::newsroom::chance(
+                    n,
+                    desk.appetite,
+                    paper.slant,
+                    story,
+                    lean,
+                    self.goodwill(&desk.id),
+                );
+                if best.is_none_or(|(b, _, _)| c > b) {
+                    best = Some((c, story, paper));
+                }
+            }
+        }
+        let Some((c, story, paper)) = best else {
+            return;
+        };
+        let mut rng = Rng::new(
+            self.state.seed
+                ^ u64::from(turn + 1).wrapping_mul(0xD6E8_FEB8_6659_FD93)
+                ^ 0x5EED_F7E5_5EED_0F7E,
+        );
+        if rng.below(100) >= c.max(0) as u64 {
+            return;
+        }
+        let changes = self.apply(&story.effects);
+        for f in &story.set_flags {
+            self.state.flags.insert(f.clone());
+        }
+        let headline = n
+            .text
+            .replace("{paper}", &paper.name)
+            .replace("{headline}", story.headline.trim());
+        let entry = LogEntry {
+            turn,
+            text: format!("{headline} {}", story.text.trim()),
+            changes,
+            origin: self.origin_of(&story.requires.flags),
+        };
+        self.state.log.push(entry.clone());
+        report.events.push(entry);
+        self.state.stories.push(crate::newsroom::StoryRun {
+            turn,
+            story: story.id.clone(),
+            paper: paper.id.clone(),
+        });
+        if let Some(d) = &story.dilemma {
+            self.state.queued.push((turn, d.clone()));
+        }
+    }
+
+    /// The latest decision that set one of `flags`, for "because of …".
+    fn origin_of(&self, flags: &[String]) -> Option<Origin> {
+        self.state.history.iter().rev().find_map(|o| {
+            let d = self.content.dilemma(&o.dilemma)?;
+            let c = d.options.iter().find(|c| c.label == o.choice)?;
+            c.set_flags
+                .iter()
+                .any(|f| flags.contains(f))
+                .then(|| o.clone())
+        })
     }
 
     /// The press treats governments differently depending on their lean.
@@ -960,19 +1641,27 @@ impl Game {
             if turned_high {
                 *high = 0;
             }
+            // Authored lines name the original minister; successors get
+            // the generic line with their own name.
+            let original = self.successor(&a.id).is_none();
+            let name = self.minister_name(&a.id).to_string();
             let (set, clear, text, fallback) = if turned_low {
                 (
                     "disloyal",
                     "loyal",
-                    &a.disloyal_text,
-                    format!("{} has stopped defending you in private.", a.name),
+                    if original {
+                        a.disloyal_text.as_str()
+                    } else {
+                        ""
+                    },
+                    format!("{name} has stopped defending you in private."),
                 )
             } else if turned_high {
                 (
                     "loyal",
                     "disloyal",
-                    &a.loyal_text,
-                    format!("{} has tied their fortunes to yours.", a.name),
+                    if original { a.loyal_text.as_str() } else { "" },
+                    format!("{name} has tied their fortunes to yours."),
                 )
             } else {
                 continue;
@@ -1062,12 +1751,13 @@ impl Game {
             && r.max_turn.is_none_or(|m| t <= m)
             && r.flags.iter().all(|f| self.state.flags.contains(f))
             && !r.not_flags.iter().any(|f| self.state.flags.contains(f))
+            && (r.any_flags.is_empty() || r.any_flags.iter().any(|f| self.state.flags.contains(f)))
             && r.min.iter().all(|(k, v)| self.value(k) >= *v)
             && r.max.iter().all(|(k, v)| self.value(k) <= *v)
     }
 
     fn eligible(&self, d: &Dilemma) -> bool {
-        if d.followup_only {
+        if d.followup_only || self.state.deferred.contains(&d.id) {
             return false;
         }
         if let Some(&last) = self.state.seen.get(&d.id)
@@ -1088,7 +1778,7 @@ impl Game {
                 let ag = self.agenda(&a.id);
                 format!(
                     "{} ({}): {}, who {}.",
-                    a.name,
+                    self.minister_name(&a.id),
                     a.role,
                     ag.label(),
                     ag.describe()
@@ -1105,10 +1795,11 @@ impl Game {
         self.state.queued.sort();
         if let Some(pos) = self.state.queued.iter().position(|(due, id)| {
             *due <= turn
-                && self
-                    .content
-                    .dilemma(id)
-                    .is_some_and(|d| self.meets(&d.requires))
+                && self.content.dilemma(id).is_some_and(|d| {
+                    // A deferred dilemma always comes back: you only put
+                    // it off, it didn't go away.
+                    self.state.deferred.contains(id) || self.meets(&d.requires)
+                })
         }) {
             let (_, id) = self.state.queued.remove(pos);
             self.state.seen.insert(id.clone(), turn);

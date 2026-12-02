@@ -1,0 +1,8 @@
+# Starting scenarios: a different Calder to begin in. Every field but id,
+# name and description is optional and overrides world.toml for games
+# started with this scenario. Schema: docs/CONTENT.md ("Scenarios").
+id = "fresh_mandate"
+name = "A fresh mandate"
+description = "The standard game: Calder as you find it, a new government with a fair wind and a full in-tray."
+order = 0
+difficulty = "normal"

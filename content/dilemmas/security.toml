@@ -1,11 +1,13 @@
 # ARC: Security. A foiled bomb plot invites a surveillance state; a border
 # shooting invites a war. Flags: surveillance, surveillance_abuse,
 # prosecuted_leaker, mobilised, durmark_standoff, durmark_appeased,
-# durmark_channel, allied_guarantee.
+# durmark_channel, allied_guarantee, state_of_exception, custody_death,
+# gang_truce.
 
 [[dilemma]]
 id = "bombing_plot"
 title = "Midsummer"
+deferrable = false   # a crisis: it cannot wait
 advisor = "interior"
 weight = 14
 tags = ["security", "rights", "arc:surveillance"]
@@ -185,6 +187,7 @@ text = "You're putting a traitor on television to tell her story. Don't expect t
 [[dilemma]]
 id = "border_incident"
 title = "Shots at Kessel Pass"
+deferrable = false   # a crisis: it cannot wait
 advisor = "interior"
 weight = 14
 tags = ["security", "foreign", "arc:durmark"]
@@ -376,6 +379,9 @@ tags = ["security", "rural", "arc:durmark"]
 text = """
 Durmark artillery has begun 'exercises' within earshot of six Calder border villages. A shell landed in an orchard outside Ternby last night. Nobody was hurt. The villagers want to be evacuated, or protected, or at least told what is happening.
 """
+[[dilemma.callbacks]]
+requires = { flags = ["conscription"] }
+text = "Half the soldiers in the trenches above Ternby are eighteen-year-old conscripts. Their parents have started driving up to the line at weekends."
 
 [[dilemma.options]]
 label = "Evacuate the border villages"
@@ -526,3 +532,226 @@ text = "Fence their new line for them and they'll move the posts again next spri
 advisor = "finance"
 stance = "against"
 text = "We'd be paying for Durmark's land grab out of our own budget."
+
+# ----------------------------------------------------------------------
+# Gangs. A massacre in Selm invites a state of exception. Flags:
+# state_of_exception (read by the renewal and the prisons), custody_death
+# (read by the renewal), gang_truce (read by the prisons).
+
+[[dilemma]]
+id = "gang_emergency"
+title = "Harbour Rise"
+advisor = "interior"
+requires = { min_turn = 6 }
+weight = 10
+tags = ["security", "rights", "arc:gangs"]
+text = """
+Gunmen from two Selm gangs opened fire across a courtyard on the Harbour Rise estate; seven people are dead, three of them children walking home from school. It is the fourth shooting there this year. Tomas Brand wants emergency powers: arrest without warrant, mass trials, soldiers on the estates. Amara Vos says half the young men in Selm would end up in a cell.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["surveillance"] }
+text = "Brand points out that the surveillance law already tells him who the gang members message. 'I know who they are. I just can't hold them.'"
+
+[[dilemma.callbacks]]
+requires = { flags = ["raske_unit"] }
+text = "The Raske ward is still open in Selm's hospital, and the doctors there say half their beds this year were gunshot wounds."
+
+[[dilemma.callbacks]]
+requires = { flags = ["mobilised"] }
+text = "The army is already stretched along Kessel Pass. The chief of staff warns he can spare soldiers for Selm or for the border, not both."
+
+[[dilemma.options]]
+label = "Grant full emergency powers"
+lean = 3
+outcome = "Soldiers seal off Harbour Rise at dawn. Eleven hundred arrests in a fortnight, trials of forty at a time. The shootings stop, and your approval soars."
+effects = { stability = 6, military = 4, workers = 2, progressives = -6, standing = -2 }
+confidence = { justice = -8 }
+set_flags = ["state_of_exception"]
+[dilemma.options.why]
+stability = "For the first time in years, families in Selm let their children walk to school."
+military = "The army and police get the powers they have asked for since the first shooting."
+workers = "The estates where the gangs ruled are working-class, and they are relieved."
+progressives = "Arrests without warrants and trials without names."
+standing = "Rights groups abroad call it a state of siege."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "Give me ninety days and Harbour Rise will be the safest estate in Calder."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Forty defendants in one dock is not a trial. The courts will be clearing up the innocent ones for a decade."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.45
+text = "Niko Sarr, sixteen, arrested in the Harbour Rise sweep with no gang record at all, dies in a police cell in Selm. His mother holds his school photo up outside the station."
+effects = { press = -4, progressives = -3, stability = -2 }
+set_flags = ["custody_death"]
+
+[[dilemma.options]]
+label = "Targeted powers for 90 days, with judges"
+lean = 1
+outcome = "A named list of two hundred suspects, a judge on every warrant, and a sunset clause. Brand calls it 'fighting with one hand in a sling'."
+effects = { stability = 3, progressives = 1, treasury = -1 }
+confidence = { interior = -3 }
+[dilemma.options.why]
+stability = "Arrests begin, and Selm sees something happening."
+progressives = "Relieved that the judges, not the soldiers, stay in charge."
+treasury = "Extra judges and police overtime for the warrant courts."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "Powers with names, judges and an end date. That I can defend in court."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "The gangs read the list in the papers too. By the time the warrants are signed, the names on it have moved to Kessel."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.4
+text = "The gangs simply move their business two estates over. The killings in Harbour Rise stop; the ones in Ostgate begin."
+effects = { stability = -3 }
+
+[[dilemma.options]]
+label = "Fund youth work and local police instead"
+lean = -1
+outcome = "Youth centres reopen, three hundred community officers are hired, and the estate gets a football pitch with lights. Nobody expects it to stop the next shooting."
+effects = { treasury = -3, workers = 3, progressives = 3, military = -2 }
+[dilemma.options.why]
+treasury = "Youth workers, officers and buildings, paid for over years."
+workers = "Money reaching the estates instead of soldiers."
+progressives = "Treating the cause rather than filling the cells."
+military = "The police wanted powers and got social workers."
+[[dilemma.options.advice]]
+advisor = "labour"
+stance = "for"
+text = "Every boy those gangs recruit is a boy with no job and nowhere to go. Give him somewhere."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "A football pitch won't stop a man with a rifle. Seven people are dead this week."
+[[dilemma.options.advice]]
+advisor = "finance"
+stance = "against"
+text = "This is a ten-year bill for a ten-day crisis, and it will never show up as a number you can point to."
+[[dilemma.options.delayed]]
+in_turns = 2
+chance = 0.45
+text = "Another shooting on Harbour Rise, two dead. The headline asks where your football pitch was."
+effects = { stability = -3, press = -2 }
+[[dilemma.options.delayed]]
+in_turns = 7
+chance = 0.6
+text = "A year on, gang recruitment on Harbour Rise has halved, and the youth centre has a waiting list. The papers put it on page nine."
+effects = { stability = 3, workers = 1 }
+
+[[dilemma.options]]
+label = "Broker a quiet truce with the gang leaders"
+lean = 0
+outcome = "A priest and two ex-prisoners carry messages between the gangs. Within a month the killing stops. Nobody in government is ever in the room, officially."
+effects = { stability = 3, military = -3, press = -2 }
+set_flags = ["gang_truce"]
+[dilemma.options.why]
+stability = "The murders fall almost at once."
+military = "The police are told to look the other way in places."
+press = "Rumours of a deal start straight away."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "Fewer funerals by Christmas. How we got there doesn't need to be a press release."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "The price of every truce is paid in prisons and prosecutions. You'll be asked to drop charges, and you'll have to."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.6
+text = "A recording leaks of a gang leader boasting that 'the government pays us to stay quiet'. The mother of one of the Harbour Rise children asks you on air who you made a deal with."
+effects = { press = -4, stability = -2, progressives = -1 }
+
+# ----------------------------------------------------------------------
+
+[[dilemma]]
+id = "exception_renewal"
+title = "Ninety Days Are Up"
+advisor = "justice"
+requires = { flags = ["state_of_exception"], min_turn = 9 }
+weight = 30
+tags = ["security", "rights", "arc:gangs"]
+text = """
+The emergency powers expire on Friday. Murders in Selm are down by two thirds, and your poll numbers have never been better. The remand wings are full of men who have not seen a lawyer, and some of them never touched a gang. Brand wants another ninety days; Vos wants them to end.
+"""
+
+[[dilemma.callbacks]]
+requires = { flags = ["custody_death"] }
+text = "Niko Sarr's mother is in the public gallery for the vote, with his school photo in her lap."
+
+[[dilemma.options]]
+label = "Renew the powers"
+lean = 3
+outcome = "Parliament renews the state of exception by a wide margin. In Selm, soldiers on street corners are becoming part of the furniture."
+effects = { stability = 3, military = 2, progressives = -5, standing = -2 }
+[dilemma.options.why]
+stability = "The quiet in Selm continues."
+military = "The army and police keep the powers they say are working."
+progressives = "An emergency that never ends is just the new law."
+standing = "Allies who were patient are now asking questions in public."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "for"
+text = "The moment we stop, they come back. They're waiting in the cells for exactly that."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "Every renewal makes it harder to stop. There will never be a good week to give people their rights back."
+[[dilemma.options.delayed]]
+in_turns = 4
+chance = 0.35
+text = "The regional rights court rules the mass trials unlawful and orders retrials for six hundred men. Some will be freed on technicalities."
+effects = { standing = -3, stability = -2 }
+
+[[dilemma.options]]
+label = "Let them lapse and review every case"
+lean = -1
+outcome = "The soldiers leave Selm. A team of judges begins reviewing eleven hundred files. The first four hundred men go home within a month."
+effects = { progressives = 5, standing = 2, stability = -3, treasury = -1 }
+clear_flags = ["state_of_exception"]
+[dilemma.options.why]
+progressives = "Ordinary law is restored."
+standing = "Allies quietly welcome Calder back."
+stability = "Selm worries the gangs will return with the men released."
+treasury = "Reviewing eleven hundred cases is slow, expensive work."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "for"
+text = "We went in for ninety days. Keeping our word is what separates this from a coup."
+[[dilemma.options.advice]]
+advisor = "interior"
+stance = "against"
+text = "Among those four hundred men are the ones who killed three children. Some of them, at least."
+[[dilemma.options.delayed]]
+in_turns = 3
+chance = 0.35
+text = "A man released in the case review is arrested for a shooting in Ostgate. Brand's office makes sure every newspaper has the dates."
+effects = { stability = -2, press = -2 }
+
+[[dilemma.options]]
+label = "Write the powers into ordinary law, with oversight"
+lean = 1
+outcome = "The emergency ends; a permanent organised-crime law takes its place, with a judge-led oversight board. Both sides call it a betrayal, for opposite reasons."
+effects = { stability = 1, progressives = -2, military = -1, treasury = -2 }
+clear_flags = ["state_of_exception"]
+[dilemma.options.why]
+stability = "Some of the powers stay; Selm stays mostly calm."
+progressives = "Emergency powers made permanent, however carefully."
+military = "The police lose the army's help and the mass trials."
+treasury = "A new oversight board and a specialist court."
+[[dilemma.options.advice]]
+advisor = "chief_of_staff"
+stance = "for"
+text = "It takes the word 'emergency' off the front pages and keeps most of what worked."
+[[dilemma.options.advice]]
+advisor = "justice"
+stance = "against"
+text = "A permanent law written in the middle of a panic. In ten years nobody will remember why it's there, only that it is."

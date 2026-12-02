@@ -5,15 +5,18 @@
 
 mod assets;
 mod portraits;
+mod replay;
 mod save;
 mod screens;
 mod screenshot;
+mod settings;
 mod style;
 mod widgets;
 
 use eframe::egui::{self, RichText};
 use portraits::Portraits;
 use save::SaveSlot;
+use settings::{Settings, WindowMode};
 use sim::{Content, Game, TurnReport};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -31,9 +34,9 @@ struct Args {
     /// continuing to the next dilemma.
     stop_on_report: bool,
     estimates: bool,
-    /// Start with "Hidden stats" on: words instead of numbers. On unless
-    /// `--show-stats` asks for exact numbers.
-    hidden_stats: bool,
+    /// `--hidden-stats` / `--show-stats`: words or exact numbers for this
+    /// run, whatever the settings say.
+    hidden_stats: Option<bool>,
     /// Commission this poll tier after autoplay (for screenshots).
     poll: Option<String>,
     /// Resume the saved game straight away, skipping the title screen.
@@ -48,24 +51,52 @@ struct Args {
     select: Option<usize>,
     /// Start with the chronicle panel shown.
     chronicle: bool,
+    /// Start in the classic (plain) layout.
+    classic: bool,
+    /// Turn off the countdown on breaking-news dilemmas.
+    no_timers: bool,
+    /// Start new games in this scenario (an id from content/scenarios).
+    scenario: Option<String>,
+    /// Open on the "Choose your start" screen (for screenshots).
+    choose_start: bool,
+    /// Start with the pollsters' window open (the phone picked up).
+    phone: bool,
+    /// Start with the in-tray open (the dilemmas you put off).
+    tray: bool,
+    /// Autoplay sleeps on the first N dilemmas it may put off (screenshots
+    /// of the in-tray and returning dilemmas).
+    sleep: u32,
+    /// Start with the pause menu open (`--pause`), or its options page
+    /// (`--pause-options`), for screenshots.
+    pause: Option<screens::Page>,
+    /// Open the options window on this tab (`--options [TAB]`), from the
+    /// title or, with `--pause`, from the pause menu, for screenshots.
+    options: Option<screens::Tab>,
+    /// Show the first-game guide from this note (0-based) even in an
+    /// automated run (`--guide [N]`), for screenshots.
+    guide: Option<usize>,
+    /// Open the "How to play" page on the title screen.
+    how_to_play: bool,
+    /// Step through this replay file (`--autoplay N` stops after N decisions).
+    replay: Option<std::path::PathBuf>,
+    /// Show this much of election night's seat count (0 to 1) instead of
+    /// animating it. `--screenshot` defaults to the full count.
+    seats: Option<f32>,
     screenshot: Option<std::path::PathBuf>,
 }
 
 impl Args {
     fn parse() -> Self {
-        let mut a = Args {
-            hidden_stats: true,
-            ..Args::default()
-        };
-        let mut it = std::env::args().skip(1);
+        let mut a = Args::default();
+        let mut it = std::env::args().skip(1).peekable();
         while let Some(arg) = it.next() {
             match arg.as_str() {
                 "--seed" => a.seed = it.next().and_then(|v| v.parse().ok()),
                 "--autoplay" => a.autoplay = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
                 "--report" => a.stop_on_report = true,
                 "--estimates" => a.estimates = true,
-                "--hidden-stats" => a.hidden_stats = true,
-                "--show-stats" => a.hidden_stats = false,
+                "--hidden-stats" => a.hidden_stats = Some(true),
+                "--show-stats" => a.hidden_stats = Some(false),
                 "--poll" => a.poll = it.next(),
                 "--continue" => a.resume = true,
                 "--splash" => a.splash = true,
@@ -73,10 +104,36 @@ impl Args {
                 "--size" => a.size = it.next().and_then(|v| parse_size(&v)),
                 "--select" => a.select = it.next().and_then(|v| v.parse().ok()),
                 "--chronicle" => a.chronicle = true,
+                "--classic" => a.classic = true,
+                "--no-timers" => a.no_timers = true,
+                "--phone" => a.phone = true,
+                "--tray" => a.tray = true,
+                "--sleep" => a.sleep = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
+                "--pause" => a.pause = Some(screens::Page::Main),
+                "--pause-options" => a.pause = Some(screens::Page::Options),
+                "--options" => {
+                    let tab = it.peek().and_then(|t| screens::Tab::parse(t));
+                    if tab.is_some() {
+                        it.next();
+                    }
+                    a.options = Some(tab.unwrap_or_default());
+                }
+                "--guide" => {
+                    let n = it.peek().and_then(|t| t.parse().ok());
+                    if n.is_some() {
+                        it.next();
+                    }
+                    a.guide = Some(n.unwrap_or(0));
+                }
+                "--how-to-play" => a.how_to_play = true,
+                "--replay" => a.replay = it.next().map(Into::into),
+                "--scenario" => a.scenario = it.next(),
+                "--seats" => a.seats = it.next().and_then(|v| v.parse().ok()),
+                "--choose-start" => a.choose_start = true,
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--tray] [--sleep N] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--guide [N]] [--how-to-play] [--replay FILE] [--seats F] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -88,6 +145,11 @@ impl Args {
         }
         a
     }
+
+    /// Autoplay, screenshot and replay runs: no saving, no settings file.
+    fn automated(&self) -> bool {
+        self.autoplay > 0 || self.screenshot.is_some() || self.replay.is_some()
+    }
 }
 
 /// `1280x720` -> `[1280.0, 720.0]`.
@@ -98,22 +160,34 @@ fn parse_size(v: &str) -> Option<[f32; 2]> {
 
 fn main() -> eframe::Result {
     let args = Args::parse();
+    let settings = settings::settings_dir(args.automated())
+        .map(|d| Settings::load_from(&d))
+        .unwrap_or_default();
     // With --ui-scale, grow the window to match, like a hi-DPI screen.
     let z = args.ui_scale.filter(|z| *z > 0.0).unwrap_or(1.0);
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("The Weight of Office")
-            .with_inner_size({
-                let [w, h] = args.size.unwrap_or([1320.0, 820.0]);
-                [w * z, h * z]
-            })
-            .with_min_inner_size([1000.0 * z, 640.0 * z]),
+    let [w, h] = args.size.unwrap_or(settings.resolution.map(|v| v as f32));
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("The Weight of Office")
+        .with_inner_size([w * z, h * z])
+        .with_min_inner_size([1000.0 * z, 640.0 * z]);
+    match settings.window {
+        WindowMode::Windowed => {}
+        WindowMode::Borderless => {
+            viewport = viewport.with_decorations(false).with_maximized(true);
+        }
+        WindowMode::Fullscreen => viewport = viewport.with_fullscreen(true),
+    }
+    let mut options = eframe::NativeOptions {
+        viewport,
         ..Default::default()
     };
+    if !settings.vsync {
+        options.wgpu_options.surface.present_mode = eframe::wgpu::PresentMode::AutoNoVsync;
+    }
     eframe::run_native(
         "the-weight-of-office",
         options,
-        Box::new(move |cc| Ok(Box::new(LeaderApp::new(cc, args)))),
+        Box::new(move |cc| Ok(Box::new(LeaderApp::new(cc, args, settings)))),
     )
 }
 
@@ -139,39 +213,99 @@ struct LeaderApp {
     shot_requested: bool,
     portraits: Portraits,
     title: screens::TitleState,
+    pause: screens::PauseState,
+    options: screens::OptionsState,
+    /// The first-game guide's words and how far through it this run is.
+    guide: screens::Guide,
+    guide_state: screens::GuideState,
+    /// Video and audio settings; the gameplay ones live in `view` while
+    /// playing and are copied back by `store_settings`.
+    settings: Settings,
 }
 
 impl LeaderApp {
-    fn new(cc: &eframe::CreationContext<'_>, args: Args) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>, args: Args, mut settings: Settings) -> Self {
         setup_style(&cc.egui_ctx);
+        match args.ui_scale.filter(|z| *z > 0.0) {
+            Some(z) => cc.egui_ctx.set_zoom_factor(z),
+            None if settings.ui_scale != 100 => cc.egui_ctx.set_zoom_factor(settings.zoom()),
+            None => {}
+        }
         if let Some(z) = args.ui_scale.filter(|z| *z > 0.0) {
-            cc.egui_ctx.set_zoom_factor(z);
+            settings.ui_scale = (z * 100.0).round() as u32;
         }
         let mut app = Self::load(args.clone());
         app.args = args;
+        let s = &settings;
         app.view = View {
-            estimates: app.args.estimates,
-            hidden_stats: app.args.hidden_stats,
-            chronicle: app.args.chronicle,
+            estimates: app.args.estimates || s.estimates,
+            hidden_stats: app.args.hidden_stats.unwrap_or(s.hidden_stats),
+            chronicle: app.args.chronicle || s.chronicle,
+            phone: app.args.phone,
+            tray: app.args.tray,
+            classic: app.args.classic || s.classic,
+            no_timers: app.args.no_timers || !s.timers,
+            paused: false,
+            still: app.args.screenshot.is_some(),
         };
         if let Some(seed) = app.args.seed {
             app.seed = seed;
         }
+        if let (Some(id), Some(c)) = (&app.args.scenario, &app.content) {
+            match c.scenarios.iter().position(|s| &s.id == id) {
+                Some(i) => app.title.scenario = i,
+                None => eprintln!("--scenario {id}: no such scenario"),
+            }
+        }
+        app.title.choosing = app.args.choose_start;
+        app.title.how_to_play = app.args.how_to_play;
+        app.settings.guide_seen = settings.guide_seen;
         app.refresh_save_slot();
         if app.args.resume {
             app.continue_game();
         }
-        if app.args.autoplay > 0 && app.content.is_some() {
+        if let Some(path) = app.args.replay.clone() {
+            app.play_replay(&path);
+        } else if app.args.autoplay > 0 && app.content.is_some() {
             if app.game.is_none() {
                 app.new_game();
             }
             app.autoplay();
             app.autosave();
         }
+        let seats = app.args.seats.or(app.args.screenshot.as_ref().map(|_| 1.0));
+        if let Some(p) = seats {
+            widgets::fix_seat_progress(&cc.egui_ctx, p);
+        }
         if let (Some(n), Some(game)) = (app.args.select, &app.game) {
             widgets::select_option(&cc.egui_ctx, game, n);
         }
+        app.settings = settings;
+        if let (Some(page), Some(_)) = (app.args.pause, &app.game) {
+            app.pause.open_at(page);
+        }
+        if let Some(tab) = app.args.options {
+            app.options.tab = tab;
+            if app.pause.open {
+                app.pause.page = screens::Page::Options;
+            } else {
+                app.title.options = true;
+            }
+        }
         app
+    }
+
+    /// Save the settings, gameplay ones taken from the current view.
+    fn store_settings(&mut self) {
+        let s = &mut self.settings;
+        s.hidden_stats = self.view.hidden_stats;
+        s.estimates = self.view.estimates;
+        s.chronicle = self.view.chronicle;
+        s.classic = self.view.classic;
+        s.timers = !self.view.no_timers;
+        if let Some(dir) = settings::settings_dir(self.args.automated()) {
+            s.save_to(&dir);
+        }
     }
 
     /// Deterministic autoplay: cycles through option indices.
@@ -179,10 +313,18 @@ impl LeaderApp {
         let Some(game) = self.game.as_mut() else {
             return;
         };
+        let mut sleeps = self.args.sleep;
         for step in 0..self.args.autoplay {
             if game.is_over() {
                 self.screen = Screen::Over;
                 return;
+            }
+            if sleeps > 0 && game.can_defer() {
+                sleeps -= 1;
+                if let Ok(r) = game.defer() {
+                    self.screen = Screen::Report(Box::new(r));
+                }
+                continue;
             }
             let opts = game.available_options();
             let pick = opts[step as usize % opts.len()].0;
@@ -207,6 +349,7 @@ impl LeaderApp {
     fn load(args: Args) -> Self {
         let dir = sim::find_content_dir();
         let portraits = Portraits::new(dir.as_deref());
+        let guide = screens::Guide::load(dir.as_deref());
         let loaded = dir
             .ok_or_else(|| "Could not find the content/ folder.".to_string())
             .and_then(|d| Content::load_dir(d).map_err(|e| e.to_string()));
@@ -224,6 +367,11 @@ impl LeaderApp {
                 shot_requested: false,
                 portraits,
                 title: Default::default(),
+                pause: Default::default(),
+                options: Default::default(),
+                guide: guide.clone(),
+                guide_state: Default::default(),
+                settings: Settings::default(),
             },
             Err(e) => Self {
                 content: None,
@@ -238,13 +386,26 @@ impl LeaderApp {
                 shot_requested: false,
                 portraits,
                 title: Default::default(),
+                pause: Default::default(),
+                options: Default::default(),
+                guide: guide.clone(),
+                guide_state: Default::default(),
+                settings: Settings::default(),
             },
         }
     }
 
     fn new_game(&mut self) {
         if let Some(c) = &self.content {
-            self.game = Some(Game::new(Arc::clone(c), self.seed));
+            // The picked scenario, applied to the content this game runs on.
+            let content = c
+                .scenarios
+                .get(self.title.scenario)
+                .and_then(|s| c.with_scenario(&s.id))
+                .map(Arc::new)
+                .unwrap_or_else(|| Arc::clone(c));
+            self.game = Some(Game::new(content, self.seed));
+            self.start_guide();
             self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1);
             self.screen = Screen::Playing;
             self.autosave();
@@ -263,7 +424,18 @@ impl eframe::App for LeaderApp {
                 });
             }
             Screen::Title => self.title_screen(ui),
-            _ => self.game_screen(ui),
+            _ => {
+                // The top bar's checkboxes are settings too: keep them.
+                let v = &self.view;
+                let before = (v.classic, v.chronicle, v.hidden_stats, v.estimates);
+                self.game_screen(ui);
+                let v = &self.view;
+                if before != (v.classic, v.chronicle, v.hidden_stats, v.estimates) {
+                    self.store_settings();
+                }
+                self.guide_note(ui.ctx());
+                self.pause_menu(ui);
+            }
         }
         self.handle_screenshot(ui.ctx());
     }

@@ -143,6 +143,30 @@ pub struct AdvisorDef {
     /// start from `cabinet.agendas`.
     #[serde(default)]
     pub agenda: Option<Agenda>,
+    /// Who takes over this ministry after a resignation, in order. Each
+    /// starts with a fresh relationship (their own starting confidence, no
+    /// grudge); flags, meters and scheduled effects carry on. Empty: the
+    /// seat stays vacant.
+    #[serde(default)]
+    pub successors: Vec<SuccessorDef>,
+}
+
+/// A replacement minister, appointed when the seat's holder resigns.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SuccessorDef {
+    pub name: String,
+    /// One line for the "New Minister for …" announcement.
+    pub bio: String,
+    /// Starting confidence in you; defaults to the seat's starting value.
+    #[serde(default)]
+    pub confidence: Option<i32>,
+    /// Shown if this minister resigns too.
+    #[serde(default)]
+    pub resign_text: String,
+    /// Hidden agenda. Defaults to loyalist: they owe you the job.
+    #[serde(default)]
+    pub agenda: Option<Agenda>,
 }
 
 /// A minister's hidden personal agenda: how honestly they brief you. Drawn
@@ -273,6 +297,71 @@ pub struct World {
     pub polls: PollConfig,
     #[serde(default)]
     pub election: ElectionConfig,
+    #[serde(default)]
+    pub defer: DeferConfig,
+    /// The press as a second player (see [`crate::newsroom`]).
+    #[serde(default)]
+    pub newsroom: crate::newsroom::Newsroom,
+}
+
+/// "Sleep on it": putting a decision off for a while, at a price. See
+/// [`crate::game::Game::defer`].
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct DeferConfig {
+    /// Quarters until a deferred dilemma lands on the desk again
+    /// (0 = no deferring in this world).
+    pub in_turns: u32,
+    /// Paid the moment you defer: the cost of being seen to dither.
+    pub cost: Effects,
+    /// meter id -> why it moved, one per `cost` entry.
+    pub why: BTreeMap<String, String>,
+    /// When a deferred dilemma returns, every loss its options cause is
+    /// multiplied by this (gains are not): waiting raised the stakes.
+    pub escalate: f32,
+    /// Outcome line when you defer. `{title}` is the dilemma's title.
+    pub text: String,
+    /// Briefing paragraph on a returning dilemma that has no
+    /// `[dilemma.deferred]` text of its own.
+    pub returning_text: String,
+}
+
+impl Default for DeferConfig {
+    fn default() -> Self {
+        Self {
+            in_turns: 0,
+            cost: Effects::new(),
+            why: BTreeMap::new(),
+            escalate: 1.0,
+            text: String::new(),
+            returning_text: String::new(),
+        }
+    }
+}
+
+/// `[dilemma.deferred]`: how a dilemma reads when it comes back after you
+/// slept on it.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeferredDef {
+    /// Extra briefing paragraph: what got worse while you waited.
+    pub text: String,
+    /// Overrides `defer.escalate` for this dilemma.
+    #[serde(default)]
+    pub escalate: Option<f32>,
+}
+
+/// A dilemma that breaks as news and needs a fast call.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct UrgentDef {
+    /// How long the player has, in seconds of real time (GUI only).
+    pub seconds: u32,
+    /// The option taken when time runs out, counted from 1.
+    pub default_option: usize,
+    /// "Events overtake you": put before the default option's outcome when
+    /// time runs out.
+    pub text: String,
 }
 
 /// How approval becomes votes, seats and a government. See [`crate::election`].
@@ -289,6 +378,18 @@ pub struct ElectionConfig {
     pub threshold: f32,
     /// The opposition. Empty = one generic opposition party.
     pub parties: Vec<PartyDef>,
+    /// Confidence every sitting minister gains when you win an election and
+    /// stay in office (0 = no honeymoon).
+    pub honeymoon: i32,
+    /// Log line for the honeymoon. Empty = a generic line.
+    pub honeymoon_text: String,
+    /// Where the voters live, for election night's results map. Empty = no
+    /// map. Each faction's voters across all regions add up to its weight,
+    /// so the regions always add up to the national vote.
+    pub regions: Vec<RegionDef>,
+    /// The results map as rows of characters: each region's `key` marks its
+    /// cells and `.` is sea or abroad. Every row is the same length.
+    pub map: Vec<String>,
 }
 
 impl Default for ElectionConfig {
@@ -299,8 +400,25 @@ impl Default for ElectionConfig {
             conversion: 1.0,
             threshold: 0.0,
             parties: Vec::new(),
+            honeymoon: 0,
+            honeymoon_text: String::new(),
+            regions: Vec::new(),
+            map: Vec::new(),
         }
     }
+}
+
+/// A region of the country, as election night sees it.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegionDef {
+    pub id: String,
+    pub name: String,
+    /// The character that marks this region's cells in `map`.
+    pub key: char,
+    /// faction id -> how many of that faction's voters live here, in the
+    /// same units as the factions' `weight`.
+    pub voters: BTreeMap<String, f32>,
 }
 
 /// An opposition party.
@@ -393,6 +511,9 @@ pub struct Requirements {
     pub flags: Vec<String>,
     #[serde(default)]
     pub not_flags: Vec<String>,
+    /// At least one of these flags must be set (empty = no condition).
+    #[serde(default)]
+    pub any_flags: Vec<String>,
     /// meter id -> value must be >= this
     #[serde(default)]
     pub min: BTreeMap<String, i32>,
@@ -407,6 +528,7 @@ impl Requirements {
             && self.max_turn.is_none()
             && self.flags.is_empty()
             && self.not_flags.is_empty()
+            && self.any_flags.is_empty()
             && self.min.is_empty()
             && self.max.is_empty()
     }
@@ -492,6 +614,13 @@ pub struct Choice {
     /// Option is hidden unless these hold.
     #[serde(default)]
     pub requires: Requirements,
+    /// The left-leaning paper's headline on this option, instead of a
+    /// `press.toml` template (see [`crate::press`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub headline_left: Option<String>,
+    /// The right-leaning paper's headline on this option.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub headline_right: Option<String>,
 }
 
 fn one() -> u32 {
@@ -524,6 +653,19 @@ pub struct Dilemma {
     /// Briefing paragraphs that appear only if earlier decisions match.
     #[serde(default)]
     pub callbacks: Vec<Callback>,
+    /// Whether "Sleep on it" is offered (default true). Set false for
+    /// crises that can't wait.
+    #[serde(default = "yes")]
+    pub deferrable: bool,
+    /// How the dilemma returns if deferred. Optional: without it the world's
+    /// `defer.returning_text` and `defer.escalate` apply.
+    #[serde(default)]
+    pub deferred: Option<DeferredDef>,
+    /// Breaking news: the GUI gives the player `seconds` to decide, then
+    /// takes the default option. The sim has no clock; see
+    /// [`crate::Game::time_out`]. Urgent dilemmas can't be slept on.
+    #[serde(default)]
+    pub urgent: Option<UrgentDef>,
     pub options: Vec<Choice>,
     /// Filled in by the loader, not authored.
     #[serde(skip)]
@@ -535,6 +677,64 @@ fn default_weight() -> u32 {
 }
 fn yes() -> bool {
     true
+}
+
+/// A starting scenario (`content/scenarios/*.toml`): a different Calder to
+/// begin in. Each field overrides `world.toml` for games started with it;
+/// values are absolute, so applying a scenario twice changes nothing.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scenario {
+    pub id: String,
+    pub name: String,
+    /// One line for the scenario picker.
+    pub description: String,
+    /// Opens the chronicle when the game starts.
+    #[serde(default)]
+    pub intro: String,
+    /// Position in the picker, lowest first (ties by id).
+    #[serde(default)]
+    pub order: i32,
+    /// How hard the start is, shown on the "choose your start" screen.
+    #[serde(default)]
+    pub difficulty: Difficulty,
+    /// meter id -> starting value.
+    #[serde(default)]
+    pub start: BTreeMap<String, i32>,
+    /// meter id -> drift (`per_turn`).
+    #[serde(default)]
+    pub per_turn: BTreeMap<String, i32>,
+    /// meter id -> fail line (`fail_below`).
+    #[serde(default)]
+    pub fail_below: BTreeMap<String, i32>,
+    /// minister id -> starting confidence.
+    #[serde(default)]
+    pub confidence: BTreeMap<String, i32>,
+    /// Flags already set when the game starts.
+    #[serde(default)]
+    pub flags: Vec<String>,
+}
+
+/// How hard a starting scenario is, for the player choosing one. A label
+/// only: the scenario's overrides are what make it hard.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Difficulty {
+    Easy,
+    #[default]
+    Normal,
+    Hard,
+}
+
+impl Difficulty {
+    /// "Easy", "Normal" or "Hard".
+    pub fn label(self) -> &'static str {
+        match self {
+            Difficulty::Easy => "Easy",
+            Difficulty::Normal => "Normal",
+            Difficulty::Hard => "Hard",
+        }
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -563,6 +763,21 @@ impl std::error::Error for ContentError {}
 pub struct Content {
     pub world: World,
     pub dilemmas: Vec<Dilemma>,
+    /// Every starting scenario, in picker order.
+    pub scenarios: Vec<Scenario>,
+    /// The scenario applied to `world` (see [`Content::with_scenario`]).
+    /// `None` = `world.toml` as written.
+    pub scenario: Option<String>,
+    /// `history.toml`: how the history books remember a finished game
+    /// (see [`crate::legacy`]). Text only, so not part of the version.
+    pub history: crate::legacy::History,
+    /// `press.toml`: the papers that report each decision (see
+    /// [`crate::press`]). Text only, so not part of the version.
+    pub press: crate::press::Press,
+
+    /// `voices.toml`: what people in the street say after a decision
+    /// (see [`crate::voices`]). Text only, so not part of the version.
+    pub voices: crate::voices::Voices,
     dilemma_index: HashMap<String, usize>,
     meter_index: HashMap<String, MeterRef>,
     version: String,
@@ -597,7 +812,112 @@ impl Content {
                 dilemmas.push(d);
             }
         }
-        Ok(Self::from_parts(world, dilemmas))
+
+        let mut files = Vec::new();
+        collect_toml(&dir.join("scenarios"), &mut files).map_err(|e| ContentError {
+            file: dir.join("scenarios"),
+            message: e.to_string(),
+        })?;
+        files.sort();
+        let mut scenarios = Vec::new();
+        for f in files {
+            scenarios.push(parse_file::<Scenario>(&f)?);
+        }
+        let mut content = Self::from_parts(world, dilemmas);
+        content.set_scenarios(scenarios);
+        let history_path = dir.join("history.toml");
+        if history_path.is_file() {
+            content.history = parse_file(&history_path)?;
+        }
+        let press_path = dir.join("press.toml");
+        if press_path.is_file() {
+            content.press = parse_file(&press_path)?;
+            content.refresh_version();
+        }
+        let voices_path = dir.join("voices.toml");
+        if voices_path.is_file() {
+            content.voices = parse_file(&voices_path)?;
+        }
+        Ok(content)
+    }
+
+    /// Replace the scenario list (sorted into picker order). For tests and
+    /// loaders; the version fingerprint follows.
+    pub fn set_scenarios(&mut self, mut scenarios: Vec<Scenario>) {
+        scenarios.sort_by(|a, b| a.order.cmp(&b.order).then_with(|| a.id.cmp(&b.id)));
+        self.scenarios = scenarios;
+        self.refresh_version();
+    }
+
+    pub fn scenario_def(&self, id: &str) -> Option<&Scenario> {
+        self.scenarios.iter().find(|s| s.id == id)
+    }
+
+    /// The scenario in effect, if any.
+    pub fn active_scenario(&self) -> Option<&Scenario> {
+        self.scenario
+            .as_deref()
+            .and_then(|id| self.scenario_def(id))
+    }
+
+    /// This content with scenario `id` applied: its starting values, drift,
+    /// fail lines and minister confidence written into `world`. The result
+    /// has its own [`Content::version`], so saves and replays of a scenario
+    /// game only load into the same scenario. Overrides naming unknown
+    /// meters or ministers are ignored here; the validator reports them.
+    pub fn with_scenario(&self, id: &str) -> Option<Content> {
+        let sc = self.scenario_def(id)?.clone();
+        let mut world = self.world.clone();
+        for m in world.stats.iter_mut().chain(world.factions.iter_mut()) {
+            if let Some(&v) = sc.start.get(&m.id) {
+                m.start = v;
+            }
+            if let Some(&v) = sc.per_turn.get(&m.id) {
+                m.per_turn = v;
+            }
+            if let Some(&v) = sc.fail_below.get(&m.id) {
+                m.fail_below = Some(v);
+            }
+        }
+        for a in &mut world.advisors {
+            if let Some(&v) = sc.confidence.get(&a.id) {
+                a.confidence = v;
+            }
+        }
+        let mut out = Self::from_parts(world, self.dilemmas.clone());
+        out.scenarios = self.scenarios.clone();
+        out.history = self.history.clone();
+        out.press = self.press.clone();
+        out.voices = self.voices.clone();
+        out.scenario = Some(sc.id);
+        out.refresh_version();
+        Some(out)
+    }
+
+    /// Flags the active scenario sets at game start.
+    pub fn start_flags(&self) -> &[String] {
+        self.active_scenario()
+            .map(|s| s.flags.as_slice())
+            .unwrap_or(&[])
+    }
+
+    pub(crate) fn refresh_version(&mut self) {
+        self.version = fingerprint(
+            &self.world,
+            &self.dilemmas,
+            &self.scenarios,
+            self.scenario.as_deref(),
+        );
+        // The papers' slants steer the newsroom, so they count too.
+        if !self.press.paper.is_empty() {
+            let papers = serde_json::to_string(&self.press.paper).unwrap_or_default();
+            let mut hash = u64::from_str_radix(&self.version, 16).unwrap_or(0);
+            for b in papers.bytes() {
+                hash ^= u64::from(b);
+                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+            }
+            self.version = format!("{hash:016x}");
+        }
     }
 
     /// Build content from in-memory TOML strings (used by tests).
@@ -632,10 +952,15 @@ impl Content {
                 .entry(m.id.clone())
                 .or_insert(MeterRef::Faction(i));
         }
-        let version = fingerprint(&world, &dilemmas);
+        let version = fingerprint(&world, &dilemmas, &[], None);
         Self {
             world,
             dilemmas,
+            scenarios: Vec::new(),
+            scenario: None,
+            history: Default::default(),
+            press: Default::default(),
+            voices: Default::default(),
             dilemma_index,
             meter_index,
             version,
@@ -704,9 +1029,16 @@ fn collect_toml(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
 }
 
 /// FNV-1a (64-bit) over the canonical JSON of the world and every dilemma,
-/// sorted by id. Struct fields serialise in declaration order and all maps
-/// are `BTreeMap`s, so this is deterministic across runs and platforms.
-fn fingerprint(world: &World, dilemmas: &[Dilemma]) -> String {
+/// sorted by id, then the scenarios and the active one. Struct fields
+/// serialise in declaration order and all maps are `BTreeMap`s, so this is
+/// deterministic across runs and platforms. With no scenarios it hashes
+/// exactly what it did before scenarios existed.
+fn fingerprint(
+    world: &World,
+    dilemmas: &[Dilemma],
+    scenarios: &[Scenario],
+    active: Option<&str>,
+) -> String {
     let mut sorted: Vec<&Dilemma> = dilemmas.iter().collect();
     sorted.sort_by(|a, b| a.id.cmp(&b.id));
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
@@ -720,6 +1052,14 @@ fn fingerprint(world: &World, dilemmas: &[Dilemma]) -> String {
     for d in sorted {
         feed(&[0]);
         feed(serde_json::to_string(d).unwrap_or_default().as_bytes());
+    }
+    for s in scenarios {
+        feed(&[1]);
+        feed(serde_json::to_string(s).unwrap_or_default().as_bytes());
+    }
+    if let Some(id) = active {
+        feed(&[2]);
+        feed(id.as_bytes());
     }
     format!("{hash:016x}")
 }

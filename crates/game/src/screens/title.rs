@@ -1,11 +1,14 @@
 //! The title screen: an animated splash ("Press any key") that gives way to
 //! the main menu, both over the pixel-art parliament in `title_scene`.
+//! "Take the oath" leads to "Choose your start", where the player picks a
+//! starting scenario by how hard it is.
 
 use super::title_scene::{self, EMBER, GOLD, NIGHT, PARCHMENT, PLUM};
 use crate::LeaderApp;
 use crate::save::SaveSlot;
-use crate::style::{BAD, MUTED};
+use crate::style::{BAD, GOOD, MUTED};
 use eframe::egui::{self, Align2, Color32, FontId, Key, RichText, Sense, Vec2, pos2, vec2};
+use sim::Difficulty;
 use std::time::Duration;
 
 /// Seconds the splash takes to fade into the menu.
@@ -17,6 +20,8 @@ const SHOT_TIME: f64 = 6.0;
 enum MenuItem {
     Continue,
     NewGame,
+    HowToPlay,
+    Options,
     Quit,
 }
 
@@ -60,10 +65,22 @@ impl LeaderApp {
         if matches!(self.save_slot, SaveSlot::Ready(_)) {
             items.push(MenuItem::Continue);
         }
-        items.extend([MenuItem::NewGame, MenuItem::Quit]);
+        items.extend([
+            MenuItem::NewGame,
+            MenuItem::HowToPlay,
+            MenuItem::Options,
+            MenuItem::Quit,
+        ]);
         self.title.focus = self.title.focus.min(items.len() - 1);
 
+        if self.title.choosing {
+            self.start_screen(ui, &c, now, shot);
+            return;
+        }
+
         let mut chosen = None;
+        let mut store = false;
+        let menu_live = menu_live && !self.title.options && !self.title.how_to_play;
         if menu_live {
             ui.input(|i| {
                 if i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::S) {
@@ -129,13 +146,16 @@ impl LeaderApp {
                                 for (n, item) in items.iter().enumerate() {
                                     let label = match item {
                                         MenuItem::Continue => "Continue",
-                                        MenuItem::NewGame if items.len() == 3 => {
+                                        MenuItem::NewGame if items[0] == MenuItem::Continue => {
                                             "Take the oath (new game)"
                                         }
                                         MenuItem::NewGame => "Take the oath",
+                                        MenuItem::HowToPlay => "How to play",
+                                        MenuItem::Options => "Options",
                                         MenuItem::Quit => "Quit",
                                     };
-                                    let r = menu_button(ui, label, self.title.focus == n, t);
+                                    let w = ui.available_width();
+                                    let r = menu_button(ui, label, w, self.title.focus == n, t);
                                     if r.hovered() {
                                         self.title.focus = n;
                                     }
@@ -150,10 +170,14 @@ impl LeaderApp {
                                     ui.add_space(4.0);
                                 }
                                 ui.add_space(6.0);
-                                ui.checkbox(&mut self.view.hidden_stats, "Hidden stats")
+                                let hidden = ui
+                                    .checkbox(&mut self.view.hidden_stats, "Hidden stats")
                                     .on_hover_text(
                                         "Show how things feel (\"Treasury: strained\") instead of exact numbers",
                                     );
+                                if hidden.changed() {
+                                    store = true;
+                                }
                                 if let SaveSlot::Unusable(why) = &self.save_slot {
                                     ui.add_space(8.0);
                                     ui.label(RichText::new(why).color(BAD));
@@ -171,15 +195,225 @@ impl LeaderApp {
                 );
             });
 
+        if store {
+            self.store_settings();
+        }
+        if self.title.options {
+            let ctx = ui.ctx().clone();
+            let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
+            if self.options_window(&ctx) || escape {
+                self.title.options = false;
+                self.title.focus = items.len() - 2;
+            }
+        }
+
+        if self.title.how_to_play && self.how_to_play_window(ui.ctx()) {
+            self.title.how_to_play = false;
+        }
+
         match chosen {
             Some(MenuItem::Continue) => {
                 self.continue_game();
             }
-            Some(MenuItem::NewGame) => self.new_game(),
+            Some(MenuItem::NewGame) if c.scenarios.is_empty() => self.new_game(),
+            Some(MenuItem::NewGame) => self.title.choosing = true,
+            Some(MenuItem::HowToPlay) => self.title.how_to_play = true,
+            Some(MenuItem::Options) => {
+                self.options = Default::default();
+                self.title.options = true;
+            }
             Some(MenuItem::Quit) => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close),
             None => {}
         }
     }
+}
+
+impl LeaderApp {
+    /// "Choose your start": the screen after "Take the oath", one card per
+    /// starting scenario with how hard it is. Up/down picks, Enter begins,
+    /// Escape goes back to the menu.
+    fn start_screen(&mut self, ui: &mut egui::Ui, c: &sim::Content, now: f64, shot: bool) {
+        // Easiest first; ties keep the content's order.
+        let mut shown: Vec<usize> = (0..c.scenarios.len()).collect();
+        shown.sort_by_key(|&i| c.scenarios[i].difficulty);
+        let mut at = shown
+            .iter()
+            .position(|&i| i == self.title.scenario)
+            .unwrap_or(0);
+
+        let (mut begin, mut back) = (false, false);
+        ui.input(|i| {
+            if i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::S) {
+                at = (at + 1) % shown.len();
+            }
+            if i.key_pressed(Key::ArrowUp) || i.key_pressed(Key::W) {
+                at = (at + shown.len() - 1) % shown.len();
+            }
+            begin |= i.key_pressed(Key::Enter) || i.key_pressed(Key::Space);
+            back |= i.key_pressed(Key::Escape) || i.key_pressed(Key::Backspace);
+        });
+
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE)
+            .show(ui, |ui| {
+                let screen = ui.max_rect();
+                let t = now as f32;
+                let painter = &ui.painter().clone();
+                title_scene::draw(painter, screen, t, Vec2::ZERO);
+                painter.rect_filled(screen, 0.0, Color32::from_black_alpha(90));
+
+                let width = 560.0_f32.min(screen.width() - 32.0);
+                let left = screen.center().x - width / 2.0;
+                let top = screen.top() + (screen.height() * 0.08).max(16.0);
+                let panel = egui::Rect::from_min_size(pos2(left, top), vec2(width, 10.0));
+                ui.scope_builder(egui::UiBuilder::new().max_rect(panel), |ui| {
+                    panel_frame().show(ui, |ui| {
+                        ui.set_width(width - 40.0);
+                        ui.label(
+                            RichText::new("CHOOSE YOUR START")
+                                .font(FontId::proportional(26.0))
+                                .color(GOLD),
+                        );
+                        ui.label(
+                            RichText::new(
+                                "How hard should your first term be? This sets the Calder you inherit: \
+                                 the money in the bank, the mood on the streets and how far your \
+                                 cabinet trusts you. The rules stay the same.",
+                            )
+                            .color(PARCHMENT),
+                        );
+                        ui.add_space(12.0);
+                        for (n, &i) in shown.iter().enumerate() {
+                            let r = start_card(ui, &c.scenarios[i], at == n, t);
+                            if r.clicked() {
+                                at = n;
+                            }
+                            if r.double_clicked() {
+                                begin = true;
+                            }
+                            ui.add_space(8.0);
+                        }
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            let w = (ui.available_width() - 12.0) / 2.0;
+                            back |= menu_button(ui, "Back", w, false, t).clicked();
+                            ui.add_space(4.0);
+                            begin |= menu_button(ui, "Begin your term", w, true, t).clicked();
+                        });
+                        ui.label(
+                            RichText::new("Up/down to choose, Enter to begin, Esc to go back")
+                                .small()
+                                .color(MUTED),
+                        );
+                    });
+                });
+            });
+
+        self.title.scenario = shown.get(at).copied().unwrap_or(0);
+        if shot {
+            return;
+        }
+        if back {
+            self.title.choosing = false;
+        } else if begin {
+            self.title.choosing = false;
+            self.new_game();
+        }
+    }
+}
+
+fn panel_frame() -> egui::Frame {
+    egui::Frame::new()
+        .fill(Color32::from_rgba_unmultiplied(20, 15, 38, 230))
+        .stroke(egui::Stroke::new(2.0, fade(GOLD, 0.35)))
+        .inner_margin(20.0)
+        .shadow(egui::Shadow {
+            offset: [6, 6],
+            blur: 0,
+            spread: 0,
+            color: Color32::from_rgba_unmultiplied(0, 0, 0, 120),
+        })
+}
+
+/// One starting scenario: its name, a difficulty badge ("Hard" with three
+/// pips) and its description saying what makes it so.
+fn start_card(ui: &mut egui::Ui, sc: &sim::Scenario, focused: bool, t: f32) -> egui::Response {
+    let width = ui.available_width();
+    let pad = 14.0;
+    let desc = ui.painter().layout(
+        sc.description.clone(),
+        FontId::proportional(14.0),
+        PARCHMENT,
+        width - 2.0 * pad - 26.0,
+    );
+    let height = pad + 22.0 + 6.0 + desc.size().y + pad;
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, height), Sense::click());
+    let on = focused || resp.hovered();
+    let p = ui.painter();
+    let (fill, border) = if focused {
+        (Color32::from_rgb(58, 34, 80), GOLD)
+    } else if on {
+        (Color32::from_rgb(46, 30, 70), fade(GOLD, 0.6))
+    } else {
+        (Color32::from_rgb(36, 24, 58), Color32::from_rgb(74, 34, 87))
+    };
+    p.rect_filled(
+        rect.translate(vec2(4.0, 4.0)),
+        0.0,
+        Color32::from_black_alpha(140),
+    );
+    p.rect_filled(rect, 0.0, fill);
+    p.rect_stroke(
+        rect,
+        0.0,
+        egui::Stroke::new(2.0, border),
+        egui::StrokeKind::Inside,
+    );
+    let x = rect.left() + pad + 26.0;
+    if focused && (t * 2.5) as i32 % 2 == 0 {
+        let m = pos2(rect.left() + pad + 4.0, rect.top() + pad + 11.0);
+        p.rect_filled(egui::Rect::from_center_size(m, Vec2::splat(8.0)), 0.0, GOLD);
+    }
+    p.text(
+        pos2(x, rect.top() + pad),
+        Align2::LEFT_TOP,
+        &sc.name,
+        FontId::proportional(19.0),
+        if focused { GOLD } else { PARCHMENT },
+    );
+
+    // Badge: "HARD ■■■", right-aligned on the name's line.
+    let (pips, col) = match sc.difficulty {
+        Difficulty::Easy => (1, GOOD),
+        Difficulty::Normal => (2, GOLD),
+        Difficulty::Hard => (3, BAD),
+    };
+    let right = rect.right() - pad;
+    let mid = rect.top() + pad + 11.0;
+    for n in 0..3 {
+        let c = pos2(right - 5.0 - n as f32 * 14.0, mid);
+        let r = egui::Rect::from_center_size(c, Vec2::splat(10.0));
+        if 3 - n <= pips {
+            p.rect_filled(r, 0.0, col);
+        } else {
+            p.rect_stroke(
+                r,
+                0.0,
+                egui::Stroke::new(1.5, fade(col, 0.5)),
+                egui::StrokeKind::Inside,
+            );
+        }
+    }
+    p.text(
+        pos2(right - 46.0, mid),
+        Align2::RIGHT_CENTER,
+        sc.difficulty.label().to_uppercase(),
+        FontId::monospace(14.0),
+        col,
+    );
+
+    p.galley(pos2(x, rect.top() + pad + 28.0), desc, PARCHMENT);
+    resp.on_hover_text(format!("{} difficulty", sc.difficulty.label()))
 }
 
 /// The game title as a chunky outlined logo with a hard drop shadow,
@@ -241,8 +475,8 @@ fn shadowed(
 }
 
 /// A pixel-styled menu button that lifts and lights up when focused.
-fn menu_button(ui: &mut egui::Ui, text: &str, focused: bool, t: f32) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::click());
+fn menu_button(ui: &mut egui::Ui, text: &str, width: f32, focused: bool, t: f32) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, 44.0), Sense::click());
     let on = focused || resp.hovered();
     let rect = if on {
         rect.translate(vec2(6.0, -1.0))

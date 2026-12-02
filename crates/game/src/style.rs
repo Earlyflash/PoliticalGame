@@ -16,8 +16,6 @@ pub(crate) struct Palette {
     pub muted: Color32,
     pub echo: Color32,
     pub card: Color32,
-    /// An option row on a card: between `card` and `bubble`.
-    pub card_row: Color32,
     /// Body text: brighter than egui's default grey, for legibility.
     pub text: Color32,
     pub bubble: Color32,
@@ -35,6 +33,34 @@ pub(crate) struct Palette {
     pub wood: Color32,
     pub wood_dark: Color32,
     pub leather: Color32,
+    /// The dilemma folder and the option slips on the desk.
+    pub manila: Color32,
+    pub manila_dark: Color32,
+    /// Dark text on paper, and its green and red for good and bad changes.
+    pub ink: Color32,
+    pub ink_good: Color32,
+    pub ink_bad: Color32,
+    /// Red rubber-stamp ink.
+    pub stamp: Color32,
+    /// The chronicle notebook: its faint blue rules, red margin line and
+    /// the blue-black ink of the "because of" notes.
+    pub rule: Color32,
+    pub margin: Color32,
+    pub ink_echo: Color32,
+    /// The newspaper the report card is printed on, and its faded grey ink
+    /// for bylines and asides.
+    pub newsprint: Color32,
+    pub ink_faded: Color32,
+    /// Party colours on election charts: yours first, then the opposition
+    /// in content order (colours repeat past the end).
+    pub parties: [Color32; 5],
+    /// Street portraits (voices from the street): skin tones, hair and
+    /// clothes, mixed per person.
+    pub skin: [Color32; 5],
+    pub hair: [Color32; 5],
+    pub clothes: [Color32; 6],
+    /// The "worried" quote card, between good and bad ink.
+    pub ink_worried: Color32,
 }
 
 impl Palette {
@@ -45,7 +71,6 @@ impl Palette {
         muted: Color32::from_rgb(172, 174, 186),
         echo: Color32::from_rgb(150, 170, 220),
         card: Color32::from_rgb(34, 36, 44),
-        card_row: Color32::from_rgb(41, 44, 54),
         text: Color32::from_rgb(226, 226, 232),
         bubble: Color32::from_rgb(48, 51, 62),
         outline: Color32::from_rgb(28, 22, 34),
@@ -59,6 +84,47 @@ impl Palette {
         wood: Color32::from_rgb(122, 78, 48),
         wood_dark: Color32::from_rgb(84, 52, 34),
         leather: Color32::from_rgb(104, 40, 44),
+        manila: Color32::from_rgb(196, 160, 98),
+        manila_dark: Color32::from_rgb(142, 108, 62),
+        ink: Color32::from_rgb(40, 32, 30),
+        ink_good: Color32::from_rgb(30, 104, 52),
+        ink_bad: Color32::from_rgb(160, 40, 32),
+        stamp: Color32::from_rgb(178, 44, 40),
+        rule: Color32::from_rgb(176, 196, 214),
+        margin: Color32::from_rgb(214, 120, 110),
+        ink_echo: Color32::from_rgb(40, 66, 130),
+        newsprint: Color32::from_rgb(236, 231, 218),
+        ink_faded: Color32::from_rgb(96, 90, 86),
+        parties: [
+            Color32::from_rgb(247, 196, 106),
+            Color32::from_rgb(214, 96, 110),
+            Color32::from_rgb(96, 150, 220),
+            Color32::from_rgb(150, 176, 78),
+            Color32::from_rgb(110, 206, 176),
+        ],
+        skin: [
+            Color32::from_rgb(246, 214, 182),
+            Color32::from_rgb(226, 178, 138),
+            Color32::from_rgb(190, 134, 94),
+            Color32::from_rgb(142, 94, 62),
+            Color32::from_rgb(98, 64, 44),
+        ],
+        hair: [
+            Color32::from_rgb(40, 30, 28),
+            Color32::from_rgb(96, 60, 34),
+            Color32::from_rgb(196, 150, 80),
+            Color32::from_rgb(150, 60, 34),
+            Color32::from_rgb(176, 176, 180),
+        ],
+        clothes: [
+            Color32::from_rgb(64, 96, 150),
+            Color32::from_rgb(104, 40, 44),
+            Color32::from_rgb(70, 110, 72),
+            Color32::from_rgb(196, 160, 98),
+            Color32::from_rgb(92, 84, 110),
+            Color32::from_rgb(178, 96, 60),
+        ],
+        ink_worried: Color32::from_rgb(150, 100, 20),
     };
 
     /// Hook for the colourblind option (#63): good/bad become blue/orange,
@@ -68,6 +134,8 @@ impl Palette {
     pub(crate) const COLOURBLIND: Palette = Palette {
         good: Color32::from_rgb(90, 160, 230),
         bad: Color32::from_rgb(235, 150, 50),
+        ink_good: Color32::from_rgb(30, 84, 160),
+        ink_bad: Color32::from_rgb(160, 84, 10),
         ..Palette::STANDARD
     };
 }
@@ -82,7 +150,6 @@ pub(crate) const MUTED: Color32 = PALETTE.muted;
 pub(crate) const ECHO: Color32 = PALETTE.echo;
 pub(crate) const CARD: Color32 = PALETTE.card;
 pub(crate) const BUBBLE: Color32 = PALETTE.bubble;
-pub(crate) const CARD_ROW: Color32 = PALETTE.card_row;
 
 pub(crate) fn setup_style(ctx: &egui::Context) {
     let mut v = egui::Visuals::dark();

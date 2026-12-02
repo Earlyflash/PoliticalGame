@@ -4,7 +4,8 @@ use super::game_over::game_over_card;
 use super::office_scene;
 use crate::style::{ACCENT, BAD, GOOD};
 use crate::widgets::{
-    CARD_WIDTH, DILEMMA_WIDTH, YOUR_MARK, dilemma_card, log_panel, meters_panel, report_card,
+    CARD_WIDTH, DILEMMA_WIDTH, Decision, Outlook, View, YOUR_MARK, dilemma_card, log_panel,
+    meters_panel, notebook_frame, polls_section, press_section, report_card, swingometer,
     vote_word,
 };
 use crate::{LeaderApp, Screen};
@@ -36,31 +37,64 @@ impl LeaderApp {
                     .size(16.0),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.checkbox(&mut self.view.classic, "Classic")
+                        .on_hover_text(
+                            "Plain panels instead of the office, folder, notebook and gauges",
+                        );
                     ui.checkbox(&mut self.view.chronicle, "Chronicle")
                         .on_hover_text("Show the log of past events on the right");
                     ui.checkbox(&mut self.view.hidden_stats, "Hidden stats")
                         .on_hover_text("Words and rough bars instead of exact numbers");
                     ui.checkbox(&mut self.view.estimates, "Advisor estimates");
                     ui.separator();
+                    // Right to left: the words, then the swingometer.
                     let now = game.projected_election(0.0);
-                    let color = if now.won { GOOD } else { BAD };
-                    let (text, why) = if self.view.hidden_stats {
-                        (format!("Re-election: {}", vote_word(game)), String::new())
+                    let outlook = Outlook::of(game);
+                    let hidden = self.view.hidden_stats;
+                    let (reading, needle) = if hidden {
+                        let word = vote_word(game);
+                        let needle = match word {
+                            "ahead" => 0.8,
+                            "behind" => 0.2,
+                            _ => 0.5,
+                        };
+                        (word.to_string(), needle)
                     } else {
-                        (
-                            format!(
-                                "Projected vote {:.1}% · {} of {} seats",
-                                now.yours().votes,
-                                now.yours().seats,
-                                now.total_seats
-                            ),
-                            now.explain(&game.content).join("\n"),
-                        )
+                        (format!("{:.0}%", outlook.chance), outlook.needle())
                     };
-                    let label = ui.label(RichText::new(text).size(16.0).color(color));
-                    if !why.is_empty() {
-                        label.on_hover_text(why);
+                    let color = if outlook.chance >= 50.0 { GOOD } else { BAD };
+                    let mut why = vec![if hidden {
+                        "Whether you would keep office if the country voted now, \
+                         allowing for how far the vote could still swing."
+                            .to_string()
+                    } else {
+                        format!(
+                            "{:.0}% chance of keeping office: the share of swings up to \
+                             {:.0} points either way (the campaign plus {} {} still to \
+                             play) in which you could govern. The needle shows {} seats \
+                             against the {} needed; the line at the top is a majority.",
+                            outlook.chance,
+                            outlook.spread,
+                            outlook.turns_left,
+                            plural_turns(&cfg.turn_label, outlook.turns_left),
+                            outlook.seats,
+                            outlook.majority
+                        )
+                    }];
+                    if !hidden {
+                        why.push(String::new());
+                        why.push(format!(
+                            "If the election were held now: {:.1}% of the vote.",
+                            now.yours().votes
+                        ));
+                        why.extend(now.explain(&game.content));
                     }
+                    let why = why.join("\n");
+                    ui.label(RichText::new(reading).size(16.0).strong().color(color))
+                        .on_hover_text(&why);
+                    swingometer(ui, needle).on_hover_text(&why);
+                    ui.label(RichText::new("Re-election chance").size(16.0))
+                        .on_hover_text(&why);
                     ui.separator();
                     // Spell it out on the first turn; after that the mark is enough.
                     let party = &content.world.election.party;
@@ -76,41 +110,64 @@ impl LeaderApp {
             ui.add_space(6.0);
         });
 
-        let view = self.view;
-        let poll = egui::Panel::left("meters")
+        let view = View {
+            // Countdowns stop while the game is paused, the phone is up or
+            // you are leafing through the in-tray.
+            paused: self.pause.open || self.view.phone || self.view.tray,
+            ..self.view
+        };
+        if egui::Panel::left("meters")
             .exact_size(250.0)
-            .show(ui, |ui| meters_panel(ui, game, view.hidden_stats))
-            .inner;
-        // Polls take no turn; save straight away so a reload can't reroll.
-        let polled = poll.is_some_and(|tier| game.commission_poll(&tier).is_ok());
+            .show(ui, |ui| {
+                meters_panel(ui, game, view.hidden_stats, view.classic)
+            })
+            .inner
+        {
+            self.view.phone = !self.view.phone;
+        }
 
         if view.chronicle {
-            egui::Panel::right("log")
-                .exact_size(280.0)
-                .show(ui, |ui| log_panel(ui, game, view.hidden_stats));
+            let mut panel = egui::Panel::right("log").exact_size(280.0);
+            if !view.classic {
+                panel = panel.frame(notebook_frame());
+            }
+            panel.show(ui, |ui| {
+                log_panel(ui, game, view.hidden_stats, !view.classic)
+            });
         }
 
         let portraits = &mut self.portraits;
         let mut next: Option<Screen> = None;
+        let mut phone = egui::Rect::NOTHING;
+        let mut tray = egui::Rect::NOTHING;
         egui::CentralPanel::default().show(ui, |ui| {
             // The dilemma card is wider than the report and game-over cards.
             let card = match self.screen {
                 Screen::Playing => DILEMMA_WIDTH,
                 _ => CARD_WIDTH,
             };
-            office_scene::draw(ui.painter(), ui.clip_rect(), card);
+            // The classic layout has no office, so no phone to pick up.
+            if !view.classic {
+                let desk =
+                    office_scene::draw(ui.painter(), ui.clip_rect(), card, game.in_tray().len());
+                phone = desk.phone;
+                tray = desk.tray;
+            }
             egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.add_space(10.0);
                 match &self.screen {
                     Screen::Playing => {
-                        if let Some(choice) = dilemma_card(ui, game, portraits, view)
-                            && let Ok(report) = game.choose(choice)
-                        {
+                        let decided = dilemma_card(ui, game, portraits, view).map(|d| match d {
+                            Decision::Choose(i) => game.choose(i),
+                            Decision::Defer => game.defer(),
+                            Decision::TimeOut => game.time_out(),
+                        });
+                        if let Some(Ok(report)) = decided {
                             next = Some(Screen::Report(Box::new(report)));
                         }
                     }
                     Screen::Report(report) => {
-                        if report_card(ui, game, portraits, report, view.hidden_stats) {
+                        if report_card(ui, game, portraits, report, view.hidden_stats, view.still) {
                             next = Some(if game.is_over() {
                                 Screen::Over
                             } else {
@@ -124,8 +181,86 @@ impl LeaderApp {
                     _ => {}
                 }
             });
+            // Registered after the card so it wins where the card's edge
+            // overlaps the handset; only the part you can see matters.
+            if phone.is_positive() {
+                let line = ui
+                    .interact(phone, egui::Id::unique("desk-phone"), egui::Sense::click())
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text("Ring the pollsters or the papers");
+                if line.hovered() {
+                    office_scene::highlight(ui.painter(), phone);
+                }
+                if line.clicked() {
+                    self.view.phone = !self.view.phone;
+                }
+            }
+            if tray.is_positive() {
+                let waiting = game.in_tray().len();
+                let hover = match waiting {
+                    0 => "The in-tray: nothing put off".to_string(),
+                    1 => "The in-tray: 1 paper you slept on".to_string(),
+                    n => format!("The in-tray: {n} papers you slept on"),
+                };
+                let tray_line = ui
+                    .interact(tray, egui::Id::unique("desk-tray"), egui::Sense::click())
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text(hover);
+                if tray_line.hovered() {
+                    office_scene::highlight(ui.painter(), tray);
+                }
+                if tray_line.clicked() {
+                    self.view.tray = !self.view.tray;
+                }
+            }
         });
-        if polled && next.is_none() {
+        // Without the desk (classic layout) the window opens by the meters.
+        let anchor = if phone.is_positive() {
+            phone.left_top() + egui::vec2(0.0, -8.0)
+        } else {
+            ui.ctx().content_rect().left_bottom() + egui::vec2(260.0, -24.0)
+        };
+
+        // The pollsters' line: commission a poll and read the latest one.
+        let mut open = self.view.phone;
+        let mut asked = None;
+        let mut pressed = None;
+        egui::Window::new("The phone")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .default_width(260.0)
+            .pivot(egui::Align2::LEFT_BOTTOM)
+            .default_pos(anchor)
+            .show(ui.ctx(), |ui| {
+                asked = polls_section(ui, game);
+                // Between dilemmas only: a move is made before the decision.
+                if matches!(self.screen, Screen::Playing) {
+                    ui.separator();
+                    pressed = press_section(ui, game);
+                }
+            });
+        self.view.phone = open;
+
+        // The in-tray: what you put off, and when it lands on the desk again.
+        if tray.is_positive() {
+            let mut open = self.view.tray;
+            egui::Window::new("The in-tray")
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(false)
+                .default_width(260.0)
+                .pivot(egui::Align2::RIGHT_BOTTOM)
+                .default_pos(tray.right_top() + egui::vec2(0.0, -8.0))
+                .show(ui.ctx(), |ui| in_tray_section(ui, game));
+            self.view.tray = open;
+        } else {
+            self.view.tray = false;
+        }
+        // Polls take no turn; save straight away so a reload can't reroll.
+        let polled = asked.is_some_and(|tier| game.commission_poll(&tier).is_ok());
+        let moved = pressed.is_some_and(|(m, p)| game.press_move(&m, &p).is_ok());
+        if (polled || moved) && next.is_none() {
             self.autosave();
         }
         if let Some(s) = next {
@@ -138,4 +273,34 @@ impl LeaderApp {
             }
         }
     }
+}
+
+/// The in-tray window's contents: each put-off dilemma and when it is back.
+fn in_tray_section(ui: &mut egui::Ui, game: &sim::Game) {
+    let tray = game.in_tray();
+    if tray.is_empty() {
+        ui.label("Nothing here. Papers you sleep on wait in this tray until they come back.");
+        return;
+    }
+    ui.label(
+        "Papers you slept on. Each comes back with its losses grown, and can't be put off again.",
+    );
+    ui.add_space(4.0);
+    let label = &game.content.world.game.turn_label;
+    for (d, due) in tray {
+        let when = match due.saturating_sub(game.state.turn) {
+            0 => "back any time now".to_string(),
+            n => format!("back in {n} {}", plural_turns(label, n)),
+        };
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(&d.title).strong());
+            ui.label(RichText::new(format!("({when})")).weak());
+        });
+    }
+}
+
+/// "quarter" or "quarters" from the content's turn label.
+fn plural_turns(label: &str, n: u32) -> String {
+    let word = label.to_lowercase();
+    if n == 1 { word } else { format!("{word}s") }
 }

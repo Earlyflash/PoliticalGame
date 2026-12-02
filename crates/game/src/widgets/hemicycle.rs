@@ -1,0 +1,376 @@
+//! Election night's seat chart: the chamber as a hemicycle of dots, one per
+//! seat, filling in as results declare, with the majority line through the
+//! top of the arc and a legend of seats underneath.
+
+use super::YOUR_MARK;
+use crate::style::{GOOD, MUTED, PALETTE};
+use eframe::egui::{self, Color32, Pos2, RichText, Sense, Stroke, Vec2};
+use sim::Game;
+use sim::election::{Count, PartyResult, YOUR_PARTY};
+use sim::game::ElectionResult;
+use std::f32::consts::PI;
+
+/// Seconds for the chamber to fill.
+const FILL_SECS: f64 = 4.0;
+/// Inner radius of the arc, as a fraction of the outer.
+const INNER: f32 = 0.38;
+
+/// Fix how much of the count is shown (0 = nothing declared, 1 = all), for
+/// screenshots. Without it the chart animates and a click skips to the end.
+pub(crate) fn fix_seat_progress(ctx: &egui::Context, progress: f32) {
+    ctx.data_mut(|m| m.insert_temp(fixed_key(), progress.clamp(0.0, 1.0)));
+}
+
+fn fixed_key() -> egui::Id {
+    egui::Id::unique("seat_chart_fixed_progress")
+}
+
+/// Seat positions in unit coordinates: x in -1..1 (left to right), y in
+/// 0..1 (up from the floor of the arc). Ordered so that filling them in turn
+/// sweeps the chamber from left to right.
+pub(crate) fn seat_layout(seats: u32) -> Vec<(f32, f32)> {
+    if seats == 0 {
+        return Vec::new();
+    }
+    let rows = rows_for(seats);
+    let radii: Vec<f32> = (0..rows)
+        .map(|i| {
+            if rows == 1 {
+                1.0
+            } else {
+                INNER + (1.0 - INNER) * i as f32 / (rows - 1) as f32
+            }
+        })
+        .collect();
+    // Seats per row in proportion to the row's length; the rounding
+    // remainder goes to the outer rows, which have the most room.
+    let total_r: f32 = radii.iter().sum();
+    let mut per_row: Vec<u32> = radii
+        .iter()
+        .map(|r| ((seats as f32 * r / total_r).floor() as u32).max(1))
+        .collect();
+    let mut placed: u32 = per_row.iter().sum();
+    let mut i = rows as usize;
+    while placed < seats {
+        i = if i == 0 { rows as usize - 1 } else { i - 1 };
+        per_row[i] += 1;
+        placed += 1;
+    }
+    while placed > seats {
+        i = if i == 0 { rows as usize - 1 } else { i - 1 };
+        if per_row[i] > 1 {
+            per_row[i] -= 1;
+            placed -= 1;
+        }
+    }
+    // (angle, radius): angle runs from PI on the left to 0 on the right.
+    let mut pts: Vec<(f32, f32)> = Vec::with_capacity(seats as usize);
+    for (r, &n) in radii.iter().zip(&per_row) {
+        for j in 0..n {
+            let a = if n == 1 {
+                PI / 2.0
+            } else {
+                PI * (1.0 - j as f32 / (n - 1) as f32)
+            };
+            pts.push((a, *r));
+        }
+    }
+    pts.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1)));
+    pts.into_iter()
+        .map(|(a, r)| (r * a.cos(), (r * a.sin()).max(0.0)))
+        .collect()
+}
+
+/// Enough rows that neighbouring dots in a row are about as far apart as
+/// the rows are.
+fn rows_for(seats: u32) -> u32 {
+    let mut rows = 1;
+    loop {
+        let dr = if rows == 1 {
+            1.0
+        } else {
+            (1.0 - INNER) / (rows - 1) as f32
+        };
+        let total_r = rows as f32 * (1.0 + INNER) / 2.0;
+        let spacing = PI * total_r / seats as f32;
+        if spacing >= dr * 0.9 || rows >= 20 {
+            return rows;
+        }
+        rows += 1;
+    }
+}
+
+/// Parties in the order they sit: yours, then your partners, then the
+/// opposition by seats. The government's block then reaches across the
+/// majority line exactly when it has a majority.
+fn seating_order(count: &Count) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..count.parties.len()).collect();
+    let rank = |p: &PartyResult| {
+        if p.id == YOUR_PARTY {
+            0
+        } else if count.coalition.contains(&p.id) {
+            1
+        } else {
+            2
+        }
+    };
+    order.sort_by(|&a, &b| {
+        let (pa, pb) = (&count.parties[a], &count.parties[b]);
+        rank(pa)
+            .cmp(&rank(pb))
+            .then(pb.seats.cmp(&pa.seats))
+            .then(a.cmp(&b))
+    });
+    order
+}
+
+pub(super) fn party_colour(index: usize) -> Color32 {
+    PALETTE.parties[index % PALETTE.parties.len()]
+}
+
+/// How far the count has got, 0..1. Starts the clock the first time this
+/// election is shown; a click on the chart skips to the end.
+pub(super) fn progress(ui: &egui::Ui, el: &ElectionResult, clicked: bool) -> f32 {
+    if let Some(p) = ui.ctx().data(|m| m.get_temp::<f32>(fixed_key())) {
+        return p;
+    }
+    let key = egui::Id::unique(("seat_chart_start", el.term));
+    let now = ui.input(|i| i.time);
+    let start = ui.ctx().data_mut(|m| *m.get_temp_mut_or(key, now));
+    if clicked {
+        ui.ctx()
+            .data_mut(|m| m.insert_temp(key, now - FILL_SECS - 1.0));
+        return 1.0;
+    }
+    let t = ((now - start) / FILL_SECS).clamp(0.0, 1.0) as f32;
+    if t < 1.0 {
+        ui.ctx().request_repaint();
+    }
+    // Ease out: results pour in, then the last few seats trickle.
+    1.0 - (1.0 - t).powi(2)
+}
+
+/// Seats declared so far for a party with `seats`, at `progress`.
+fn declared(seats: u32, progress: f32) -> u32 {
+    ((seats as f32 * progress).floor() as u32).min(seats)
+}
+
+/// Title, chamber and legend for an election result.
+pub(crate) fn seat_chart(ui: &mut egui::Ui, game: &Game, el: &ElectionResult, count: &Count) {
+    let country = &game.content.world.game.country;
+    let place = country
+        .trim_start_matches("the ")
+        .trim_start_matches("Republic of ");
+    ui.label(
+        RichText::new(format!("{place} general election: result"))
+            .size(20.0)
+            .strong(),
+    );
+    ui.label(
+        RichText::new(format!(
+            "{} seats, {} for a majority",
+            count.total_seats, count.majority
+        ))
+        .color(MUTED),
+    );
+    ui.add_space(6.0);
+
+    let width = ui.available_width().min(560.0);
+    let height = width * 0.5 + 34.0;
+    let (rect, resp) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::click());
+    let shown = progress(ui, el, resp.clicked());
+    if shown < 1.0 {
+        resp.on_hover_text("Click to skip to the final result");
+    }
+
+    let order = seating_order(count);
+    let layout = seat_layout(count.total_seats);
+    let radius = width / 2.0 - 8.0;
+    let centre = Pos2::new(rect.center().x, rect.bottom() - 12.0);
+    let rows = rows_for(count.total_seats).max(2);
+    let dot = (radius * (1.0 - INNER) / (rows - 1) as f32 * 0.36).clamp(2.0, 8.0);
+    let painter = ui.painter_at(rect);
+
+    // Majority line: straight up through the top of the arc.
+    let top = Pos2::new(centre.x, centre.y - radius - dot - 14.0);
+    painter.line_segment(
+        [Pos2::new(centre.x, centre.y - radius * INNER + dot), top],
+        Stroke::new(2.0, PALETTE.parchment.gamma_multiply(0.7)),
+    );
+    painter.text(
+        top + Vec2::new(4.0, 0.0),
+        egui::Align2::LEFT_TOP,
+        count.majority.to_string(),
+        egui::FontId::proportional(13.0),
+        PALETTE.parchment,
+    );
+
+    let mut seat = 0usize;
+    for &pi in &order {
+        let p = &count.parties[pi];
+        let ours = p.id == YOUR_PARTY || count.coalition.contains(&p.id);
+        let lit = declared(p.seats, shown);
+        for k in 0..p.seats {
+            let Some(&(x, y)) = layout.get(seat) else {
+                break;
+            };
+            seat += 1;
+            let pos = Pos2::new(centre.x + x * radius, centre.y - y * radius);
+            if k < lit {
+                painter.circle_filled(pos, dot, party_colour(pi));
+                let rim = if ours {
+                    Stroke::new(1.5, Color32::WHITE)
+                } else {
+                    Stroke::new(1.0, PALETTE.outline)
+                };
+                painter.circle_stroke(pos, dot, rim);
+            } else {
+                painter.circle_stroke(pos, dot, Stroke::new(1.0, MUTED.gamma_multiply(0.35)));
+            }
+        }
+    }
+
+    // Running tally in the bowl of the arc.
+    let declared_total: u32 = count.parties.iter().map(|p| declared(p.seats, shown)).sum();
+    let govt: u32 = order
+        .iter()
+        .map(|&i| &count.parties[i])
+        .filter(|p| p.id == YOUR_PARTY || count.coalition.contains(&p.id))
+        .map(|p| declared(p.seats, shown))
+        .sum();
+    let tally = if shown < 1.0 {
+        format!("{declared_total} of {} declared", count.total_seats)
+    } else if count.coalition.is_empty() {
+        format!("Your party: {govt}")
+    } else {
+        format!("Your coalition: {govt}")
+    };
+    painter.text(
+        Pos2::new(centre.x, centre.y - 4.0),
+        egui::Align2::CENTER_BOTTOM,
+        tally,
+        egui::FontId::proportional(16.0),
+        if shown >= 1.0 && govt >= count.majority {
+            GOOD
+        } else {
+            PALETTE.text
+        },
+    );
+
+    ui.add_space(8.0);
+    legend(ui, game, el, count, &order, shown);
+}
+
+/// One row per party: colour, name, votes, seats and change since the last
+/// election.
+fn legend(
+    ui: &mut egui::Ui,
+    game: &Game,
+    el: &ElectionResult,
+    count: &Count,
+    order: &[usize],
+    shown: f32,
+) {
+    let before = previous_count(game, el);
+    egui::Grid::new(("seat_legend", el.term))
+        .num_columns(5)
+        .spacing([16.0, 3.0])
+        .show(ui, |ui| {
+            for &i in order {
+                let p = &count.parties[i];
+                let yours = p.id == YOUR_PARTY;
+                let partner = count.coalition.contains(&p.id);
+                let (rect, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+                ui.painter()
+                    .rect_filled(rect.shrink(1.0), 2.0, party_colour(i));
+                let name = if yours {
+                    format!("{YOUR_MARK} {} (your party)", p.name)
+                } else if partner {
+                    format!("{} (partner)", p.name)
+                } else {
+                    p.name.clone()
+                };
+                let color = if yours || partner { GOOD } else { PALETTE.text };
+                let cell = |text: String| {
+                    let t = RichText::new(text).color(color);
+                    if yours { t.strong() } else { t }
+                };
+                ui.label(cell(name));
+                ui.label(cell(format!("{:.1}%", p.votes)));
+                ui.label(cell(format!("{} seats", declared(p.seats, shown))));
+                let change = before
+                    .and_then(|c| c.parties.iter().find(|q| q.id == p.id))
+                    .map(|q| p.seats as i32 - q.seats as i32);
+                let text = match change {
+                    _ if shown < 1.0 => String::new(),
+                    Some(0) => "no change".into(),
+                    Some(d) => format!("{d:+}"),
+                    None => String::new(),
+                };
+                ui.label(RichText::new(text).color(MUTED));
+                ui.end_row();
+            }
+        });
+    if shown >= 1.0 {
+        let govt = count.coalition_seats();
+        let (text, color) = if count.won {
+            (
+                format!(
+                    "Government: {govt} seats, {} more than the {} needed.",
+                    govt - count.majority,
+                    count.majority
+                ),
+                GOOD,
+            )
+        } else {
+            (
+                format!(
+                    "Short of a majority: {govt} seats against the {} needed.",
+                    count.majority
+                ),
+                crate::style::BAD,
+            )
+        };
+        ui.add_space(4.0);
+        ui.label(RichText::new(text).color(color));
+    }
+}
+
+/// The count of the election before `el`, if there was one.
+fn previous_count<'a>(game: &'a Game, el: &ElectionResult) -> Option<&'a Count> {
+    game.state
+        .elections
+        .iter()
+        .rfind(|e| e.term < el.term)
+        .and_then(|e| e.count.as_ref())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layout_has_one_spot_per_seat_swept_left_to_right() {
+        for seats in [1, 7, 50, 151, 300] {
+            let l = seat_layout(seats);
+            assert_eq!(l.len(), seats as usize, "{seats} seats");
+            for w in l.windows(2) {
+                let (a, b) = (w[0].1.atan2(w[0].0), w[1].1.atan2(w[1].0));
+                assert!(a >= b - 1e-4, "angles should fall left to right");
+            }
+            assert!(
+                l.iter()
+                    .all(|&(x, y)| y >= -1e-4 && x.hypot(y) <= 1.0 + 1e-4)
+            );
+        }
+    }
+
+    #[test]
+    fn majority_seat_sits_at_the_top_of_the_arc() {
+        // With 151 seats, seat 76 (index 75) is the middle one.
+        let l = seat_layout(151);
+        let (x, _) = l[75];
+        assert!(x.abs() < 0.15, "seat 76 at x = {x}");
+    }
+}

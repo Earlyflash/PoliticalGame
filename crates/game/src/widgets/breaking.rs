@@ -1,0 +1,203 @@
+//! Breaking news: an urgent dilemma arrives as a newspaper that spins onto
+//! the desk, and a countdown bar runs under it. When the bar empties the
+//! game takes the dilemma's default option ([`sim::Game::time_out`]).
+//!
+//! The sim has no clock. The countdown lives here, in egui memory, and only
+//! runs while the game is in front of the player (not while paused or on
+//! the phone to the pollsters). The "Countdown timers" option turns it off.
+
+use super::View;
+use crate::style::{MUTED, PALETTE};
+use eframe::egui::{self, Color32, FontId, Pos2, Rect, Shape, Stroke, Vec2};
+use eframe::egui::{epaint::TextShape, vec2};
+use sim::Game;
+
+/// How long the newspaper takes to spin in, in seconds.
+const SPIN: f32 = 0.8;
+/// Height of the landed newspaper.
+const PAPER_H: f32 = 74.0;
+
+/// Draws the newspaper and the countdown for an urgent dilemma. Returns true
+/// once time has run out. Does nothing for an ordinary dilemma.
+pub(crate) fn breaking_news(ui: &mut egui::Ui, game: &Game, view: View) -> bool {
+    let (Some(d), Some(u)) = (game.current_dilemma(), game.urgent()) else {
+        return false;
+    };
+    let key = egui::Id::unique(("urgent-clock", d.id.as_str(), game.state.turn));
+    let dt = ui.ctx().input(|i| i.stable_dt).min(0.1);
+    // Screenshots skip the spin and show the paper already landed.
+    let start = if view.still { SPIN } else { 0.0 };
+    let mut elapsed: f32 = ui.data(|m| m.get_temp(key)).unwrap_or(start);
+    // The spin-in always plays; the countdown only when timers are on.
+    let running = !view.paused && (elapsed < SPIN || !view.no_timers);
+    if running {
+        elapsed += dt;
+        ui.data_mut(|m| m.insert_temp(key, elapsed));
+        ui.ctx().request_repaint();
+    }
+
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(vec2(width, PAPER_H), egui::Sense::hover());
+    let t = (elapsed / SPIN).clamp(0.0, 1.0);
+    if t < 1.0 {
+        // Fly in from the middle of the screen, spinning, growing as it comes.
+        let ease = 1.0 - (1.0 - t).powi(3);
+        let screen = ui.ctx().content_rect();
+        let centre = screen.center().lerp(rect.center(), ease);
+        let scale = 0.25 + 0.75 * ease;
+        let angle = (1.0 - ease) * std::f32::consts::TAU * 1.5 - 0.03;
+        let painter = ui
+            .ctx()
+            .layer_painter(egui::LayerId::new(egui::Order::Foreground, key));
+        newspaper(
+            &painter,
+            centre,
+            rect.size() * scale,
+            angle,
+            &d.title,
+            scale,
+        );
+    } else {
+        newspaper(
+            ui.painter(),
+            rect.center(),
+            rect.size(),
+            -0.03,
+            &d.title,
+            1.0,
+        );
+    }
+    ui.add_space(8.0);
+
+    if view.no_timers {
+        return false;
+    }
+    let total = u.seconds as f32;
+    let left = (total - (elapsed - SPIN).max(0.0)).max(0.0);
+    countdown(ui, game, left / total, left);
+    left <= 0.0
+}
+
+/// A newspaper front page centred on `c`, turned by `angle` radians.
+fn newspaper(painter: &egui::Painter, c: Pos2, size: Vec2, angle: f32, headline: &str, k: f32) {
+    let rot = egui::emath::Rot2::from_angle(angle);
+    let at = |x: f32, y: f32| c + rot * vec2(x, y);
+    let (hw, hh) = (size.x / 2.0, size.y / 2.0);
+    let corners = |dx: f32, dy: f32, w: f32, h: f32| {
+        vec![
+            at(-w + dx, -h + dy),
+            at(w + dx, -h + dy),
+            at(w + dx, h + dy),
+            at(-w + dx, h + dy),
+        ]
+    };
+    painter.add(Shape::convex_polygon(
+        corners(5.0 * k, 5.0 * k, hw, hh),
+        Color32::from_black_alpha(120),
+        Stroke::NONE,
+    ));
+    painter.add(Shape::convex_polygon(
+        corners(0.0, 0.0, hw, hh),
+        PALETTE.parchment,
+        Stroke::new(2.0 * k, PALETTE.ink),
+    ));
+    // Masthead band and column rules.
+    painter.add(Shape::convex_polygon(
+        corners(0.0, -hh + 11.0 * k, hw - 4.0 * k, 7.0 * k),
+        PALETTE.ink,
+        Stroke::NONE,
+    ));
+    for y in [hh - 14.0 * k, hh - 8.0 * k] {
+        painter.line_segment(
+            [at(-hw + 10.0 * k, y), at(hw - 10.0 * k, y)],
+            Stroke::new(1.5 * k, PALETTE.ink.gamma_multiply(0.35)),
+        );
+    }
+    text(
+        painter,
+        at(0.0, -hh + 11.0 * k),
+        angle,
+        "THE CALDER EVENING COURIER · LATE EDITION",
+        FontId::monospace(10.0 * k),
+        PALETTE.parchment,
+        true,
+    );
+    text(
+        painter,
+        at(-hw + 14.0 * k, 6.0 * k),
+        angle,
+        "BREAKING",
+        FontId::monospace(22.0 * k),
+        PALETTE.stamp,
+        false,
+    );
+    text(
+        painter,
+        at(-hw + 140.0 * k, 6.0 * k),
+        angle,
+        &headline.to_uppercase(),
+        FontId::monospace(20.0 * k),
+        PALETTE.ink,
+        false,
+    );
+}
+
+/// Paints `s` turned by `angle`, centred on `pos` or with its left-centre
+/// there.
+fn text(
+    painter: &egui::Painter,
+    pos: Pos2,
+    angle: f32,
+    s: &str,
+    font: FontId,
+    color: Color32,
+    centred: bool,
+) {
+    let galley = painter.layout_no_wrap(s.to_owned(), font, color);
+    let size = galley.size();
+    let offset = if centred {
+        vec2(-size.x / 2.0, -size.y / 2.0)
+    } else {
+        vec2(0.0, -size.y / 2.0)
+    };
+    let corner = pos + egui::emath::Rot2::from_angle(angle) * offset;
+    painter.add(TextShape::new(corner, galley, color).with_angle(angle));
+}
+
+/// The countdown bar: full at the start, empty when events decide.
+fn countdown(ui: &mut egui::Ui, game: &Game, frac: f32, left: f32) {
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(vec2(width, 14.0), egui::Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, 0.0, PALETTE.ink.gamma_multiply(0.5));
+    let fill = if frac > 0.5 {
+        PALETTE.gold
+    } else if frac > 0.2 {
+        PALETTE.ember
+    } else {
+        PALETTE.bad
+    };
+    let bar = Rect::from_min_size(rect.min, vec2(rect.width() * frac.clamp(0.0, 1.0), 14.0));
+    p.rect_filled(bar, 0.0, fill);
+    p.rect_stroke(
+        rect,
+        0.0,
+        Stroke::new(1.5, PALETTE.ink),
+        egui::StrokeKind::Inside,
+    );
+    let fallback = game
+        .urgent()
+        .and_then(|u| u.default_option.checked_sub(1))
+        .and_then(|i| game.current_dilemma()?.options.get(i))
+        .map_or("", |c| c.label.as_str());
+    ui.add_space(3.0);
+    ui.label(
+        egui::RichText::new(format!(
+            "{:.0}s to decide. If you don't, events will: {fallback}.",
+            left.ceil()
+        ))
+        .size(14.0)
+        .color(MUTED),
+    );
+    ui.add_space(6.0);
+}

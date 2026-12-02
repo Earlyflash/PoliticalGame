@@ -20,6 +20,32 @@ party = "Civic Union"
 seats = 151
 conversion = 0.8
 threshold = 4.0
+# Winning an election that keeps you in office: every sitting minister gains
+# `honeymoon` confidence. Governing with partners sets flag `coalition` and
+# `partner_<party id>` for each partner (cleared when you govern alone);
+# content/dilemmas/coalition.toml reads them.
+honeymoon = 5
+honeymoon_text = "Re-elected. For a few weeks the cabinet remembers why it backed you: ministers who were muttering in corridors are suddenly first to the microphones."
+# Election night's results map: one character per cell, each region's
+# `key` (see [[election.regions]] below), `.` for sea and abroad.
+map = [
+  "..........NNNNN.............",
+  ".......NNNNNNNNNNNN.........",
+  ".....SNNNNNNNNNNNNNNN.......",
+  "....SSSNNNNNNNNNNNNNNNK.....",
+  "...SSSSSNNNNNNNNNNNNNKKK....",
+  "...SSSSSSCCCNNNNNNNNKKKKK...",
+  "..SSSSSSCCCCCCVVVVVVKKKKKK..",
+  "..SSSSSSCCCCCCVVVVVVVKKKKKK.",
+  "...SSSSSCCCCCVVVVVVVVVKKKKK.",
+  "...SSSSSSCCCVVVVVVVVVVKKKK..",
+  "....SSSSSSVVVVVVVVVVVVKKKK..",
+  ".....SSSSSVVVVVVVVVVVKKKK...",
+  "......SSSSVVVVVVVVVVKKK.....",
+  ".......SSSSVVVVVVVVKK.......",
+  ".........SSSVVVVV...........",
+  "...........SS...............",
+]
 
 [[election.parties]]
 id = "common_cause"
@@ -48,6 +74,42 @@ name = "New Dawn"
 description = "Young, green and in a hurry."
 appeal = { progressives = 3.0, workers = 0.5 }
 partner_min = 51.0
+
+# Where the voters live, for election night's results map. `voters` is how
+# many of each faction's voters live in the region, in the same units as the
+# factions' weight: each faction's voters across the regions add up to its
+# weight (the validator checks), so the regions add up to the national vote.
+# A region declares for whichever party wins most of its votes.
+
+[[election.regions]]
+id = "capital"
+name = "The capital"
+key = "C"
+voters = { workers = 0.6, business = 1.0, progressives = 1.0, military = 0.3 }
+
+[[election.regions]]
+id = "selm_coast"
+name = "Selm and the coast"
+key = "S"
+voters = { workers = 1.0, business = 0.5, progressives = 0.5, military = 0.2, rural = 0.3 }
+
+[[election.regions]]
+id = "varn_valley"
+name = "The Varn valley"
+key = "V"
+voters = { workers = 0.4, business = 0.1, progressives = 0.1, military = 0.1, rural = 1.0 }
+
+[[election.regions]]
+id = "north"
+name = "The northern mill towns"
+key = "N"
+voters = { workers = 0.8, business = 0.2, progressives = 0.3, military = 0.1, rural = 0.3 }
+
+[[election.regions]]
+id = "kessel"
+name = "The Kessel border"
+key = "K"
+voters = { workers = 0.2, business = 0.2, progressives = 0.1, military = 0.3, rural = 0.4 }
 
 # How ministers react to being heeded or overruled. Every dilemma comes with
 # ministers arguing for and against options from their department's view.
@@ -110,6 +172,123 @@ name = "Private poll"
 description = "Large samples and focus groups in every region. Close to the truth, and priced like it."
 margin = 1.0
 cost = { treasury = -3 }
+
+# "Sleep on it": put a decision off for a while. You pay now for being seen
+# to dither, the quarter passes, and the paper comes back later with every
+# loss bigger. A dilemma can only be put off once, never so late that it
+# would return after the last quarter, and not at all if it sets
+# `deferrable = false`. A dilemma's own `[dilemma.deferred]` block can add
+# what went wrong while it waited.
+[defer]
+in_turns = 2
+escalate = 1.5
+cost = { stability = -2, press = -3 }
+why = { stability = "Ministries wait on a decision that doesn't come.", press = "Columnists ask whether anyone is in charge." }
+text = "You send \"{title}\" back for more work. The problem doesn't wait with it."
+returning_text = "Back on your desk after you slept on it. The options are the same; the price of each has gone up."
+
+# The press as a second player (crates/sim/src/newsroom.rs). Each quarter
+# the papers look at the stories you hoped stayed buried and may run one:
+# chance % = juice + the paper's appetite, + side_bonus if it's the kind of
+# story that paper's side loves, + hostile_bonus if the paper opposes your
+# lean, - relation_weight per point of goodwill, capped at max_chance. Each
+# story runs once. Between dilemmas you may make one press move a quarter.
+[newsroom]
+every = 1
+min_decisions = 3
+max_chance = 45
+relation_weight = 10
+relation_limit = 3
+side_bonus = 10
+hostile_bonus = 10
+text = "{paper} runs the story: “{headline}”"
+
+[[newsroom.paper]]
+id = "beacon"
+appetite = 10
+
+[[newsroom.paper]]
+id = "sentinel"
+appetite = 15
+
+[[newsroom.story]]
+id = "ransom"
+requires = { flags = ["ransom_paid"] }
+juice = 20
+side = "right"
+headline = "Four million to kidnappers, paid by you"
+text = "The paper has the 'logistics contract' and the name of the shipping firm that moved the money."
+effects = { standing = -2, press = -2 }
+why = { standing = "Allies who refuse to pay ransoms now have it in writing.", press = "Every outlet follows the paper's lead." }
+set_flags = ["story_broke"]
+dilemma = "press_story_breaks"
+
+[[newsroom.story]]
+id = "informant"
+requires = { flags = ["informant_kept"] }
+juice = 20
+side = "left"
+headline = "Police shielded a killer to keep their informant"
+text = "A detective on the Varga case has talked. The widow is on the front page."
+effects = { progressives = -2, press = -2 }
+why = { progressives = "A murderer protected by the state, in print.", press = "The story runs for days." }
+set_flags = ["story_broke"]
+dilemma = "press_story_breaks"
+
+[[newsroom.story]]
+id = "dorn_report"
+requires = { flags = ["dorn_coverup"], not_flags = ["dorn_exposed"] }
+juice = 25
+headline = "The report they buried: Dorn's water and the minister who knew"
+text = "Someone has sent the paper the 'preliminary' report, with your office's covering note."
+effects = { rural = -2, press = -3 }
+why = { rural = "Dorn's farmers read that their wells were known to be poisoned.", press = "A cover-up is the only story in town." }
+set_flags = ["story_broke"]
+dilemma = "press_story_breaks"
+
+[[newsroom.story]]
+id = "snooping"
+requires = { flags = ["surveillance_abuse"] }
+juice = 15
+side = "left"
+headline = "Interior analysts searched the files of their own critics"
+text = "The paper has the search logs. Two of the names are its own journalists."
+effects = { progressives = -2, press = -2 }
+why = { progressives = "The powers they warned about, used as they warned.", press = "Journalists were on the list; the press takes it personally." }
+set_flags = ["story_broke"]
+dilemma = "press_story_breaks"
+
+[[newsroom.move]]
+id = "interview"
+label = "Grant an interview"
+description = "A long sit-down with one paper. It warms to you; its rival feels snubbed."
+text = "You give {paper} a long interview. The rival papers are pointedly not invited."
+relation = 1
+rivals = -1
+effects = { press = 1 }
+why = { press = "For once a front page carries your words, not your critics'." }
+
+[[newsroom.move]]
+id = "leak"
+label = "Hand them a story"
+description = "Give one paper an exclusive on the opposition. It owes you; someone may trace the leak."
+text = "Your office hands {paper} an exclusive on the opposition leader's tax affairs."
+relation = 2
+effects = { standing = -1 }
+why = { standing = "Diplomats and colleagues notice a government that plays dirty."}
+set_flags = ["leaked_to_press"]
+
+[[newsroom.move]]
+id = "attack"
+label = "Attack the paper"
+description = "Call it out in public. Your base rallies; the paper digs harder."
+text = "You name {paper} at a rally as 'the opposition's newsletter'. The crowd cheers."
+relation = -2
+effects = { press = -2 }
+if_left = { business = 2, rural = 1 }
+if_right = { workers = 2, progressives = 1 }
+why = { press = "Even rival papers close ranks when one is attacked.", business = "Business owners who think the left paper has it in for them cheer.", rural = "The countryside has never trusted a city paper.", workers = "Union members who think the right paper sneers at them cheer.", progressives = "A government standing up to a hostile owner." }
+set_flags = ["fought_press"]
 
 # ---------------------------------------------------------------- stats ---
 
@@ -215,6 +394,10 @@ faction = "business"
 resign_text = "Ines Moravec resigns, telling reporters she 'can no longer vouch for the public finances of this government'. The bond markets take note."
 disloyal_text = "Ines Moravec has stopped defending your economic plans in cabinet. Her officials have stopped returning your office's calls."
 
+[[advisors.successors]]   # takes the seat if they resign
+name = "Hal Rennick"
+bio = "A former deputy governor of the central bank who has never stood for election and says so proudly."
+
 [[advisors]]
 id = "interior"
 name = "Tomas Brand"
@@ -222,6 +405,10 @@ role = "Minister of the Interior"
 faction = "military"
 resign_text = "Tomas Brand resigns 'to protect the integrity of the security services'. Within a day, unattributed briefings about your 'naivety' fill the papers."
 disloyal_text = "Tomas Brand has gone quiet in cabinet. His department's briefings to you have got shorter, and its briefings to the opposition, you suspect, longer."
+
+[[advisors.successors]]   # takes the seat if they resign
+name = "Sabine Kroll"
+bio = "A career police commissioner, promoted from the ranks, with a reputation for reading every file herself."
 
 [[advisors]]
 id = "labour"
@@ -231,11 +418,19 @@ faction = "workers"
 resign_text = "Petra Halloran resigns in a speech to the union congress. 'I did not come into government to manage decline,' she says, to a standing ovation."
 disloyal_text = "Petra Halloran has started skipping your Monday meetings to speak at union branches. Nobody in your office thinks that is a coincidence."
 
+[[advisors.successors]]   # takes the seat if they resign
+name = "Dario Mendes"
+bio = "A shipyard union negotiator who once kept a strike going for nine weeks and still talks about it."
+
 [[advisors]]
 id = "foreign"
 name = "Mira Castell"
 role = "Foreign Minister"
 resign_text = "Mira Castell resigns, citing 'irreconcilable differences on Calder's place in the world'. Three ambassadors cancel meetings that week."
+
+[[advisors.successors]]   # takes the seat if they resign
+name = "Lucan Ferrer"
+bio = "An ambassador recalled from the northern capitals, fluent in four languages and patient in all of them."
 
 [[advisors]]
 id = "health"
@@ -244,12 +439,20 @@ role = "Minister of Health"
 resign_text = "Dr. Oskar Lind resigns and returns to the wards. 'I will not lend a doctor's name to decisions doctors would not make,' he tells the cameras."
 disloyal_text = "Dr. Oskar Lind has started answering health questions with 'you would have to ask Number One'. The medical association has started inviting him to dinner."
 
+[[advisors.successors]]   # takes the seat if they resign
+name = "Greta Sorell"
+bio = "A hospital trust manager who balanced the books at the cost of two closed wards, and defends both."
+
 [[advisors]]
 id = "agriculture"
 name = "Jonas Wilk"
 role = "Minister of Agriculture and the Regions"
 faction = "rural"
 resign_text = "Jonas Wilk leaves the cabinet and drives home to the provinces. By the weekend he is addressing farmers' rallies — against you."
+
+[[advisors.successors]]   # takes the seat if they resign
+name = "Bram Oduya"
+bio = "A dairy farmer turned regional councillor, who still milks before cabinet on Mondays."
 
 [[advisors]]
 id = "justice"
@@ -258,9 +461,17 @@ role = "Minister of Justice"
 resign_text = "Amara Vos resigns, publishing her resignation letter in full. It uses the phrase 'the rule of law' eleven times."
 loyal_text = "Amara Vos has started defending you in cabinet before anyone else speaks. Whatever comes, she has decided her career rises or falls with yours."
 
+[[advisors.successors]]   # takes the seat if they resign
+name = "Teodor Lisk"
+bio = "A defence barrister who made his name freeing the wrongly convicted, and wants the courts left alone."
+
 [[advisors]]
 id = "chief_of_staff"
 name = "Aldo Fenn"
 role = "Chief of Staff"
 resign_text = "Aldo Fenn clears his desk. He has kept every memo, and every journalist in the capital knows it."
 disloyal_text = "Aldo Fenn still runs your diary, but your office has noticed whose calls he now takes in the corridor."
+
+[[advisors.successors]]   # takes the seat if they resign
+name = "Nell Arvane"
+bio = "Your old campaign manager, loyal, tireless, and owed more favours than anyone in the building."

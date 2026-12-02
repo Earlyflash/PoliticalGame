@@ -14,6 +14,12 @@ text = """
 Calder's teachers walk out six weeks before the national exams. Their pay has fallen a fifth behind inflation in a decade and a third of new teachers quit within five years. Parents of 80,000 school-leavers want to know whether their children will sit the papers at all.
 """
 [[dilemma.callbacks]]
+requires = { flags = ["pension_age_raised"] }
+text = "The placards have a second line this time: 'And you want us in front of thirty teenagers at 66?'"
+[[dilemma.callbacks]]
+requires = { flags = ["pension_two_tier"] }
+text = "The teachers' union spent a year arguing at the pension tribunal that a classroom is manual work. It lost, and its members remember."
+[[dilemma.callbacks]]
 requires = { flags = ["caved_selm"] }
 text = "The teachers' union has framed a front page from last year on its office wall: the day you paid the Selm dockers."
 

@@ -17,7 +17,7 @@ To add an idea, open an issue with the **Idea** form
 | Effort | Low, Medium, High | Size; anything High should be split |
 | Area | free text: `sim`, `ui`, `content`, `balance` | Two builds never run in the same Area at once |
 | Overnight-Safe | Yes, No | Unattended builds only take Yes |
-| Stage | Todo, In progress, In review | Progress, if the field exists (builds can't set the built-in Status). Without it, the `in-progress` label marks a claimed idea |
+| Stage | Todo, In progress, In review, In test | Progress, if the field exists (builds can't set the built-in Status). Without it, the `in-progress` label marks a claimed idea. `In test` (and the `in-test` label) means merged into `next`, not yet in `main` |
 
 Read field values from the API (`issue_field_values` in REST, or
 `issue_read` in the MCP tools) rather than hard-coding them: fields may be
@@ -54,8 +54,9 @@ Ideas migrated from `ideas/proposed/` start with a line like
 ## Which idea gets built next
 
 An open Idea issue is eligible when: it isn't claimed (Stage is empty or
-Todo, no `in-progress` label, built-in Status not yet in progress or done),
-every issue on its `Depends on:` line is closed, no open PR closes or links
+Todo, no `in-progress` or `in-test` label, built-in Status not yet in
+progress or done), every issue on its `Depends on:` line is closed or in
+test, no open PR closes or links
 it, and no open PR works in the same Area. Unattended builds also need
 Overnight-Safe = Yes. The highest Priority wins, then the lowest issue number
 (the migrated ideas were created in the old backlog order).
@@ -69,9 +70,10 @@ Overnight-Safe = Yes. The highest Priority wins, then the lowest issue number
    or `fix:` PR without one) and has an `## Outcome` section. Set Stage to
    *In review*. A partly built idea (one step of several) says `Part of #N`
    instead, and a comment on the issue says which step it delivers.
-3. **Merge:** build PRs merge into `next` by themselves once CI is green,
-   and a workflow closes the issue then (CONTRIBUTING.md, "Batching through
-   next"). A PR straight into `main` closes it the usual way. If the work is abandoned or the PR is
+3. **Merge:** build PRs merge into `next` by themselves once CI is green.
+   A workflow then marks the issue *in test* (the `in-test` label, and Stage
+   *In test*) and removes `in-progress`; another closes it when Paul's batch
+   PR carries it into `main` (CONTRIBUTING.md, "Batching through next"). A PR straight into `main` closes it the usual way. If the work is abandoned or the PR is
    closed without merging, set Stage back to *Todo* (or remove the label);
    the morning tidy-up does this too. After a `Part of #N` step merges,
    Stage goes back to *Todo* so the next step can be picked.

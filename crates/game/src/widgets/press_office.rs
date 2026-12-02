@@ -1,0 +1,70 @@
+//! The press office: how each paper feels about you, and the one press move
+//! a quarter you may make (court it, hand it a story, or attack it). Shown
+//! in the phone window under the polls. See `sim::newsroom`.
+
+use crate::style::{BAD, GOOD, MUTED};
+use eframe::egui::{self, Color32, RichText};
+use sim::Game;
+
+/// A paper's goodwill in words: the pillar is that you never see the number.
+fn mood(goodwill: i32) -> (&'static str, Color32) {
+    match goodwill {
+        i32::MIN..=-3 => ("at war with you", BAD),
+        -2 => ("hostile", BAD),
+        -1 => ("cool", MUTED),
+        0 => ("watching", MUTED),
+        1 => ("warm", GOOD),
+        2 => ("friendly", GOOD),
+        _ => ("on side", GOOD),
+    }
+}
+
+/// Draws the press office. Returns (move id, paper id) if one was asked for.
+pub(crate) fn press_section(ui: &mut egui::Ui, game: &Game) -> Option<(String, String)> {
+    let n = &game.content.world.newsroom;
+    if n.moves.is_empty() || n.paper.is_empty() {
+        return None;
+    }
+    let mut asked = None;
+    ui.label(RichText::new("The press office").strong());
+    let done = game
+        .state
+        .press_moves
+        .last()
+        .filter(|m| m.turn == game.state.turn);
+    if let Some(m) = done {
+        let label = n
+            .moves
+            .iter()
+            .find(|x| x.id == m.action)
+            .map(|x| x.label.to_lowercase())
+            .unwrap_or_default();
+        ui.label(
+            RichText::new(format!("Done this quarter: {label}."))
+                .small()
+                .color(MUTED),
+        );
+    }
+    for desk in &n.paper {
+        let Some(paper) = game.content.press.paper.iter().find(|p| p.id == desk.id) else {
+            continue;
+        };
+        let (word, colour) = mood(game.goodwill(&desk.id));
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(&paper.name).color(Color32::LIGHT_GRAY));
+            ui.label(RichText::new(word).small().color(colour));
+        });
+        ui.horizontal_wrapped(|ui| {
+            for m in &n.moves {
+                let ok = game.can_press_move(&m.id, &desk.id).is_ok();
+                let b = ui
+                    .add_enabled(ok, egui::Button::new(RichText::new(&m.label).small()))
+                    .on_hover_text(&m.description);
+                if b.clicked() {
+                    asked = Some((m.id.clone(), desk.id.clone()));
+                }
+            }
+        });
+    }
+    asked
+}

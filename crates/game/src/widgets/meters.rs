@@ -1,34 +1,60 @@
 //! Left panel: nation stats, faction approval, cabinet confidence.
 
-use super::polls::polls_section;
+use super::gauges::{GAUGE, gauge};
 use super::{Band, in_danger, meter_bar, meter_tip, section, short_role};
 use crate::style::{BAD, MUTED};
 use eframe::egui::{self, RichText};
 use sim::Game;
 use sim::content::{CABINET_BANDS, FACTION_BANDS, STAT_BANDS, band_index};
 
-/// Returns the id of a poll tier the player asked to commission.
+/// Returns true when the player asked to ring the pollsters.
 ///
 /// Kept short on purpose (playtesters found the sides overwhelming): the
 /// nation's stats are always shown; factions and the cabinet sit in
 /// sections that start closed, and while closed list only the meters close
-/// to trouble. Every bar's tooltip says what it does to the game.
-pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Option<String> {
+/// to trouble. Every bar's tooltip says what it does to the game. Outside
+/// the classic layout the nation's stats are dial gauges, two to a row.
+pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, classic: bool) -> bool {
     let content = &game.content;
-    let mut poll = None;
+    let mut phone = false;
     egui::ScrollArea::vertical().show(ui, |ui| {
         ui.add_space(10.0);
         section(ui, "THE NATION");
-        for m in &content.world.stats {
-            meter_bar(
-                ui,
-                &m.name,
-                game.value(&m.id),
-                m.max,
-                m.fail_below,
-                &meter_tip(m, ""),
-                hidden.then(|| Band::of(m, game.value(&m.id), &STAT_BANDS)),
-            );
+        if classic {
+            for m in &content.world.stats {
+                meter_bar(
+                    ui,
+                    &m.name,
+                    game.value(&m.id),
+                    m.max,
+                    m.fail_below,
+                    &meter_tip(m, ""),
+                    hidden.then(|| Band::of(m, game.value(&m.id), &STAT_BANDS)),
+                );
+            }
+        } else {
+            let gap = (ui.available_width() - 2.0 * GAUGE.x).max(0.0);
+            for row in content.world.stats.chunks(2) {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    // A lone gauge on the last row sits in the middle.
+                    if row.len() == 1 {
+                        ui.add_space((ui.available_width() - GAUGE.x) / 2.0);
+                    }
+                    for m in row {
+                        let v = game.value(&m.id);
+                        gauge(
+                            ui,
+                            &m.name,
+                            v,
+                            m.max,
+                            m.fail_below,
+                            hidden.then(|| Band::of(m, v, &STAT_BANDS)),
+                        )
+                        .on_hover_text(meter_tip(m, ""));
+                    }
+                });
+            }
         }
         ui.add_space(8.0);
         let total: f32 = content.world.factions.iter().map(|f| f.weight).sum();
@@ -53,9 +79,6 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Opti
             for f in &content.world.factions {
                 faction(ui, f);
             }
-            if hidden {
-                poll = polls_section(ui, game);
-            }
         });
         if !open {
             for f in &content.world.factions {
@@ -64,12 +87,24 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Opti
                 }
             }
         }
+        // The polls live on the phone on your desk; this is the same line
+        // for players who don't spot it, and the only line in the classic
+        // layout, which has no desk.
+        if (hidden || classic) && !content.world.polls.tiers.is_empty() {
+            ui.add_space(4.0);
+            phone = ui
+                .small_button("Ring the pollsters")
+                .on_hover_text(
+                    "Commission a poll to put rough numbers on the factions. Or pick up the phone on your desk.",
+                )
+                .clicked();
+        }
         ui.add_space(8.0);
         let cab = &content.world.cabinet;
         let minister = |ui: &mut egui::Ui, a: &sim::content::AdvisorDef| {
             meter_bar(
                 ui,
-                &format!("{} · {}", a.name, short_role(&a.role)),
+                &format!("{} · {}", game.minister_name(&a.id), short_role(&a.role)),
                 game.confidence(&a.id),
                 100,
                 Some(cab.resign_below),
@@ -98,7 +133,7 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Opti
                     minister(ui, a);
                 } else {
                     ui.label(
-                        RichText::new(format!("{} — resigned", a.name))
+                        RichText::new(format!("{} — resigned", game.minister_name(&a.id)))
                             .strikethrough()
                             .color(MUTED),
                     );
@@ -136,7 +171,7 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool) -> Opti
                 );
         }
     });
-    poll
+    phone
 }
 
 /// A section heading that opens and closes (closed at first). Returns

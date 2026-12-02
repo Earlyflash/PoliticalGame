@@ -1,0 +1,227 @@
+//! Player settings: video, audio and gameplay options, kept in a small
+//! `settings.toml` next to the save (see `save::save_dir`) and applied at
+//! launch. Command-line flags win over the file for that run.
+//!
+//! Automated runs (`--autoplay`, `--screenshot`, `--replay`) neither read
+//! nor write the file unless `LEADER_SAVE_DIR` points them somewhere
+//! harmless, so a player's settings never change a screenshot.
+
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+const FILE: &str = "settings.toml";
+
+/// Window sizes offered for windowed mode, in points.
+pub(crate) const RESOLUTIONS: [[u32; 2]; 5] = [
+    [1280, 720],
+    [1320, 820],
+    [1600, 900],
+    [1920, 1080],
+    [2560, 1440],
+];
+
+/// UI zoom steps, in percent.
+pub(crate) const UI_SCALES: [u32; 7] = [80, 90, 100, 110, 125, 150, 175];
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum WindowMode {
+    #[default]
+    Windowed,
+    Borderless,
+    Fullscreen,
+}
+
+impl WindowMode {
+    pub(crate) const ALL: [WindowMode; 3] = [
+        WindowMode::Windowed,
+        WindowMode::Borderless,
+        WindowMode::Fullscreen,
+    ];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            WindowMode::Windowed => "Windowed",
+            WindowMode::Borderless => "Borderless",
+            WindowMode::Fullscreen => "Fullscreen",
+        }
+    }
+}
+
+/// Everything the options screen can change. Missing keys in the file take
+/// their defaults, so new settings never break an old file.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Settings {
+    pub window: WindowMode,
+    /// Windowed-mode size in points, `[width, height]`.
+    pub resolution: [u32; 2],
+    pub vsync: bool,
+    /// UI zoom in percent (100 = normal).
+    pub ui_scale: u32,
+    /// Volumes, 0 to 100. There is no sound yet; #61 and #76 will read them.
+    pub master: u8,
+    pub music: u8,
+    pub effects: u8,
+    pub voice: u8,
+    pub muted: bool,
+    pub hidden_stats: bool,
+    pub estimates: bool,
+    pub chronicle: bool,
+    pub classic: bool,
+    /// Countdowns on breaking-news dilemmas.
+    pub timers: bool,
+    /// The first-game guide has been finished or skipped.
+    pub guide_seen: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            window: WindowMode::Windowed,
+            resolution: RESOLUTIONS[1],
+            vsync: true,
+            ui_scale: 100,
+            master: 80,
+            music: 70,
+            effects: 80,
+            voice: 100,
+            muted: false,
+            hidden_stats: true,
+            estimates: false,
+            chronicle: false,
+            classic: false,
+            timers: true,
+            guide_seen: false,
+        }
+    }
+}
+
+impl Settings {
+    /// Parse a settings file, falling back to defaults for anything missing
+    /// and clamping values into range.
+    pub(crate) fn from_toml(text: &str) -> Result<Self, String> {
+        let mut s: Settings = toml::from_str(text).map_err(|e| e.to_string())?;
+        s.resolution = [s.resolution[0].max(800), s.resolution[1].max(600)];
+        s.ui_scale = s
+            .ui_scale
+            .clamp(UI_SCALES[0], UI_SCALES[UI_SCALES.len() - 1]);
+        for v in [&mut s.master, &mut s.music, &mut s.effects, &mut s.voice] {
+            *v = (*v).min(100);
+        }
+        Ok(s)
+    }
+
+    pub(crate) fn to_toml(&self) -> String {
+        toml::to_string(self).unwrap_or_default()
+    }
+
+    /// The settings file in `dir`, or defaults if there is none or it can't
+    /// be read (a broken file is reported and then overwritten on change).
+    pub(crate) fn load_from(dir: &Path) -> Self {
+        match std::fs::read_to_string(dir.join(FILE)) {
+            Ok(text) => Settings::from_toml(&text).unwrap_or_else(|e| {
+                eprintln!("{FILE}: {e}; using default settings");
+                Settings::default()
+            }),
+            Err(_) => Settings::default(),
+        }
+    }
+
+    pub(crate) fn save_to(&self, dir: &Path) {
+        let result = std::fs::create_dir_all(dir)
+            .and_then(|_| std::fs::write(dir.join(FILE), self.to_toml()));
+        if let Err(e) = result {
+            eprintln!("could not save settings: {e}");
+        }
+    }
+
+    /// The UI zoom as a factor.
+    pub(crate) fn zoom(&self) -> f32 {
+        self.ui_scale as f32 / 100.0
+    }
+}
+
+/// Where settings live, or `None` for automated runs without
+/// `LEADER_SAVE_DIR`.
+pub(crate) fn settings_dir(automated: bool) -> Option<PathBuf> {
+    if automated && std::env::var_os("LEADER_SAVE_DIR").is_none() {
+        return None;
+    }
+    crate::save::save_dir()
+}
+
+/// Step `value` to the next or previous entry of `steps`, from wherever it
+/// sits between them.
+pub(crate) fn step<T: Copy + PartialOrd>(steps: &[T], value: T, up: bool) -> T {
+    if up {
+        steps
+            .iter()
+            .copied()
+            .find(|s| *s > value)
+            .unwrap_or(steps[steps.len() - 1])
+    } else {
+        steps
+            .iter()
+            .rev()
+            .copied()
+            .find(|s| *s < value)
+            .unwrap_or(steps[0])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trips_through_toml() {
+        let s = Settings {
+            window: WindowMode::Borderless,
+            resolution: [1600, 900],
+            ui_scale: 125,
+            music: 30,
+            muted: true,
+            estimates: true,
+            timers: false,
+            guide_seen: true,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::from_toml(&s.to_toml()).unwrap(), s);
+    }
+
+    #[test]
+    fn missing_keys_take_defaults_and_values_are_clamped() {
+        let s =
+            Settings::from_toml("window = \"fullscreen\"\nui_scale = 900\nmaster = 250\n").unwrap();
+        assert_eq!(s.window, WindowMode::Fullscreen);
+        assert_eq!(s.ui_scale, 175);
+        assert_eq!(s.master, 100);
+        assert!(s.hidden_stats);
+        assert!(Settings::from_toml("window = \"sideways\"").is_err());
+    }
+
+    #[test]
+    fn survives_a_restart() {
+        let dir = std::env::temp_dir().join(format!("leader-settings-{}", std::process::id()));
+        let s = Settings {
+            window: WindowMode::Fullscreen,
+            ui_scale: 150,
+            master: 40,
+            ..Settings::default()
+        };
+        s.save_to(&dir);
+        assert_eq!(Settings::load_from(&dir), s);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(Settings::load_from(&dir), Settings::default());
+    }
+
+    #[test]
+    fn steps_between_values() {
+        assert_eq!(step(&UI_SCALES, 100, true), 110);
+        assert_eq!(step(&UI_SCALES, 100, false), 90);
+        assert_eq!(step(&UI_SCALES, 105, false), 100);
+        assert_eq!(step(&UI_SCALES, 175, true), 175);
+        assert_eq!(step(&UI_SCALES, 80, false), 80);
+    }
+}

@@ -2,14 +2,28 @@
 
 mod game;
 mod game_over;
+mod guide;
 mod office_scene;
+mod options;
+mod pause;
 mod title;
 mod title_scene;
 
+pub(crate) use guide::{Guide, GuideState};
+pub(crate) use options::{OptionsState, Tab};
+pub(crate) use pause::{Page, PauseState};
+
 /// Title-screen state: when the splash gave way to the menu (seconds of UI
-/// time; `None` while the splash shows) and which menu item has focus.
+/// time; `None` while the splash shows), which menu item has focus and the
+/// starting scenario picked (an index into `Content::scenarios`) and
+/// whether the "Choose your start" screen, the options window or the
+/// "How to play" page is showing.
 #[derive(Default)]
 pub(crate) struct TitleState {
     pub(crate) menu_at: Option<f64>,
     pub(crate) focus: usize,
+    pub(crate) scenario: usize,
+    pub(crate) choosing: bool,
+    pub(crate) options: bool,
+    pub(crate) how_to_play: bool,
 }

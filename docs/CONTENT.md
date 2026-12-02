@@ -60,6 +60,35 @@ appeal = { workers = 3.0, progressives = 1.0 }  # who it draws when they don't v
 partner_min = 53.0        # joins your government if its factions' approval of you
                           # (weighted by appeal) is at least this; omit = never
 ```
+In `[election]`, `honeymoon = 5` (0-100, default 0) is the confidence every
+sitting minister gains when you win an election and stay in office, logged
+with `honeymoon_text`. After such a win the sim sets flag `coalition` and
+`partner_<party id>` for each partner when you govern with partners, and
+clears them when you govern alone; `content/dilemmas/coalition.toml` reads
+them.
+
+Election night's results map comes from `[[election.regions]]` and
+`[election] map`:
+
+```toml
+[election]
+map = [                   # one character per cell; `.` = sea or abroad
+  "..CCVV..",
+  ".SSCVVK.",
+]
+
+[[election.regions]]
+id = "capital"
+name = "The capital"
+key = "C"                 # marks this region's cells on the map
+voters = { workers = 0.6, business = 1.0 }  # this faction's voters living here,
+                          # in the same units as the factions' weight
+```
+Each faction's `voters` across all regions must add up to its `weight`, so
+the regions are a breakdown of the national vote, not a second model; the
+validator checks that, that every key is on the map and every map character
+is a key, and that the rows are the same length. A region declares for the
+party with most of its votes. No regions = no map.
 
 Your vote is the faction-weighted sum of `approval x conversion`; each
 faction's other voters split between parties by `appeal`. Seats are D'Hondt.
@@ -100,7 +129,21 @@ resign_text = "Shown when they resign."
 disloyal_text = "Shown when they turn disloyal (optional)."
 loyal_text = "Shown when they become a loyal ally (optional)."
 agenda = "plotter"    # optional: fix the hidden agenda instead of drawing it
+
+[[advisors.successors]]  # optional, in order: who takes the seat after a resignation
+name = "Hal Rennick"
+bio = "One line for the 'New Minister for …' announcement."
+confidence = 60       # optional; defaults to the seat's starting confidence
+resign_text = "Shown if they resign too (optional)."
+agenda = "loyalist"   # optional; successors default to loyalist (they owe you the job)
 ```
+
+**Successors.** When a minister resigns, the next `successors` entry takes the
+seat (unless that resignation brings the cabinet down). The newcomer starts a
+fresh relationship: their own starting confidence, no loyalty streak, and
+`loyal_<id>`/`disloyal_<id>` cleared. The resignation still counts toward
+`max_resignations`, `resigned_<id>` stays set, and every other flag, meter and
+scheduled effect carries on. With no successors left, the seat stays empty.
 
 Turning disloyal clears `loyal_<id>` and the reverse. The streak restarts once
 the flag is set, so an option that `clear_flags` it (a minister brought back
@@ -145,6 +188,77 @@ cost = {}             # meter changes when commissioned; never positive
 cooldown = 4          # turns before this tier can be used again (default 1)
 ```
 
+## `world.toml` — the newsroom (the press as a player)
+
+`[newsroom]` makes the papers in `press.toml` act on their own (see
+`crates/sim/src/newsroom.rs`). Each quarter (`every`, after
+`min_decisions`), every `[[newsroom.story]]` whose `requires` hold and that
+hasn't run yet is scored for each `[[newsroom.paper]]`; the best one may run,
+rolled with a `Rng` seeded from the game seed and the turn, so the main
+random stream is untouched. Chance (%) = `juice` + the paper's `appetite`,
++ `side_bonus` when the story's `side` matches the paper's slant, +
+`hostile_bonus` when the paper's slant opposes your lean, − `relation_weight`
+× the paper's goodwill towards you, capped at `max_chance`. A story that runs
+applies `effects` (each with a `why`), sets `set_flags`, logs
+"`{paper}` runs the story: `{headline}`" with "because of" the decision that
+set its flag, and queues `dilemma` (usually `followup_only`) the same quarter.
+
+```toml
+[[newsroom.story]]
+id = "ransom"
+requires = { flags = ["ransom_paid"] }   # needs at least one flag
+juice = 20
+side = "right"          # left | right | any (default)
+headline = "Four million to kidnappers, paid by you"
+text = "What the paper has."
+effects = { standing = -2 }
+why = { standing = "..." }
+set_flags = ["story_broke"]
+dilemma = "press_story_breaks"
+```
+
+Press moves (`[[newsroom.move]]`) take no turn; one a quarter, from the
+phone. `relation` changes the chosen paper's goodwill, `rivals` every other
+paper's, clamped to ±`relation_limit`. `effects` always apply; `if_left` /
+`if_right` add effects by the chosen paper's side (e.g. attacking a right
+paper rallies the left). Every meter in the three lists needs a `why`. Goodwill
+also warms or cools a paper's headlines: one tone step per point.
+
+## Breaking news (`urgent`)
+
+A dilemma with `urgent = { seconds, default_option, text }` arrives as a
+newspaper flying onto the desk, with a countdown. If the player hasn't
+decided when it runs out, the game takes option `default_option` (counted
+from 1) and puts `text` before that option's outcome. The sim has no clock:
+the GUI runs the timer and calls `Game::time_out()`, which records an
+ordinary choice, so replays and saves are unaffected. `polsim` and the
+balance bots always choose. The validator wants `seconds` in 5..=120, a
+`default_option` that exists and has no `requires`, non-empty `text`, and
+`deferrable = false`. Players can turn countdowns off in Options.
+
+## `world.toml` — sleep on it
+
+Any dilemma can be put off ("Sleep on it") unless it sets
+`deferrable = false`. Deferring pays `cost` at once, the quarter passes with
+no decision, and the dilemma comes back `in_turns` later (even if its
+`requires` no longer hold) with every **loss** on its options multiplied by
+`escalate`; gains stay as they were. A dilemma can be put off only once, and
+not when it would return after the last quarter or when paying the cost would
+cross a fail line. Balance bots: greedy and populist defer when the cost now
+plus the escalated best option (lightly discounted) beats deciding; random
+never defers. A dilemma deferred nearly every time it lands counts as a
+dominant option.
+
+```toml
+[defer]
+in_turns = 2          # quarters until it returns (0 = no deferring at all)
+escalate = 1.5        # losses on return are multiplied by this (>= 1)
+cost = { stability = -2, press = -3 }   # never positive; at least one
+why = { stability = "...", press = "..." }  # one per cost entry
+text = "You send \"{title}\" back for more work."  # outcome; {title} = dilemma
+returning_text = "Back on your desk ..."   # briefing line on return
+```
+
 ## `portraits/<advisor id>.png`
 
 Each minister's face, found by naming convention (no TOML field). The GUI
@@ -181,6 +295,14 @@ cooldown = 4                    # min turns between repeats (repeatable only)
 followup_only = false           # true = only reachable via `followup`
 text = """2-4 sentences. A real dilemma: people on both sides have a point."""
 requires = { min_turn = 3, flags = ["x"], not_flags = ["y"], min = { stability = 20 } }
+                                # also any_flags = ["a", "b"]: at least one set
+deferrable = true               # default; false = a crisis that can't wait
+urgent = { seconds = 30, default_option = 2, text = "Events overtook you." }
+                                # optional breaking news; see below
+
+[dilemma.deferred]              # optional: how it reads if you slept on it
+text = "What got worse while you waited (briefing paragraph)."
+escalate = 2.0                  # overrides [defer] escalate for this one
 
 [[dilemma.callbacks]]           # briefing text that only appears if...
 requires = { flags = ["caved_selm"] }
@@ -189,6 +311,8 @@ text = "The nurses' leader reminds everyone you paid the dockers."
 [[dilemma.options]]             # 2-5 options
 label = "Meet their demands"
 lean = -2                       # hidden: -3 left .. +3 right
+headline_left = "..."           # optional: the left paper's headline
+headline_right = "..."          # optional: the right paper's (press.toml)
 outcome = "Narrative shown after choosing."
 effects = { treasury = -8, workers = 10 }
 set_flags = ["caved_selm"]      # remember this decision
@@ -229,6 +353,104 @@ effects = { press = -12 }
 - Callbacks are evaluated against the state *before* the current choice.
 - Followups take priority over random draws when due.
 
+## `scenarios/*.toml`
+
+One starting scenario per file: a different Calder to begin in, picked on
+the title screen (`--scenario <id>` for `polsim balance`/`play` and the GUI).
+Everything but `id`, `name` and `description` is optional and overrides
+`world.toml` for games started in it. Values are absolute, not deltas.
+
+```toml
+id = "after_the_crash"
+name = "After the crash"
+description = "One line for the picker."
+order = 2                      # picker position, lowest first
+difficulty = "hard"            # easy | normal (default) | hard
+intro = "Opens the chronicle." # optional, < 700 chars
+flags = ["disloyal_finance"]   # set at game start; a dilemma must read each
+[start]                        # meter id -> starting value
+treasury = 25
+[per_turn]                     # meter id -> drift
+[fail_below]                   # meter id -> fail line
+[confidence]                   # minister id -> starting confidence
+```
+
+The scenario with the lowest `order` should have no overrides: it is the
+default game, and `balance.toml` targets apply to it. A game, save or replay
+in a scenario carries its id and its own content version.
+
+`difficulty` labels the scenario on the "Choose your start" screen that
+follows "Take the oath"; say how hard it is in the `description` too. A
+scenario marked easy or hard must override something.
+
+## `history.toml`
+
+How the history books remember a finished game: three rival accounts on the
+game-over screen (and at the end of `polsim play`), built by
+`sim::legacy::legacy`. Each fragment is written three times, by a
+sympathetic biographer, a hostile opposition paper and a neutral school
+textbook. An account is one **opening** (the heaviest that fits the
+ending), up to four **decisions** (heaviest first, ties by id) and one
+**verdict**. Requirements are checked against the *true* final state.
+
+```toml
+[biographer]                  # also [opposition] and [textbook]
+title = "The Weight They Carried"
+byline = "An admiring biography of the {leader}"
+
+[[fragment]]
+id = "dec_imf"
+part = "decision"             # opening | decision (default) | verdict
+weight = 8                    # higher = more consequential, told first
+endings = ["lost_election"]   # optional: retired | lost_election |
+                              # collapse | cabinet_collapse, or an exact
+                              # cause like collapse:treasury, lost_election:term1
+requires = { flags = ["imf_program"], min = { treasury = 40 } }
+biographer = "..."
+opposition = "..."
+textbook = "..."
+```
+
+Placeholders: `{country}`, `{leader}`, `{quarters}`, `{lean}`. Refer to the
+leader as "they". The validator wants three different texts per fragment,
+real flags, meters and endings, an unconditional opening for every ending
+kind and an unconditional verdict, so no account is ever empty. Reading a
+flag here doesn't stop it counting as dangling: a dilemma must still read it.
+
+## `press.toml`
+
+The morning papers: under the lead story on the report card, each paper
+gives its own headline on the decision (`TurnReport::papers`, built by
+`sim::press`). A paper's tone is **friendly**, **neutral** or **harsh**:
+its `slant` times the option's `lean` (agreement), plus one step per
+`press_step` points the Press meter sits above or below 50 after the
+choice. So a hostile press turns even a friendly paper cold. Templates are
+picked by a stable hash of the turn, dilemma and paper, never the game's
+RNG, so press content can't change how a seed plays or the balance.
+
+```toml
+press_step = 20
+
+[[paper]]
+id = "beacon"
+name = "The Daily Beacon"
+slant = -2                    # -3..-1 left, 1..3 right; never 0
+motto = "For the people who do the work"
+
+[[template]]
+tone = "harsh"                # friendly | neutral | harsh
+side = "left"                 # optional: left | right (default any)
+text = "{choice}: the powerful win again"
+```
+
+Placeholders: `{choice}` (the option label as a headline), `{title}`,
+`{leader}`, `{country}`. Avoid `{title}` mid-sentence, since some titles
+end in "?". An option's `headline_left` / `headline_right` replaces that
+side's template while the Press meter leaves the paper's tone where a
+neutral press would put it. The validator wants every paper to have a
+template for each tone, only known placeholders, and overrides of
+1..110 characters.
+
 ## Validator checks (`polsim validate`)
 
 Errors: duplicate/invalid ids, unknown meters/advisors/followups, flags that
@@ -236,9 +458,67 @@ are required but never set, < 2 or > 5 options, start outside bounds or past
 a fail line, empty text, bad turn ranges, **an effect without a `why`**,
 **an option no minister argues against**, **fewer than two ministers on a
 dilemma**, **free lunches** (an option with no cost now, later or via the
-past), lean outside -3..3, chance outside (0, 1].
+past), lean outside -3..3, chance outside (0, 1], a `[defer]` that pays you
+or has a cost without a `why`, a `[dilemma.deferred]` block on a dilemma with
+`deferrable = false`.
 
 Warnings: overlong text/labels, missing outcome text, unreachable followups,
 every option gated, **dangling decisions** (a flag set but never read — every
 remembered decision should matter later), **Pareto-dominated options** (one
 option is at least as good on every meter — not a real dilemma).
+
+## `voices.toml`
+
+Voices from the street: after each decision the report card quotes up to
+three people from the factions the decision moved most, angriest first
+(`sim::Game::street_voices`). A faction that rose is **pleased**, one that
+fell by less than 4 is **worried**, and one that fell by 4 or more is
+**angry**. Picking uses its own seeded RNG, so it never changes the game.
+
+```toml
+[[line]]                      # a pool line
+faction = "workers"
+mood = "angry"                # pleased | worried | angry
+name = "Gerda"
+job = "shop steward"
+place = "Selm"
+text = "We built this country with our backs."   # no quotation marks, <= 200 chars
+
+[[line]]                      # a dilemma line: replaces the pool
+faction = "workers"
+dilemma = "port_strike"
+choice = "Meet the union's demands"   # optional: only after this option
+# mood = "pleased"                    # optional: any mood if left out
+name = "Mara"
+job = "docker"
+place = "Selm"
+text = "My kids saw their mum win."
+```
+
+For a faction, an option's own lines win over its dilemma's, which win
+over the pool. The validator wants a pool line for every faction in every
+mood, real factions, dilemmas and option labels, and a name, job and place
+for everyone. Pool lines must fit any decision that moved that faction
+that way, so write how it lands on the person, not the policy's name.
+
+## `guide.toml`
+
+The first-game guide and the "How to play" page, read by the desktop
+front-end only (the simulation never sees it). The guide shows its notes one
+at a time during a player's first game, until they finish or skip it; it
+then never returns (`guide_seen` in the player's settings).
+
+```toml
+[[step]]
+turn = 0              # the quarter (0-based) from which it may show: 0, 1 or 2
+point = "meters"      # where it sits: meters, factions, ministers, vote, chronicle
+title = "The nation"
+text = "These dials are Calder ..."
+
+[[how_to_play]]       # one section of the page on the title screen
+heading = "Your job"
+text = "You lead the government ..."
+```
+
+Steps must be in turn order and within the first three quarters, and every
+step and section needs words; the `game` crate's tests check the shipped file.

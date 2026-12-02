@@ -1313,11 +1313,13 @@ dependencies = [
 
 [[package]]
 name = "game"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "eframe",
  "png",
+ "serde",
  "sim",
+ "toml",
 ]
 
 [[package]]
@@ -2631,7 +2633,7 @@ checksum = "7e9b9cf600136f5b976fbc5727d58c26e1ecab8ee23088d44ef1c7af793550ab"
 
 [[package]]
 name = "polsim"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "clap",
  "serde",
@@ -3002,7 +3004,7 @@ dependencies = [
 
 [[package]]
 name = "sim"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "serde",
  "serde_json",

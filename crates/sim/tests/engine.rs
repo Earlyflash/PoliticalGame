@@ -245,6 +245,35 @@ followup = "missing"
     }
 }
 
+#[test]
+fn any_flags_needs_one_of_the_flags() {
+    let mut g = Game::new(content(), 1);
+    let r = sim::content::Requirements {
+        any_flags: vec!["saver".into(), "spender".into()],
+        ..Default::default()
+    };
+    assert!(!g.meets(&r), "neither flag set");
+    g.state.flags.insert("saver".into());
+    assert!(g.meets(&r), "one of the flags is enough");
+
+    let bad = r#"
+[[dilemma]]
+id = "bad"
+title = "Bad"
+text = "x"
+requires = { any_flags = ["never_a", "never_b"] }
+[[dilemma.options]]
+label = "a"
+effects = { treasury = 2 }
+"#;
+    let c = Content::from_strs(WORLD, &[bad]).unwrap();
+    let all: Vec<String> = validate(&c).into_iter().map(|i| i.message).collect();
+    assert!(
+        all.iter().any(|m| m.contains("any_flags lists no flag")),
+        "{all:#?}"
+    );
+}
+
 /// The shipped content must always validate. This is the CI gate that
 /// protects main from broken automated content.
 #[test]
@@ -490,5 +519,62 @@ fn agendas_are_drawn_deterministically_and_capped() {
     assert_eq!(
         Game::new(Arc::clone(&c), 5).state.current,
         Game::new(content(), 5).state.current
+    );
+}
+
+#[test]
+fn a_successor_takes_the_seat_with_a_fresh_relationship() {
+    let world = WORLD.replace("max_resignations = 2", "max_resignations = 3").replace(
+        "role = \"Minister of Kindness\"\n",
+        "role = \"Minister of Kindness\"\n\n[[advisors.successors]]\nname = \"Wren\"\nbio = \"A backbench whip who owes you the job.\"\n",
+    );
+    let c = Arc::new(Content::from_strs(&world, &[DILEMMAS]).unwrap());
+    assert!(
+        validate(&c)
+            .iter()
+            .all(|i| !i.message.contains("successor")),
+        "successors validate"
+    );
+    let mut g = Game::new(c, 1);
+    g.choose(1).unwrap();
+    g.state.flags.insert("disloyal_dove".into());
+    let r = g.choose(0).unwrap();
+    assert!(r.cabinet.iter().any(|c| c.advisor == "dove" && c.resigned));
+    assert_eq!(r.appointments.len(), 1);
+    assert_eq!(r.appointments[0].name, "Wren");
+    assert_eq!(r.appointments[0].replaces, "Dove");
+    // The seat is filled, with no inherited grudge...
+    assert!(g.in_cabinet("dove"));
+    assert_eq!(g.minister_name("dove"), "Wren");
+    assert_eq!(g.portrait_id("dove"), "dove_2");
+    assert_eq!(g.confidence("dove"), 60);
+    assert!(!g.state.flags.contains("disloyal_dove"));
+    // ...but the resignation still happened and still counts.
+    assert!(g.state.flags.contains("resigned_dove"));
+    assert_eq!(g.state.resigned, vec!["dove".to_string()]);
+    assert_eq!(g.resigned_names(), vec!["Dove".to_string()]);
+}
+
+#[test]
+fn without_successors_a_seat_stays_empty() {
+    let mut g = Game::new(content(), 1);
+    g.choose(1).unwrap();
+    let r = g.choose(0).unwrap();
+    assert!(r.appointments.is_empty());
+    assert!(!g.in_cabinet("dove"));
+    assert_eq!(g.minister_name("dove"), "Dove");
+}
+
+#[test]
+fn validator_rejects_a_successor_without_a_bio() {
+    let world = WORLD.replace(
+        "role = \"Minister of Kindness\"\n",
+        "role = \"Minister of Kindness\"\n\n[[advisors.successors]]\nname = \"Wren\"\nbio = \"\"\n",
+    );
+    let c = Content::from_strs(&world, &[DILEMMAS]).unwrap();
+    assert!(
+        validate(&c)
+            .iter()
+            .any(|i| i.message.contains("name and a one-line bio"))
     );
 }

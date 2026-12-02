@@ -12,12 +12,14 @@
 use super::title_scene::{Canvas, h2, lerp};
 use crate::assets;
 use crate::style::PALETTE;
-use eframe::egui::{Color32, Painter, Rect};
+use eframe::egui::{Color32, Painter, Rect, Stroke, StrokeKind, vec2};
 
 /// Art pixels the panel is at least this tall in, which sets the scale.
 const ROWS: f32 = 200.0;
 /// Height of the desk along the bottom, in art pixels.
 const DESK: f32 = 24.0;
+/// Left edge of the telephone on the desk, in art pixels.
+const PHONE_X: f32 = 30.0;
 
 const TEAL: Color32 = Color32::from_rgb(31, 138, 138);
 const TEAL_DARK: Color32 = Color32::from_rgb(22, 98, 104);
@@ -28,11 +30,24 @@ const CITY: Color32 = Color32::from_rgb(30, 24, 48);
 const LAMP_GREEN: Color32 = Color32::from_rgb(46, 110, 70);
 const PAPER: Color32 = Color32::from_rgb(226, 218, 200);
 const PAPER_SHADE: Color32 = Color32::from_rgb(186, 176, 156);
+const FOLDER: Color32 = Color32::from_rgb(214, 180, 112);
+const FOLDER_SHADE: Color32 = Color32::from_rgb(160, 126, 70);
+
+/// Where the desk's clickable things ended up on screen.
+pub(crate) struct Desk {
+    /// The telephone, handset and cord included.
+    pub phone: Rect,
+    /// The in-tray and whatever is stacked in it.
+    pub tray: Rect,
+}
 
 /// Draws the office into `rect` (the central panel). `card` is the width of
 /// the centred card in front of it, so the window and flag can stand in the
-/// margins either side of it when there is room.
-pub(crate) fn draw(painter: &Painter, rect: Rect, card: f32) {
+/// margins either side of it when there is room. `waiting` is how many
+/// put-off dilemmas sit in the in-tray, each drawn as a tied folder.
+/// Returns where the telephone and in-tray are, so the caller can make
+/// them clickable.
+pub(crate) fn draw(painter: &Painter, rect: Rect, card: f32, waiting: usize) -> Desk {
     let ppp = painter.pixels_per_point();
     let s = scale(rect.height(), ppp);
     let painter = painter.with_clip_rect(rect);
@@ -54,8 +69,27 @@ pub(crate) fn draw(painter: &Painter, rect: Rect, card: f32) {
     flag(&c, flag_x, 22.0, desk);
     desk_top(&c, w, desk, ht);
     lamp(&c, 8.0, desk);
-    phone(&c, 30.0, desk);
-    in_tray(&c, w - 46.0, desk);
+    phone(&c, PHONE_X, desk);
+    let tray_x = w - 46.0;
+    let top = in_tray(&c, tray_x, desk, waiting);
+    let at = |x: f32, y: f32| c.origin + vec2(x, y) * s;
+    Desk {
+        phone: Rect::from_min_max(at(PHONE_X - 2.0, desk - 11.0), at(PHONE_X + 22.0, desk)),
+        tray: Rect::from_min_max(at(tray_x, top), at(tray_x + 32.0, desk)),
+    }
+}
+
+/// Draws a ring around something on the desk (the telephone or the
+/// in-tray) when the mouse is over it, so it reads as something you can
+/// pick up. `rect` is one of the rects [`draw`] returned.
+pub(crate) fn highlight(painter: &Painter, rect: Rect) {
+    let pad = rect.height() / 11.0;
+    painter.rect_stroke(
+        rect.expand(pad),
+        0.0,
+        Stroke::new(pad, BRASS),
+        StrokeKind::Outside,
+    );
 }
 
 /// Points per art pixel: the largest whole number of physical pixels that
@@ -298,8 +332,13 @@ fn phone(c: &Canvas, x: f32, desk: f32) {
     }
 }
 
-/// A wire in-tray stacked with papers awaiting your signature.
-fn in_tray(c: &Canvas, x: f32, desk: f32) {
+/// Most folders drawn in the in-tray; more than this still shows this many.
+const MAX_FOLDERS: usize = 3;
+
+/// A wire in-tray stacked with papers awaiting your signature, with one
+/// buff folder tied in red tape on top for each put-off dilemma. Returns
+/// the art-pixel y of the top of the pile.
+fn in_tray(c: &Canvas, x: f32, desk: f32, waiting: usize) -> f32 {
     for i in 0..4 {
         let y = desk - 3.0 - i as f32 * 2.0;
         let off = (i % 2) as f32;
@@ -320,6 +359,18 @@ fn in_tray(c: &Canvas, x: f32, desk: f32) {
         1.0,
         lerp(BRASS, PALETTE.outline, 0.4),
     );
+    let mut top = desk - 11.0;
+    for i in 0..waiting.min(MAX_FOLDERS) {
+        // Each folder sits a little higher and askew from the one below.
+        let y = desk - 14.0 - i as f32 * 3.0;
+        let off = if i % 2 == 0 { 0.0 } else { 2.0 };
+        c.rect(x + 3.0 + off, y, 24.0, 3.0, FOLDER);
+        c.rect(x + 3.0 + off, y + 2.0, 24.0, 1.0, FOLDER_SHADE);
+        c.rect(x + 4.0 + off, y - 1.0, 7.0, 1.0, FOLDER);
+        c.rect(x + 14.0 + off, y, 2.0, 3.0, PALETTE.ember);
+        top = y - 1.0;
+    }
+    top
 }
 
 /// A one-pixel rectangle outline.

@@ -1,0 +1,113 @@
+# The morning papers: two rival front pages on each decision, shown on the
+# report card (see crates/sim/src/press.rs and docs/CONTENT.md).
+#
+# A paper's tone is friendly, neutral or harsh. It depends on how far the
+# option's `lean` agrees with the paper's `slant` and on the Press meter
+# after the choice: every `press_step` points above or below 50 moves both
+# papers one step friendlier or harsher. Templates are picked by a stable
+# hash, not the game's RNG. Placeholders: {choice} (the option as a
+# headline), {title} (the dilemma; avoid mid-sentence, some end in '?'),
+# {leader}, {country}.
+#
+# An option can replace a side's template with its own headline:
+#   headline_left = "..."   headline_right = "..."
+#
+# Both papers are invented. Keep them fair: each is right about something.
+
+press_step = 20
+
+[[paper]]
+id = "beacon"
+name = "The Daily Beacon"
+slant = -2
+motto = "For the people who do the work"
+
+[[paper]]
+id = "sentinel"
+name = "The Calder Sentinel"
+slant = 2
+motto = "Sound money, safe streets, since 1871"
+
+# ── Friendly ──────────────────────────────────────────────────────────────
+
+[[template]]
+tone = "friendly"
+text = "{choice}: a steady hand at last"
+
+[[template]]
+tone = "friendly"
+text = "“Right call”: {leader} wins over the doubters"
+
+[[template]]
+tone = "friendly"
+side = "left"
+text = "{choice}: a win for working families"
+
+[[template]]
+tone = "friendly"
+side = "left"
+text = "At last, a government that listens: {choice}"
+
+[[template]]
+tone = "friendly"
+side = "right"
+text = "{choice}: common sense prevails"
+
+[[template]]
+tone = "friendly"
+side = "right"
+text = "Firm, fair and overdue: {choice}"
+
+# ── Neutral ───────────────────────────────────────────────────────────────
+
+[[template]]
+tone = "neutral"
+text = "{choice}: what it means for you"
+
+[[template]]
+tone = "neutral"
+text = "{leader} decides: {choice}"
+
+[[template]]
+tone = "neutral"
+text = "{choice}: the gamble, explained"
+
+[[template]]
+tone = "neutral"
+side = "left"
+text = "{choice}, but who pays? Unions want answers"
+
+[[template]]
+tone = "neutral"
+side = "right"
+text = "{choice}, but at what cost? Business wants answers"
+
+# ── Harsh ─────────────────────────────────────────────────────────────────
+
+[[template]]
+tone = "harsh"
+text = "{choice}? You must be joking"
+
+[[template]]
+tone = "harsh"
+text = "Fury as {leader} digs in: {choice}"
+
+[[template]]
+tone = "harsh"
+side = "left"
+text = "{choice}: the powerful win again"
+
+[[template]]
+tone = "harsh"
+side = "left"
+text = "Betrayed: {leader} turns on the people who elected them"
+
+[[template]]
+tone = "harsh"
+side = "right"
+text = "{choice}: the taxpayer picks up the bill"
+
+[[template]]
+tone = "harsh"
+side = "right"
+text = "Reckless: {leader} gambles with {country}'s future"

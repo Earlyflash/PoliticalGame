@@ -1,0 +1,216 @@
+//! Replays: the seed, the content version and every player action, in order.
+//!
+//! "Same seed + same choices = same game", so a replay is enough to rebuild
+//! a whole game exactly. Testers attach one to a bug report; agents replay
+//! it headlessly (`polsim replay <file>`) or step through it in the GUI
+//! (`leader --replay <file> --autoplay N`) to screenshot any turn.
+//!
+//! Like saves, this is pure conversion to and from JSON text: reading and
+//! writing files is the front-end's job.
+//!
+//! The actions come from [`GameState::actions`](crate::game::GameState),
+//! which every [`Game`] records as it is played. A game resumed from a save
+//! made before replays existed has an incomplete record;
+//! [`Game::to_replay`] returns `None` for it.
+
+use crate::content::Content;
+use crate::game::{Game, GameError, PollError};
+use serde::{Deserialize, Serialize};
+use std::fmt;
+use std::sync::Arc;
+
+/// The current replay file format.
+pub const REPLAY_FORMAT: u32 = 1;
+
+/// One thing the player did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum Action {
+    /// Took option `option` (index into the dilemma's options) of `dilemma`.
+    /// The dilemma id is a check: replaying fails loudly if the game has
+    /// drifted to a different dilemma.
+    Choose { dilemma: String, option: usize },
+    /// Commissioned a poll of this tier.
+    Poll { tier: String },
+    /// Put `dilemma` off ("Sleep on it").
+    Defer { dilemma: String },
+    /// Made press move `action` towards `paper` (see [`crate::newsroom`]).
+    Press { press_move: String, paper: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Replay {
+    pub format: u32,
+    pub content_version: String,
+    pub seed: u64,
+    /// The starting scenario, if any (see [`Content::with_scenario`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scenario: Option<String>,
+    pub actions: Vec<Action>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReplayError {
+    /// The text is not a replay file.
+    Corrupt(String),
+    /// Written by a newer (or unknown) version of the game.
+    UnknownFormat { found: u32 },
+    /// The game's content has changed since the replay was recorded.
+    ContentChanged { saved: String, current: String },
+    /// Action `step` (0-based) doesn't fit the game at that point.
+    Diverged { step: usize, reason: String },
+}
+
+impl fmt::Display for ReplayError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ReplayError::Corrupt(e) => write!(f, "the replay file is damaged ({e})"),
+            ReplayError::UnknownFormat { found } => write!(
+                f,
+                "the replay file is format {found}, but this build reads format {REPLAY_FORMAT}"
+            ),
+            ReplayError::ContentChanged { saved, current } => write!(
+                f,
+                "the replay was recorded with different game content ({saved}, now {current})"
+            ),
+            ReplayError::Diverged { step, reason } => {
+                write!(f, "the replay diverged at action {}: {reason}", step + 1)
+            }
+        }
+    }
+}
+
+impl std::error::Error for ReplayError {}
+
+/// What one replayed action produced.
+#[derive(Debug, Clone)]
+pub enum Step {
+    Chose(Box<crate::game::TurnReport>),
+    Polled(Box<crate::game::Poll>),
+    Pressed(Box<crate::game::LogEntry>),
+}
+
+impl Replay {
+    pub fn to_json(&self) -> String {
+        serde_json::to_string_pretty(self).expect("replay always serialises")
+    }
+
+    pub fn from_json(text: &str) -> Result<Self, ReplayError> {
+        #[derive(Deserialize)]
+        struct Header {
+            format: u32,
+        }
+        let header: Header =
+            serde_json::from_str(text).map_err(|e| ReplayError::Corrupt(e.to_string()))?;
+        if header.format != REPLAY_FORMAT {
+            return Err(ReplayError::UnknownFormat {
+                found: header.format,
+            });
+        }
+        serde_json::from_str(text).map_err(|e| ReplayError::Corrupt(e.to_string()))
+    }
+
+    /// A fresh game at the replay's starting point, before any action.
+    /// Refuses replays recorded against other content.
+    /// `content` may be the plain content: the replay's scenario is applied.
+    pub fn start(&self, content: Arc<Content>) -> Result<Game, ReplayError> {
+        let content = crate::save::for_scenario(content, self.scenario.as_deref())
+            .ok_or_else(|| ReplayError::Corrupt("unknown scenario".into()))?;
+        if self.content_version != content.version() {
+            return Err(ReplayError::ContentChanged {
+                saved: self.content_version.clone(),
+                current: content.version().to_string(),
+            });
+        }
+        Ok(Game::new(content, self.seed))
+    }
+
+    /// Apply action `step` to `game`, which must have had actions
+    /// `0..step` applied already.
+    pub fn apply(&self, game: &mut Game, step: usize) -> Result<Step, ReplayError> {
+        let diverged = |reason: String| ReplayError::Diverged { step, reason };
+        let action = self
+            .actions
+            .get(step)
+            .ok_or_else(|| diverged("there is no such action".into()))?;
+        match action {
+            Action::Choose { dilemma, option } => {
+                let current = game.state.current.clone().unwrap_or_default();
+                if &current != dilemma {
+                    return Err(diverged(format!(
+                        "expected dilemma `{dilemma}`, the game is on `{current}`"
+                    )));
+                }
+                game.choose(*option)
+                    .map(|r| Step::Chose(Box::new(r)))
+                    .map_err(|e: GameError| diverged(e.to_string()))
+            }
+            Action::Defer { dilemma } => {
+                let current = game.state.current.clone().unwrap_or_default();
+                if &current != dilemma {
+                    return Err(diverged(format!(
+                        "expected dilemma `{dilemma}`, the game is on `{current}`"
+                    )));
+                }
+                game.defer()
+                    .map(|r| Step::Chose(Box::new(r)))
+                    .map_err(|e: GameError| diverged(e.to_string()))
+            }
+            Action::Poll { tier } => game
+                .commission_poll(tier)
+                .map(|p| Step::Polled(Box::new(p)))
+                .map_err(|e: PollError| diverged(format!("poll `{tier}`: {e}"))),
+            Action::Press { press_move, paper } => game
+                .press_move(press_move, paper)
+                .map(|e| Step::Pressed(Box::new(e)))
+                .map_err(|e| diverged(format!("press `{press_move}` on `{paper}`: {e}"))),
+        }
+    }
+
+    /// Replay every action and return the finished game.
+    pub fn run(&self, content: Arc<Content>) -> Result<Game, ReplayError> {
+        let mut game = self.start(content)?;
+        for step in 0..self.actions.len() {
+            self.apply(&mut game, step)?;
+        }
+        Ok(game)
+    }
+}
+
+impl Game {
+    /// The replay of this game so far, or `None` if the game was resumed
+    /// from a save made before actions were recorded.
+    pub fn to_replay(&self) -> Option<Replay> {
+        let choices = self
+            .state
+            .actions
+            .iter()
+            .filter(|a| matches!(a, Action::Choose { .. }))
+            .count();
+        let polls = self
+            .state
+            .actions
+            .iter()
+            .filter(|a| matches!(a, Action::Poll { .. }))
+            .count();
+        let pressed = self
+            .state
+            .actions
+            .iter()
+            .filter(|a| matches!(a, Action::Press { .. }))
+            .count();
+        if choices != self.state.history.len()
+            || polls != self.state.polls.len()
+            || pressed != self.state.press_moves.len()
+        {
+            return None;
+        }
+        Some(Replay {
+            format: REPLAY_FORMAT,
+            content_version: self.content.version().to_string(),
+            seed: self.state.seed,
+            scenario: self.state.scenario.clone(),
+            actions: self.state.actions.clone(),
+        })
+    }
+}

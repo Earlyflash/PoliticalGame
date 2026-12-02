@@ -1,7 +1,7 @@
 //! Static checks over content. This is the first gate for any automated
 //! change: errors block merging, warnings are surfaced in the PR.
 
-use crate::content::{Content, Delayed, Requirements, Stance};
+use crate::content::{Content, Delayed, Difficulty, Requirements, Stance};
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};
 
@@ -52,6 +52,12 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             "conversion must be in (0, 1]".into(),
         );
     }
+    if !(0..=100).contains(&el.honeymoon) {
+        err(
+            "world.election".into(),
+            "honeymoon must be within 0..=100".into(),
+        );
+    }
     let mut party_ids = BTreeSet::new();
     for p in &el.parties {
         let loc = format!("party '{}'", p.id);
@@ -83,6 +89,61 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         }
         if p.partner_min.is_some_and(|m| !(0.0..=100.0).contains(&m)) {
             err(loc, "partner_min must be 0-100".into());
+        }
+    }
+
+    // Regions: real factions, and every faction's voters add up to its
+    // weight so the regions add up to the national vote.
+    if !el.regions.is_empty() {
+        let mut region_ids = BTreeSet::new();
+        let mut keys = BTreeSet::new();
+        for r in &el.regions {
+            let loc = format!("region '{}'", r.id);
+            if !is_ident(&r.id) || !region_ids.insert(r.id.as_str()) {
+                err(loc.clone(), "region ids must be unique snake_case".into());
+            }
+            if r.key == '.' || r.key.is_whitespace() || !keys.insert(r.key) {
+                err(loc.clone(), "key must be unique and not '.'".into());
+            }
+            if r.voters.values().all(|v| *v <= 0.0) {
+                err(loc.clone(), "needs some voters".into());
+            }
+            for (f, v) in &r.voters {
+                if !c.world.factions.iter().any(|m| &m.id == f) {
+                    err(loc.clone(), format!("voters of unknown faction '{f}'"));
+                }
+                if *v < 0.0 {
+                    err(loc.clone(), format!("negative voters for '{f}'"));
+                }
+            }
+            if !el.map.iter().any(|row| row.contains(r.key)) {
+                err(loc, format!("key '{}' is not on the map", r.key));
+            }
+        }
+        for f in &c.world.factions {
+            let total: f32 = el.regions.iter().filter_map(|r| r.voters.get(&f.id)).sum();
+            if (total - f.weight).abs() > 0.001 {
+                err(
+                    format!("faction '{}'", f.id),
+                    format!(
+                        "its voters across the regions add up to {total}, not its weight {}",
+                        f.weight
+                    ),
+                );
+            }
+        }
+    }
+    let width = el.map.first().map_or(0, |r| r.chars().count());
+    for (i, row) in el.map.iter().enumerate() {
+        let loc = format!("world.election.map row {}", i + 1);
+        if row.chars().count() != width {
+            err(loc.clone(), "every row must be the same length".into());
+        }
+        for ch in row.chars().filter(|ch| *ch != '.') {
+            if !el.regions.iter().any(|r| r.key == ch) {
+                err(loc.clone(), format!("'{ch}' is not a region's key"));
+                break;
+            }
         }
     }
 
@@ -199,6 +260,15 @@ pub fn validate(c: &Content) -> Vec<Issue> {
                 "starts at or below resign_below".into(),
             );
         }
+        for (i, s) in a.successors.iter().enumerate() {
+            let loc = format!("advisor '{}' successor {}", a.id, i + 1);
+            if s.name.trim().is_empty() || s.bio.trim().is_empty() {
+                err(loc.clone(), "needs a name and a one-line bio".into());
+            }
+            if s.confidence.unwrap_or(a.confidence) <= cab.resign_below {
+                err(loc, "starts at or below resign_below".into());
+            }
+        }
     }
     // Polls: tighter tiers must cost more, and no poll may pay you, so
     // buying certainty is always a trade and never a free win.
@@ -241,6 +311,97 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         }
         prev = Some((t.margin, price));
     }
+    // "Sleep on it": waiting must cost something and never pay.
+    let df = &c.world.defer;
+    if df.in_turns > 0 {
+        if df.cost.is_empty() || df.cost.values().all(|v| *v == 0) {
+            err("world.defer".into(), "cost must not be empty".into());
+        }
+        if df.escalate < 1.0 {
+            err("world.defer".into(), "escalate must be >= 1".into());
+        }
+        if df.text.trim().is_empty() || df.returning_text.trim().is_empty() {
+            err(
+                "world.defer".into(),
+                "text and returning_text are required".into(),
+            );
+        }
+    }
+    for (k, v) in &df.cost {
+        if c.meter(k).is_none() {
+            err("world.defer".into(), format!("cost on unknown meter '{k}'"));
+        }
+        if *v > 0 {
+            err(
+                "world.defer".into(),
+                format!("cost on '{k}' must not be positive"),
+            );
+        }
+        if df.why.get(k).is_none_or(|w| w.trim().is_empty()) {
+            err("world.defer".into(), format!("cost on '{k}' has no why"));
+        }
+    }
+    for d in &c.dilemmas {
+        let Some(x) = &d.deferred else {
+            continue;
+        };
+        let loc = format!("dilemma '{}'", d.id);
+        if !d.deferrable {
+            err(
+                loc.clone(),
+                "has a [deferred] block but deferrable = false".into(),
+            );
+        }
+        if x.text.trim().is_empty() {
+            err(loc.clone(), "[deferred] text is empty".into());
+        }
+        if x.text.chars().count() > MAX_TEXT_CHARS {
+            err(loc.clone(), "[deferred] text is too long".into());
+        }
+        if x.escalate.is_some_and(|e| e < 1.0) {
+            err(loc, "[deferred] escalate must be >= 1".into());
+        }
+    }
+    for d in &c.dilemmas {
+        let Some(u) = &d.urgent else {
+            continue;
+        };
+        let loc = format!("dilemma '{}'", d.id);
+        if !(5..=120).contains(&u.seconds) {
+            err(loc.clone(), "urgent seconds must be 5..=120".into());
+        }
+        if d.deferrable {
+            err(
+                loc.clone(),
+                "urgent dilemmas must set deferrable = false".into(),
+            );
+        }
+        if u.text.trim().is_empty() {
+            err(loc.clone(), "urgent text is empty".into());
+        }
+        if u.text.chars().count() > MAX_TEXT_CHARS {
+            err(loc.clone(), "urgent text is too long".into());
+        }
+        match u
+            .default_option
+            .checked_sub(1)
+            .and_then(|i| d.options.get(i))
+        {
+            None => err(
+                loc,
+                format!(
+                    "urgent default_option {} is not an option (1..={})",
+                    u.default_option,
+                    d.options.len()
+                ),
+            ),
+            Some(o) if !o.requires.is_empty() => err(
+                loc,
+                "urgent default_option must have no requires (it must always be available)".into(),
+            ),
+            Some(_) => {}
+        }
+    }
     for f in &c.world.factions {
         if f.weight <= 0.0 {
             err(format!("faction '{}'", f.id), "weight must be > 0".into());
@@ -270,9 +431,27 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             settable.insert(format!("loyal_{}", a.id));
         }
     }
+    for sc in &c.scenarios {
+        settable.extend(sc.flags.iter().cloned());
+    }
+    // Set after a won election when you govern with partners.
+    if c.world
+        .election
+        .parties
+        .iter()
+        .any(|p| p.partner_min.is_some())
+    {
+        settable.insert("coalition".into());
+    }
+    for p in &c.world.election.parties {
+        if p.partner_min.is_some() {
+            settable.insert(format!("partner_{}", p.id));
+        }
+    }
     let mut note_reads = |r: &Requirements| {
         read.extend(r.flags.iter().cloned());
         read.extend(r.not_flags.iter().cloned());
+        read.extend(r.any_flags.iter().cloned());
     };
     for d in &c.dilemmas {
         note_reads(&d.requires);
@@ -294,6 +473,14 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             }
         }
     }
+    for st in &c.world.newsroom.story {
+        note_reads(&st.requires);
+        settable.extend(st.set_flags.iter().cloned());
+    }
+    for m in &c.world.newsroom.moves {
+        settable.extend(m.set_flags.iter().cloned());
+    }
+    check_scenarios(c, &read, &mut err);
     let settable_ref: BTreeSet<&str> = settable.iter().map(String::as_str).collect();
     let settable = settable_ref;
     let referenced: BTreeSet<&str> = c
@@ -301,7 +488,15 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         .iter()
         .flat_map(|d| d.options.iter())
         .filter_map(|o| o.followup.as_deref())
+        .chain(
+            c.world
+                .newsroom
+                .story
+                .iter()
+                .filter_map(|s| s.dilemma.as_deref()),
+        )
         .collect();
+    check_newsroom(c, &settable, &mut err);
 
     let mut warnings = Vec::new();
     let mut warn = |loc: String, msg: String| {
@@ -315,7 +510,7 @@ pub fn validate(c: &Content) -> Vec<Issue> {
     // Decisions nothing ever remembers.
     for f in &settable {
         // The sim sets these for every minister; content needn't read all.
-        let sim_set = ["resigned_", "disloyal_", "loyal_"];
+        let sim_set = ["resigned_", "disloyal_", "loyal_", "partner_"];
         if !read.contains(*f) && !sim_set.iter().any(|p| f.starts_with(p)) {
             warn(
                 format!("flag '{f}'"),
@@ -544,6 +739,9 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             }
         }
     }
+    check_history(c, &settable, &mut err, &mut warnings);
+    check_press(c, &mut err);
+    check_voices(c, &mut err);
     for d in &c.dilemmas {
         for (a, b) in pareto_dominated(c, d) {
             warnings.push(Issue {
@@ -618,6 +816,12 @@ fn check_reqs(
             );
         }
     }
+    if !r.any_flags.is_empty() && !r.any_flags.iter().any(|f| settable.contains(f.as_str())) {
+        err(
+            loc.to_string(),
+            "any_flags lists no flag that any option ever sets (unreachable)".into(),
+        );
+    }
     if let (Some(a), Some(b)) = (r.min_turn, r.max_turn)
         && a > b
     {
@@ -628,6 +832,381 @@ fn check_reqs(
             loc.to_string(),
             "min_turn is beyond the end of the game".into(),
         );
+    }
+}
+
+/// `history.toml`: three voices with titles, fragments with unique ids and
+/// three distinct texts, real endings, flags and meters, and an opening and
+/// a verdict that fit every game so no account comes out empty.
+fn check_history(
+    c: &Content,
+    settable: &BTreeSet<&str>,
+    err: &mut impl FnMut(String, String),
+    warnings: &mut Vec<Issue>,
+) {
+    use crate::legacy::{ENDING_KINDS, Part, Voice};
+    let h = &c.history;
+    if h.fragment.is_empty() {
+        return;
+    }
+    for v in Voice::ALL {
+        if h.voice(v).title.trim().is_empty() {
+            err("history".into(), format!("voice {v:?} needs a title"));
+        }
+    }
+    let mut ids = BTreeSet::new();
+    for f in &h.fragment {
+        let loc = format!("history fragment '{}'", f.id);
+        if !is_ident(&f.id) || !ids.insert(f.id.as_str()) {
+            err(loc.clone(), "ids must be unique and snake_case".into());
+        }
+        let texts: Vec<&str> = Voice::ALL.iter().map(|v| f.text(*v).trim()).collect();
+        if texts.iter().any(|t| t.is_empty()) {
+            err(
+                loc.clone(),
+                "needs biographer, opposition and textbook text".into(),
+            );
+        } else if texts[0] == texts[1] || texts[1] == texts[2] || texts[0] == texts[2] {
+            err(
+                loc.clone(),
+                "the three voices must tell it differently".into(),
+            );
+        }
+        if texts.iter().any(|t| t.chars().count() > 400) {
+            warnings.push(Issue {
+                severity: Severity::Warning,
+                location: loc.clone(),
+                message: "a text is over 400 chars; keep fragments to a paragraph".into(),
+            });
+        }
+        for e in &f.endings {
+            let ok = ENDING_KINDS.contains(&e.as_str())
+                || e.strip_prefix("collapse:").is_some_and(|m| {
+                    c.meter(m)
+                        .is_some_and(|d| d.fail_below.is_some() || d.fail_above.is_some())
+                })
+                || e.strip_prefix("lost_election:term")
+                    .and_then(|n| n.parse::<u32>().ok())
+                    .is_some_and(|n| n >= 1 && n <= c.world.game.terms);
+            if !ok {
+                err(loc.clone(), format!("unknown ending '{e}'"));
+            }
+        }
+        check_reqs(c, &f.requires, settable, &loc, err);
+    }
+    for kind in ENDING_KINDS {
+        let covered = h.fragment.iter().any(|f| {
+            f.part == Part::Opening
+                && f.requires.is_empty()
+                && (f.endings.is_empty() || f.endings.iter().any(|e| e == kind))
+        });
+        if !covered {
+            err(
+                "history".into(),
+                format!("no unconditional opening for the '{kind}' ending"),
+            );
+        }
+    }
+    if !h
+        .fragment
+        .iter()
+        .any(|f| f.part == Part::Verdict && f.requires.is_empty() && f.endings.is_empty())
+    {
+        err(
+            "history".into(),
+            "needs an unconditional verdict as a fallback".into(),
+        );
+    }
+}
+
+/// `[newsroom]`: papers that exist in `press.toml`, stories that need a
+/// flag to exist and lead to real dilemmas, moves with known meters, and a
+/// `why` for every effect.
+fn check_newsroom(c: &Content, settable: &BTreeSet<&str>, err: &mut impl FnMut(String, String)) {
+    let n = &c.world.newsroom;
+    let fx_check = |loc: &str,
+                    lists: &[&crate::content::Effects],
+                    why: &crate::content::Reasons,
+                    err: &mut dyn FnMut(String, String)| {
+        for k in lists.iter().flat_map(|e| e.keys()) {
+            if c.meter(k).is_none() {
+                err(loc.to_string(), format!("unknown meter '{k}'"));
+            } else if why.get(k).is_none_or(|w| w.trim().is_empty()) {
+                err(loc.to_string(), format!("effect on '{k}' needs a why"));
+            }
+        }
+    };
+    if n.every > 0 && !(1..=100).contains(&n.max_chance) {
+        err("newsroom".into(), "max_chance must be 1..=100".into());
+    }
+    if n.relation_limit < 0 || n.relation_weight < 0 {
+        err(
+            "newsroom".into(),
+            "relation_limit and relation_weight can't be negative".into(),
+        );
+    }
+    let mut ids = BTreeSet::new();
+    for p in &n.paper {
+        let loc = format!("newsroom paper '{}'", p.id);
+        if !ids.insert(p.id.as_str()) {
+            err(loc.clone(), "listed twice".into());
+        }
+        if !c.press.paper.iter().any(|q| q.id == p.id) {
+            err(loc.clone(), "not a paper in press.toml".into());
+        }
+        if !(0..=100).contains(&p.appetite) {
+            err(loc, "appetite must be 0..=100".into());
+        }
+    }
+    let mut ids = BTreeSet::new();
+    for st in &n.story {
+        let loc = format!("newsroom story '{}'", st.id);
+        if !is_ident(&st.id) || !ids.insert(st.id.as_str()) {
+            err(loc.clone(), "ids must be unique and snake_case".into());
+        }
+        if st.requires.flags.is_empty() && st.requires.any_flags.is_empty() {
+            err(
+                loc.clone(),
+                "needs a flag in requires: a story is about something you did".into(),
+            );
+        }
+        if st.headline.trim().is_empty() || st.text.trim().is_empty() {
+            err(loc.clone(), "needs a headline and text".into());
+        }
+        if !(0..=100).contains(&st.juice) {
+            err(loc.clone(), "juice must be 0..=100".into());
+        }
+        if let Some(d) = &st.dilemma
+            && c.dilemma(d).is_none()
+        {
+            err(loc.clone(), format!("unknown dilemma '{d}'"));
+        }
+        check_reqs(c, &st.requires, settable, &loc, err);
+        fx_check(&loc, &[&st.effects], &st.why, err);
+    }
+    let mut ids = BTreeSet::new();
+    for m in &n.moves {
+        let loc = format!("newsroom move '{}'", m.id);
+        if !is_ident(&m.id) || !ids.insert(m.id.as_str()) {
+            err(loc.clone(), "ids must be unique and snake_case".into());
+        }
+        if m.label.trim().is_empty() || m.text.trim().is_empty() {
+            err(loc.clone(), "needs a label and text".into());
+        }
+        if m.relation == 0 && m.rivals == 0 {
+            err(loc.clone(), "changes no paper's goodwill".into());
+        }
+        fx_check(&loc, &[&m.effects, &m.if_left, &m.if_right], &m.why, err);
+    }
+}
+
+/// `press.toml`: papers with unique ids and a side, a template for every
+/// tone each paper can take, only known placeholders, and option headline
+/// overrides that aren't blank or too long for a front page.
+fn check_press(c: &Content, err: &mut impl FnMut(String, String)) {
+    use crate::press::{Side, Tone};
+    const PLACEHOLDERS: [&str; 4] = ["{choice}", "{title}", "{leader}", "{country}"];
+    const MAX_HEADLINE: usize = 110;
+    let p = &c.press;
+    let mut ids = BTreeSet::new();
+    for paper in &p.paper {
+        let loc = format!("press paper '{}'", paper.id);
+        if !is_ident(&paper.id) || !ids.insert(paper.id.as_str()) {
+            err(loc.clone(), "ids must be unique and snake_case".into());
+        }
+        if paper.name.trim().is_empty() {
+            err(loc.clone(), "needs a name".into());
+        }
+        if paper.slant == 0 || paper.slant.abs() > 3 {
+            err(loc.clone(), "slant must be -3..-1 or 1..3".into());
+        }
+        for tone in Tone::ALL {
+            let ok = p
+                .template
+                .iter()
+                .any(|t| t.tone == tone && (t.side == Side::Any || t.side == paper.side()));
+            if !ok {
+                err(loc.clone(), format!("no {tone:?} template for its side"));
+            }
+        }
+    }
+    if !p.paper.is_empty() && p.press_step < 1 {
+        err("press".into(), "press_step must be at least 1".into());
+    }
+    for (i, t) in p.template.iter().enumerate() {
+        let loc = format!("press template {}", i + 1);
+        if t.text.trim().is_empty() {
+            err(loc.clone(), "empty text".into());
+        }
+        let mut rest = t.text.as_str();
+        while let Some(start) = rest.find('{') {
+            let end = rest[start..].find('}').map(|e| start + e + 1);
+            let tag = end.map(|e| &rest[start..e]).unwrap_or(&rest[start..]);
+            if !PLACEHOLDERS.contains(&tag) {
+                err(loc.clone(), format!("unknown placeholder '{tag}'"));
+            }
+            rest = &rest[end.unwrap_or(rest.len())..];
+        }
+    }
+    for d in &c.dilemmas {
+        for (i, o) in d.options.iter().enumerate() {
+            for h in [&o.headline_left, &o.headline_right].into_iter().flatten() {
+                let loc = format!("dilemma '{}' option {}", d.id, i + 1);
+                let n = h.trim().chars().count();
+                if n == 0 || n > MAX_HEADLINE {
+                    err(
+                        loc,
+                        format!("a headline override must be 1..{MAX_HEADLINE} chars"),
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// `voices.toml`: real factions, dilemmas and options, a name, job, place
+/// and line for everyone, and (once there are any lines) a pool line for
+/// every faction in every mood, so any decision can be heard in the street.
+fn check_voices(c: &Content, err: &mut impl FnMut(String, String)) {
+    use crate::voices::Mood;
+    let lines = &c.voices.line;
+    if lines.is_empty() {
+        return;
+    }
+    for (i, l) in lines.iter().enumerate() {
+        let loc = format!("voices line {} ({})", i + 1, l.name);
+        if c.world.factions.iter().all(|f| f.id != l.faction) {
+            err(loc.clone(), format!("unknown faction '{}'", l.faction));
+        }
+        for (field, v) in [
+            ("name", &l.name),
+            ("job", &l.job),
+            ("place", &l.place),
+            ("text", &l.text),
+        ] {
+            if v.trim().is_empty() {
+                err(loc.clone(), format!("needs a {field}"));
+            }
+        }
+        if l.text.chars().count() > 200 {
+            err(
+                loc.clone(),
+                "text is over 200 chars; keep it to a quote".into(),
+            );
+        }
+        match (&l.dilemma, &l.choice) {
+            (None, Some(_)) => err(loc.clone(), "`choice` needs a `dilemma`".into()),
+            (None, None) if l.mood.is_none() => err(loc.clone(), "pool lines need a mood".into()),
+            (Some(d), choice) => match c.dilemma(d) {
+                None => err(loc.clone(), format!("unknown dilemma '{d}'")),
+                Some(dl) => {
+                    if let Some(ch) = choice
+                        && dl.options.iter().all(|o| &o.label != ch)
+                    {
+                        err(loc.clone(), format!("'{d}' has no option '{ch}'"));
+                    }
+                }
+            },
+            _ => {}
+        }
+    }
+    for f in &c.world.factions {
+        for m in Mood::ALL {
+            let has = lines
+                .iter()
+                .any(|l| l.dilemma.is_none() && l.faction == f.id && l.mood == Some(m));
+            if !has {
+                err(
+                    "voices".into(),
+                    format!("faction '{}' has no {m:?} line", f.id).to_lowercase(),
+                );
+            }
+        }
+    }
+}
+
+/// Starting scenarios: unique ids, overrides that name real meters and
+/// ministers and stay in range, and flags some dilemma actually reads.
+fn check_scenarios(c: &Content, read: &BTreeSet<String>, err: &mut impl FnMut(String, String)) {
+    let mut ids = BTreeSet::new();
+    for sc in &c.scenarios {
+        let loc = format!("scenario '{}'", sc.id);
+        if !is_ident(&sc.id) {
+            err(
+                loc.clone(),
+                "id must be lowercase letters, digits and _".into(),
+            );
+        }
+        if !ids.insert(sc.id.as_str()) {
+            err(loc.clone(), "duplicate scenario id".into());
+        }
+        if sc.name.trim().is_empty() || sc.description.trim().is_empty() {
+            err(loc.clone(), "name and description are required".into());
+        }
+        if sc.intro.chars().count() > MAX_TEXT_CHARS {
+            err(loc.clone(), format!("intro is over {MAX_TEXT_CHARS} chars"));
+        }
+        let changes_nothing = sc.start.is_empty()
+            && sc.per_turn.is_empty()
+            && sc.fail_below.is_empty()
+            && sc.confidence.is_empty()
+            && sc.flags.is_empty();
+        if changes_nothing && sc.difficulty != Difficulty::Normal {
+            err(
+                loc.clone(),
+                format!(
+                    "marked {} but overrides nothing",
+                    sc.difficulty.label().to_lowercase()
+                ),
+            );
+        }
+        let maps = [
+            ("start", &sc.start),
+            ("per_turn", &sc.per_turn),
+            ("fail_below", &sc.fail_below),
+        ];
+        for (field, map) in maps {
+            for (id, v) in map {
+                let Some(m) = c.meter(id) else {
+                    err(loc.clone(), format!("{field}: unknown meter '{id}'"));
+                    continue;
+                };
+                if field != "per_turn" && !(m.min..=m.max).contains(v) {
+                    err(
+                        loc.clone(),
+                        format!("{field}.{id} = {v} is outside {}..={}", m.min, m.max),
+                    );
+                }
+            }
+        }
+        for m in c.meters() {
+            let start = sc.start.get(&m.id).copied().unwrap_or(m.start);
+            let fail = sc.fail_below.get(&m.id).copied().or(m.fail_below);
+            if let Some(fail) = fail.filter(|f| start <= *f) {
+                err(
+                    loc.clone(),
+                    format!("{} starts at {start} but fails at or below {fail}", m.id),
+                );
+            }
+        }
+        for (id, v) in &sc.confidence {
+            if c.advisor(id).is_none() {
+                err(loc.clone(), format!("confidence: unknown minister '{id}'"));
+            } else if !(0..=100).contains(v) {
+                err(
+                    loc.clone(),
+                    format!("confidence.{id} = {v} is outside 0..=100"),
+                );
+            }
+        }
+        for f in &sc.flags {
+            if !read.contains(f) {
+                err(
+                    loc.clone(),
+                    format!("flag '{f}' is never read by any dilemma"),
+                );
+            }
+        }
     }
 }
 

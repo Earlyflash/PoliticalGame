@@ -1,0 +1,282 @@
+//! The end-of-run chart: your projected vote and every meter, quarter by
+//! quarter, with the elections marked. Drawn with the painter (no plotting
+//! crate); hover for the values in a quarter, click a chip to show or hide
+//! a line.
+
+use crate::style::{MUTED, PALETTE};
+use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, Vec2};
+use sim::Game;
+use std::collections::BTreeSet;
+
+/// One line on the chart.
+struct Series {
+    id: String,
+    name: String,
+    colour: Color32,
+    points: Vec<f32>,
+}
+
+const VOTE: &str = "__vote";
+
+fn line_colours() -> [Color32; 10] {
+    let p = PALETTE;
+    [
+        p.echo,
+        p.ember,
+        p.good,
+        p.bad,
+        p.parchment,
+        p.manila,
+        p.accent,
+        p.stamp,
+        p.muted,
+        p.wood,
+    ]
+}
+
+fn series(game: &Game) -> Vec<Series> {
+    let trend = &game.state.trend;
+    let mut out = vec![Series {
+        id: VOTE.into(),
+        name: "Projected vote %".into(),
+        colour: PALETTE.gold,
+        points: trend.iter().map(|s| s.vote).collect(),
+    }];
+    let colours = line_colours();
+    for (i, m) in game.content.meters().enumerate() {
+        out.push(Series {
+            id: m.id.clone(),
+            name: m.name.clone(),
+            colour: colours[i % colours.len()],
+            points: trend
+                .iter()
+                .map(|s| s.values.get(&m.id).copied().unwrap_or(0) as f32)
+                .collect(),
+        });
+    }
+    out
+}
+
+/// Which lines are hidden. Starts with the factions hidden, so the first
+/// view is the vote and the state of the nation.
+fn hidden_key() -> egui::Id {
+    egui::Id::unique("run_chart_hidden")
+}
+
+fn hidden(ui: &egui::Ui, game: &Game) -> BTreeSet<String> {
+    ui.ctx().data_mut(|m| {
+        m.get_temp_mut_or_insert_with(hidden_key(), || {
+            game.content
+                .world
+                .factions
+                .iter()
+                .map(|f| f.id.clone())
+                .collect::<BTreeSet<String>>()
+        })
+        .clone()
+    })
+}
+
+/// The whole chart: toggle chips, then the plot. Nothing if the game has
+/// no record (a save from before the record existed).
+pub(crate) fn run_chart(ui: &mut egui::Ui, game: &Game) {
+    if game.state.trend.len() < 2 {
+        return;
+    }
+    let all = series(game);
+    let mut off = hidden(ui, game);
+    let before = off.clone();
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
+        for s in &all {
+            let on = !off.contains(&s.id);
+            let text = RichText::new(format!("● {}", s.name)).small().color(if on {
+                s.colour
+            } else {
+                MUTED.gamma_multiply(0.6)
+            });
+            let chip = egui::Button::new(text)
+                .fill(if on {
+                    PALETTE.bubble
+                } else {
+                    Color32::TRANSPARENT
+                })
+                .stroke(Stroke::NONE);
+            if ui.add(chip).clicked() {
+                if on {
+                    off.insert(s.id.clone());
+                } else {
+                    off.remove(&s.id);
+                }
+            }
+        }
+    });
+    if off != before {
+        ui.ctx()
+            .data_mut(|m| m.insert_temp(hidden_key(), off.clone()));
+    }
+    ui.add_space(6.0);
+    let shown: Vec<&Series> = all.iter().filter(|s| !off.contains(&s.id)).collect();
+    plot(ui, game, &shown);
+}
+
+fn plot(ui: &mut egui::Ui, game: &Game, shown: &[&Series]) {
+    let width = ui.available_width();
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 260.0), Sense::hover());
+    let painter = ui.painter_at(rect);
+    // Room for the y labels on the left and quarter labels underneath.
+    let area = Rect::from_min_max(
+        rect.min + Vec2::new(30.0, 16.0),
+        rect.max - Vec2::new(8.0, 22.0),
+    );
+    painter.rect_filled(area, 4.0, PALETTE.night.gamma_multiply(0.6));
+    let n = game.state.trend.len();
+    let last = (n - 1).max(1) as f32;
+    let x_of = |i: usize| area.left() + area.width() * i as f32 / last;
+    let y_of = |v: f32| area.bottom() - area.height() * (v.clamp(0.0, 100.0) / 100.0);
+    let small = egui::FontId::proportional(11.0);
+
+    // Grid: every 25 points.
+    for v in [0, 25, 50, 75, 100] {
+        let y = y_of(v as f32);
+        painter.line_segment(
+            [Pos2::new(area.left(), y), Pos2::new(area.right(), y)],
+            Stroke::new(1.0, MUTED.gamma_multiply(0.15)),
+        );
+        painter.text(
+            Pos2::new(area.left() - 6.0, y),
+            egui::Align2::RIGHT_CENTER,
+            v.to_string(),
+            small.clone(),
+            MUTED,
+        );
+    }
+
+    // Terms and elections.
+    let tpt = game.content.world.game.turns_per_term.max(1) as usize;
+    let mut t = tpt;
+    while t < n {
+        let x = x_of(t);
+        painter.line_segment(
+            [Pos2::new(x, area.top()), Pos2::new(x, area.bottom())],
+            Stroke::new(1.5, PALETTE.parchment.gamma_multiply(0.35)),
+        );
+        let term = (t / tpt) as u32;
+        let label = match game.state.elections.iter().find(|e| e.term == term) {
+            Some(e) if e.won => format!("Election {term} ✔ {:.0}%", e.share),
+            Some(e) => format!("Election {term} ✘ {:.0}%", e.share),
+            None => format!("Term {}", term + 1),
+        };
+        painter.text(
+            Pos2::new(x.min(area.right()), rect.top()),
+            if t + 1 == n {
+                egui::Align2::RIGHT_TOP
+            } else {
+                egui::Align2::CENTER_TOP
+            },
+            label,
+            small.clone(),
+            PALETTE.parchment,
+        );
+        t += tpt;
+    }
+    // Quarter labels: the first of each term.
+    let mut t = 0;
+    while t < n && !(game.is_over() && t + 1 == n) {
+        painter.text(
+            Pos2::new(x_of(t), area.bottom() + 4.0),
+            egui::Align2::CENTER_TOP,
+            format!("T{} Q1", t / tpt + 1),
+            small.clone(),
+            MUTED,
+        );
+        t += tpt;
+    }
+    if game.is_over() {
+        painter.text(
+            Pos2::new(area.right(), area.bottom() + 4.0),
+            egui::Align2::RIGHT_TOP,
+            "the end",
+            small.clone(),
+            MUTED,
+        );
+    }
+
+    // Resignations: a red tick on the floor of the chart in the quarter
+    // each one landed.
+    let trend = &game.state.trend;
+    for i in 1..n {
+        let gone = trend[i]
+            .resignations
+            .saturating_sub(trend[i - 1].resignations);
+        if gone > 0 {
+            let x = x_of(i);
+            painter.line_segment(
+                [
+                    Pos2::new(x, area.bottom()),
+                    Pos2::new(x, area.bottom() - 14.0),
+                ],
+                Stroke::new(2.0, PALETTE.bad),
+            );
+            painter.text(
+                Pos2::new(x, area.bottom() - 16.0),
+                if i + 1 == n {
+                    egui::Align2::RIGHT_BOTTOM
+                } else {
+                    egui::Align2::CENTER_BOTTOM
+                },
+                if gone > 1 {
+                    format!("{gone} resign")
+                } else {
+                    "resigns".into()
+                },
+                small.clone(),
+                PALETTE.bad,
+            );
+        }
+    }
+
+    // Lines, the vote last so it sits on top.
+    let mut order: Vec<&&Series> = shown.iter().collect();
+    order.sort_by_key(|s| s.id == VOTE);
+    for s in order {
+        let pts: Vec<Pos2> = s
+            .points
+            .iter()
+            .enumerate()
+            .map(|(i, v)| Pos2::new(x_of(i), y_of(*v)))
+            .collect();
+        let w = if s.id == VOTE { 3.0 } else { 1.8 };
+        painter.add(egui::Shape::line(pts, Stroke::new(w, s.colour)));
+    }
+
+    // Hover: the values in the nearest quarter.
+    if let Some(pos) = resp.hover_pos()
+        && area.x_range().contains(pos.x)
+    {
+        let i = (((pos.x - area.left()) / area.width()) * last).round() as usize;
+        let i = i.min(n - 1);
+        let x = x_of(i);
+        painter.line_segment(
+            [Pos2::new(x, area.top()), Pos2::new(x, area.bottom())],
+            Stroke::new(1.0, Color32::WHITE.gamma_multiply(0.5)),
+        );
+        let when = if game.is_over() && i == n - 1 {
+            "At the end".to_string()
+        } else {
+            format!("Term {} quarter {}", i / tpt + 1, i % tpt + 1)
+        };
+        resp.on_hover_ui_at_pointer(|ui| {
+            ui.label(RichText::new(when).strong());
+            for s in shown {
+                let v = s.points[i];
+                let text = if s.id == VOTE {
+                    format!("{}: {v:.1}", s.name)
+                } else {
+                    format!("{}: {v:.0}", s.name)
+                };
+                ui.label(RichText::new(text).color(s.colour));
+            }
+        });
+    }
+}
