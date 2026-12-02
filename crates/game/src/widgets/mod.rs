@@ -8,6 +8,7 @@ mod hemicycle;
 mod log;
 mod meters;
 mod ministry;
+mod mood;
 mod polls;
 mod press_office;
 mod report;

@@ -1,10 +1,12 @@
 //! The cabinet room: every minister seated side by side at a pixel-art
 //! table, as in a meeting, with whoever is speaking saying their piece in a
 //! speech bubble directly above their head. Ministers who have resigned
-//! leave an empty chair. Presentation only: nothing here touches the
+//! leave an empty chair. A badge on each seated minister's chair shows
+//! their mood, from a heart to a thundercloud. Presentation only: nothing here touches the
 //! simulation.
 
 use super::ministry::{self, ICON};
+use super::mood::{MOOD, mood, mood_tip, paint_mood};
 use crate::assets;
 use crate::portraits::{NATIVE, Portraits};
 use crate::style::{BUBBLE, PALETTE};
@@ -34,13 +36,15 @@ const HEAD_MAX: f32 = 64.0;
 /// Draws the room across the full available width. `alternatives` are the
 /// other sets of lines the room may show for this dilemma (one per option):
 /// room is kept above the heads for the tallest of them, so the table and
-/// seats stay put whichever option is picked.
+/// seats stay put whichever option is picked. With `hidden` the mood
+/// badges' tooltips give words, not numbers.
 pub(crate) fn cabinet_room(
     ui: &mut egui::Ui,
     game: &Game,
     portraits: &mut Portraits,
     lines: &[Line],
     alternatives: &[Vec<Line>],
+    hidden: bool,
 ) {
     let advisors = &game.content.world.advisors;
     let ppp = ui.ctx().pixels_per_point();
@@ -87,6 +91,7 @@ pub(crate) fn cabinet_room(
     let card_w = (seat_w - 10.0).min(124.0);
     let bottom = card_top + card_h + 10.0;
     let p = ui.painter().clone();
+    let mood_px = (3.0 * ppp).round().max(1.0) / ppp;
     for (i, a) in advisors.iter().enumerate() {
         let x = seat_x(i);
         let face = Rect::from_min_size(
@@ -113,8 +118,18 @@ pub(crate) fn cabinet_room(
                 Color32::from_gray(150)
             };
             portraits.paint(ui, face, &game.portrait_id(&a.id), name, tint);
+            let confidence = game.confidence(&a.id);
+            let resign = game.content.world.cabinet.resign_below;
+            let tip = mood_tip(name, confidence, resign, hidden);
             ui.interact(face, ui.scope_id().with(("seat", i)), egui::Sense::hover())
-                .on_hover_text(format!("{name} · {}", a.role));
+                .on_hover_text(format!("{name} · {}\n\n{tip}", a.role));
+            // The mood badge sits on the chair's top corner, clear of the
+            // bubble tail that comes down to the middle of the head.
+            let badge = MOOD as f32 * mood_px;
+            let at = pos2(chair.right() - badge * 0.7, chair.top() - badge * 0.3);
+            let area = paint_mood(&p, mood(confidence, resign), at, mood_px, ppp);
+            ui.interact(area, ui.scope_id().with(("mood", i)), egui::Sense::hover())
+                .on_hover_text(tip);
         }
     }
     // The table: a lit top edge over a darker front.
