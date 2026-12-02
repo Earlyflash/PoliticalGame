@@ -19,6 +19,11 @@ pub(crate) struct Palette {
     /// Body text: brighter than egui's default grey, for legibility.
     pub text: Color32,
     pub bubble: Color32,
+    /// Interface chrome: buttons at rest and under the pointer, and the
+    /// gold-brown fill of a selected tab or option.
+    pub button: Color32,
+    pub button_hover: Color32,
+    pub selected: Color32,
     // Pixel art
     /// Dark outline around sprites and tiles.
     pub outline: Color32,
@@ -73,6 +78,9 @@ impl Palette {
         card: Color32::from_rgb(34, 36, 44),
         text: Color32::from_rgb(226, 226, 232),
         bubble: Color32::from_rgb(48, 51, 62),
+        button: Color32::from_rgb(58, 40, 78),
+        button_hover: Color32::from_rgb(80, 56, 104),
+        selected: Color32::from_rgb(132, 96, 52),
         outline: Color32::from_rgb(28, 22, 34),
         gold: Color32::from_rgb(247, 196, 106),
         ember: Color32::from_rgb(242, 154, 85),
@@ -152,18 +160,87 @@ pub(crate) const CARD: Color32 = PALETTE.card;
 pub(crate) const BUBBLE: Color32 = PALETTE.bubble;
 
 pub(crate) fn setup_style(ctx: &egui::Context) {
-    let mut v = egui::Visuals::dark();
-    // egui's default dark text is a mid grey; playtesters found it hard to
-    // read. Brighten plain text, and buttons' labels a touch more.
-    v.widgets.noninteractive.fg_stroke.color = PALETTE.text;
-    v.widgets.inactive.fg_stroke.color = PALETTE.text;
-    v.widgets.hovered.fg_stroke.color = Color32::WHITE;
-    v.widgets.active.fg_stroke.color = Color32::WHITE;
-    ctx.set_visuals(v);
+    ctx.set_visuals(visuals(&PALETTE));
     ctx.global_style_mut(|s| {
         s.spacing.item_spacing = Vec2::new(8.0, 6.0);
         s.spacing.button_padding = Vec2::new(14.0, 8.0);
     });
+}
+
+/// egui's widgets themed from the palette, so the chrome around the pixel
+/// scenes (top bar, side panel, buttons, tabs, tick boxes, windows) reads as
+/// part of the same night-and-gold set instead of stock grey and blue.
+/// Square corners and hard, unblurred shadows suit the pixel art.
+pub(crate) fn visuals(p: &Palette) -> egui::Visuals {
+    use egui::{CornerRadius, Shadow, Stroke};
+    let square = CornerRadius::ZERO;
+    let mut v = egui::Visuals::dark();
+    v.panel_fill = p.wall_dark;
+    v.window_fill = p.night;
+    v.window_stroke = Stroke::new(2.0, p.accent);
+    v.window_corner_radius = square;
+    v.menu_corner_radius = square;
+    v.window_shadow = Shadow {
+        offset: [6, 6],
+        blur: 0,
+        spread: 0,
+        color: p.outline.gamma_multiply(0.8),
+    };
+    v.popup_shadow = Shadow {
+        offset: [3, 3],
+        blur: 0,
+        spread: 0,
+        color: p.outline.gamma_multiply(0.8),
+    };
+    v.faint_bg_color = p.wall;
+    v.extreme_bg_color = p.outline;
+    v.text_edit_bg_color = Some(p.outline);
+    v.code_bg_color = p.outline;
+    v.hyperlink_color = p.gold;
+    v.warn_fg_color = p.ember;
+    v.error_fg_color = p.bad;
+    v.selection.bg_fill = p.selected;
+    v.selection.stroke = Stroke::new(1.0, p.parchment);
+
+    let w = &mut v.widgets;
+    // Labels, separators and frames that don't react to the pointer.
+    w.noninteractive.bg_fill = p.wall_dark;
+    w.noninteractive.weak_bg_fill = p.wall_dark;
+    w.noninteractive.bg_stroke = Stroke::new(1.0, p.wall);
+    // egui's default dark text is a mid grey; playtesters found it hard to
+    // read. Brighten plain text, and buttons' labels a touch more.
+    w.noninteractive.fg_stroke.color = p.text;
+    // At rest: a plum button with a dim brass edge.
+    w.inactive.weak_bg_fill = p.button;
+    w.inactive.bg_fill = p.outline;
+    w.inactive.bg_stroke = Stroke::new(1.0, p.manila_dark);
+    w.inactive.fg_stroke.color = p.text;
+    // Under the pointer: lighter plum, gold edge.
+    w.hovered.weak_bg_fill = p.button_hover;
+    w.hovered.bg_fill = p.button_hover;
+    w.hovered.bg_stroke = Stroke::new(1.0, p.gold);
+    w.hovered.fg_stroke.color = Color32::WHITE;
+    // Pressed: sinks back to the outline colour with a gold edge.
+    w.active.weak_bg_fill = p.outline;
+    w.active.bg_fill = p.outline;
+    w.active.bg_stroke = Stroke::new(2.0, p.gold);
+    w.active.fg_stroke.color = Color32::WHITE;
+    // An open menu or combo box.
+    w.open.weak_bg_fill = p.button;
+    w.open.bg_fill = p.outline;
+    w.open.bg_stroke = Stroke::new(1.0, p.accent);
+    w.open.fg_stroke.color = p.gold;
+    for s in [
+        &mut w.noninteractive,
+        &mut w.inactive,
+        &mut w.hovered,
+        &mut w.active,
+        &mut w.open,
+    ] {
+        s.corner_radius = square;
+        s.expansion = 0.0;
+    }
+    v
 }
 
 #[cfg(test)]
@@ -176,5 +253,18 @@ mod tests {
         assert_ne!(p.good, p.bad);
         assert_ne!(p.good, Palette::STANDARD.good);
         assert_eq!(p.outline, Palette::STANDARD.outline);
+    }
+
+    #[test]
+    fn chrome_uses_the_palette_not_egui_defaults() {
+        let p = Palette::STANDARD;
+        let v = visuals(&p);
+        let stock = egui::Visuals::dark();
+        assert_eq!(v.selection.bg_fill, p.selected);
+        assert_ne!(v.selection.bg_fill, stock.selection.bg_fill);
+        assert_eq!(v.panel_fill, p.wall_dark);
+        assert_eq!(v.widgets.inactive.weak_bg_fill, p.button);
+        assert_eq!(v.window_shadow.blur, 0);
+        assert_eq!(v.widgets.hovered.corner_radius, egui::CornerRadius::ZERO);
     }
 }
