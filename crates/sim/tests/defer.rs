@@ -148,8 +148,16 @@ fn a_deferred_dilemma_returns_once_with_escalated_losses() {
     assert_eq!(g.state.current.as_deref(), Some("slow"));
     assert!(g.can_defer());
 
+    assert!(g.in_tray().is_empty());
     let r = g.defer().unwrap();
     assert!(r.deferred);
+    // It waits in the in-tray, due back two quarters after it was put off.
+    let tray: Vec<_> = g
+        .in_tray()
+        .iter()
+        .map(|(d, due)| (d.id.clone(), *due))
+        .collect();
+    assert_eq!(tray, vec![("slow".to_string(), 2)]);
     assert_eq!(r.outcome, "You put Slow Burn off.");
     assert_eq!(r.consequences.len(), 1);
     assert_eq!(r.consequences[0].delta, -3);
@@ -166,6 +174,7 @@ fn a_deferred_dilemma_returns_once_with_escalated_losses() {
     // Back two quarters later, although its own requirements have lapsed.
     assert_eq!(g.state.current.as_deref(), Some("slow"));
     assert!(g.is_returning());
+    assert!(g.in_tray().is_empty(), "back on the desk, out of the tray");
     assert!(!g.can_defer(), "a dilemma can only be put off once");
     let briefing = g.briefing();
     assert_eq!(briefing.last().unwrap(), "While you waited, it spread.");

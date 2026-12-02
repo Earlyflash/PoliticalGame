@@ -111,8 +111,9 @@ impl LeaderApp {
         });
 
         let view = View {
-            // Countdowns stop while the game is paused or the phone is up.
-            paused: self.pause.open || self.view.phone,
+            // Countdowns stop while the game is paused, the phone is up or
+            // you are leafing through the in-tray.
+            paused: self.pause.open || self.view.phone || self.view.tray,
             ..self.view
         };
         if egui::Panel::left("meters")
@@ -138,6 +139,7 @@ impl LeaderApp {
         let portraits = &mut self.portraits;
         let mut next: Option<Screen> = None;
         let mut phone = egui::Rect::NOTHING;
+        let mut tray = egui::Rect::NOTHING;
         egui::CentralPanel::default().show(ui, |ui| {
             // The dilemma card is wider than the report and game-over cards.
             let card = match self.screen {
@@ -146,7 +148,10 @@ impl LeaderApp {
             };
             // The classic layout has no office, so no phone to pick up.
             if !view.classic {
-                phone = office_scene::draw(ui.painter(), ui.clip_rect(), card);
+                let desk =
+                    office_scene::draw(ui.painter(), ui.clip_rect(), card, game.in_tray().len());
+                phone = desk.phone;
+                tray = desk.tray;
             }
             egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.add_space(10.0);
@@ -184,10 +189,28 @@ impl LeaderApp {
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .on_hover_text("Ring the pollsters or the papers");
                 if line.hovered() {
-                    office_scene::phone_highlight(ui.painter(), phone);
+                    office_scene::highlight(ui.painter(), phone);
                 }
                 if line.clicked() {
                     self.view.phone = !self.view.phone;
+                }
+            }
+            if tray.is_positive() {
+                let waiting = game.in_tray().len();
+                let hover = match waiting {
+                    0 => "The in-tray: nothing put off".to_string(),
+                    1 => "The in-tray: 1 paper you slept on".to_string(),
+                    n => format!("The in-tray: {n} papers you slept on"),
+                };
+                let tray_line = ui
+                    .interact(tray, egui::Id::unique("desk-tray"), egui::Sense::click())
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text(hover);
+                if tray_line.hovered() {
+                    office_scene::highlight(ui.painter(), tray);
+                }
+                if tray_line.clicked() {
+                    self.view.tray = !self.view.tray;
                 }
             }
         });
@@ -218,6 +241,22 @@ impl LeaderApp {
                 }
             });
         self.view.phone = open;
+
+        // The in-tray: what you put off, and when it lands on the desk again.
+        if tray.is_positive() {
+            let mut open = self.view.tray;
+            egui::Window::new("The in-tray")
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(false)
+                .default_width(260.0)
+                .pivot(egui::Align2::RIGHT_BOTTOM)
+                .default_pos(tray.right_top() + egui::vec2(0.0, -8.0))
+                .show(ui.ctx(), |ui| in_tray_section(ui, game));
+            self.view.tray = open;
+        } else {
+            self.view.tray = false;
+        }
         // Polls take no turn; save straight away so a reload can't reroll.
         let polled = asked.is_some_and(|tier| game.commission_poll(&tier).is_ok());
         let moved = pressed.is_some_and(|(m, p)| game.press_move(&m, &p).is_ok());
@@ -233,6 +272,30 @@ impl LeaderApp {
                 self.refresh_save_slot();
             }
         }
+    }
+}
+
+/// The in-tray window's contents: each put-off dilemma and when it is back.
+fn in_tray_section(ui: &mut egui::Ui, game: &sim::Game) {
+    let tray = game.in_tray();
+    if tray.is_empty() {
+        ui.label("Nothing here. Papers you sleep on wait in this tray until they come back.");
+        return;
+    }
+    ui.label(
+        "Papers you slept on. Each comes back with its losses grown, and can't be put off again.",
+    );
+    ui.add_space(4.0);
+    let label = &game.content.world.game.turn_label;
+    for (d, due) in tray {
+        let when = match due.saturating_sub(game.state.turn) {
+            0 => "back any time now".to_string(),
+            n => format!("back in {n} {}", plural_turns(label, n)),
+        };
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(&d.title).strong());
+            ui.label(RichText::new(format!("({when})")).weak());
+        });
     }
 }
 
