@@ -78,7 +78,14 @@ pub(crate) fn dilemma_card(
             .iter()
             .map(|&(i, _)| room_lines(game, &options, Some(i), briefer_id))
             .collect();
-        cabinet_room(ui, game, portraits, &lines, &alternatives);
+        cabinet_room(
+            ui,
+            game,
+            portraits,
+            &lines,
+            &alternatives,
+            view.hidden_stats,
+        );
         ui.add_space(10.0);
         option_list(ui, game, portraits, &options, view, &mut selected);
         if let Some(i) = decide(ui, &options, selected) {
