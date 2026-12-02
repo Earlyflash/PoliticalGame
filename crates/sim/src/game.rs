@@ -848,6 +848,24 @@ impl Game {
             .is_some_and(|id| self.state.deferred.contains(id))
     }
 
+    /// The in-tray: dilemmas put off with "Sleep on it" that are still
+    /// waiting to come back, with the turn each is due. The one on the desk
+    /// now (if it is a returning one) is not in the tray. Soonest first,
+    /// ties by id, so the order is stable.
+    pub fn in_tray(&self) -> Vec<(&Dilemma, u32)> {
+        let mut tray: Vec<(&Dilemma, u32)> = self
+            .state
+            .queued
+            .iter()
+            .filter(|(_, id)| {
+                self.state.deferred.contains(id) && self.state.current.as_ref() != Some(id)
+            })
+            .filter_map(|(due, id)| self.content.dilemma(id).map(|d| (d, *due)))
+            .collect();
+        tray.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.id.cmp(&b.0.id)));
+        tray
+    }
+
     /// How much a returning dilemma's losses have grown (1.0 = not at all).
     pub fn escalation(&self) -> f32 {
         let Some(d) = self.current_dilemma() else {

@@ -108,9 +108,11 @@ impl LeaderApp {
         let ctx = ui.ctx().clone();
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             if !self.pause.open {
-                // The pollsters' window is the inner layer: close it first.
-                if self.view.phone {
+                // The phone and in-tray windows are the inner layer: close
+                // them first.
+                if self.view.phone || self.view.tray {
                     self.view.phone = false;
+                    self.view.tray = false;
                 } else {
                     self.pause.open_at(Page::Main);
                 }
@@ -255,6 +257,7 @@ impl LeaderApp {
                 self.autosave();
                 self.pause = PauseState::default();
                 self.view.phone = false;
+                self.view.tray = false;
                 self.screen = Screen::Title;
                 self.refresh_save_slot();
                 // Straight to the menu, not the "press any key" splash.

@@ -61,6 +61,11 @@ struct Args {
     choose_start: bool,
     /// Start with the pollsters' window open (the phone picked up).
     phone: bool,
+    /// Start with the in-tray open (the dilemmas you put off).
+    tray: bool,
+    /// Autoplay sleeps on the first N dilemmas it may put off (screenshots
+    /// of the in-tray and returning dilemmas).
+    sleep: u32,
     /// Start with the pause menu open (`--pause`), or its options page
     /// (`--pause-options`), for screenshots.
     pause: Option<screens::Page>,
@@ -102,6 +107,8 @@ impl Args {
                 "--classic" => a.classic = true,
                 "--no-timers" => a.no_timers = true,
                 "--phone" => a.phone = true,
+                "--tray" => a.tray = true,
+                "--sleep" => a.sleep = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
                 "--pause" => a.pause = Some(screens::Page::Main),
                 "--pause-options" => a.pause = Some(screens::Page::Options),
                 "--options" => {
@@ -126,7 +133,7 @@ impl Args {
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--guide [N]] [--how-to-play] [--replay FILE] [--seats F] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--tray] [--sleep N] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--guide [N]] [--how-to-play] [--replay FILE] [--seats F] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -235,6 +242,7 @@ impl LeaderApp {
             hidden_stats: app.args.hidden_stats.unwrap_or(s.hidden_stats),
             chronicle: app.args.chronicle || s.chronicle,
             phone: app.args.phone,
+            tray: app.args.tray,
             classic: app.args.classic || s.classic,
             no_timers: app.args.no_timers || !s.timers,
             paused: false,
@@ -305,10 +313,18 @@ impl LeaderApp {
         let Some(game) = self.game.as_mut() else {
             return;
         };
+        let mut sleeps = self.args.sleep;
         for step in 0..self.args.autoplay {
             if game.is_over() {
                 self.screen = Screen::Over;
                 return;
+            }
+            if sleeps > 0 && game.can_defer() {
+                sleeps -= 1;
+                if let Ok(r) = game.defer() {
+                    self.screen = Screen::Report(Box::new(r));
+                }
+                continue;
             }
             let opts = game.available_options();
             let pick = opts[step as usize % opts.len()].0;

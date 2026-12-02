@@ -56,6 +56,8 @@ pub(crate) struct View {
     pub chronicle: bool,
     /// The pollsters' line is open: the phone on the desk was picked up.
     pub phone: bool,
+    /// The in-tray on the desk is open: the dilemmas you slept on.
+    pub tray: bool,
     /// The classic layout: plain panels and cards instead of the pixel-art
     /// office, folder, notebook and gauges. Easier to read for some players.
     pub classic: bool,
