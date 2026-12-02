@@ -236,6 +236,45 @@ balance bots always choose. The validator wants `seconds` in 5..=120, a
 `default_option` that exists and has no `requires`, non-empty `text`, and
 `deferrable = false`. Players can turn countdowns off in Options.
 
+## Campaign promises (`campaign`, `promise`, `breaks`)
+
+A dilemma with `campaign = true` is a campaign card: it is drawn only in
+the last quarter of a term (the one before each election), and ahead of
+everything else, so a followup due that quarter waits one more. It must set
+`deferrable = false`; make it `once = false` to come back every term.
+
+An option on a campaign card can make a promise. The sim sets its `flag`.
+Any option anywhere with `breaks = ["<flag>"]`, picked while the promise
+stands, pays `effects` once (each with a `why`, never positive), logs
+`text` "because of" the campaign choice, and clears the flag. Standing
+promises are listed with the re-election chance (`Game::promises`), and
+bots count a break's cost when weighing an option.
+
+```toml
+[[dilemma]]
+id = "manifesto_pledge"
+campaign = true
+once = false
+cooldown = 4
+deferrable = false
+
+[[dilemma.options]]
+label = "Pledge: no new taxes"
+effects = { business = 4 }
+[dilemma.options.promise]
+flag = "promise_no_tax"           # unique snake_case; counts as set
+name = "No new taxes"             # listed by the vote projection
+text = "You promised no new taxes."  # shown when it is broken
+effects = { business = -6, press = -4 }
+why = { business = "...", press = "..." }
+
+# elsewhere, on the option that breaks it (counts as reading the flag):
+breaks = ["promise_no_tax"]
+```
+
+The validator wants promises only on campaign cards, a name and text, a
+cost with a `why` per meter, and every `breaks` entry to name a promise.
+
 ## `world.toml` — sleep on it
 
 Any dilemma can be put off ("Sleep on it") unless it sets

@@ -621,6 +621,32 @@ pub struct Choice {
     /// The right-leaning paper's headline on this option.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub headline_right: Option<String>,
+    /// An election promise this option makes (campaign cards only): the sim
+    /// sets its flag, and an option that `breaks` it later pays its cost.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub promise: Option<PromiseDef>,
+    /// Promise flags this option breaks, if they were made: each broken
+    /// promise costs what its [`PromiseDef`] says, once.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub breaks: Vec<String>,
+}
+
+/// A campaign promise (`[dilemma.options.promise]`). Making it sets `flag`;
+/// picking any option with `breaks = [flag]` while it is set applies
+/// `effects` (each with a `why`), logs `text` "because of" the campaign
+/// choice and clears the flag.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PromiseDef {
+    pub flag: String,
+    /// The promise in a few words, listed by the vote projection.
+    pub name: String,
+    /// Shown when the promise is broken.
+    pub text: String,
+    /// The cost of breaking it; never positive.
+    pub effects: Effects,
+    #[serde(default)]
+    pub why: Reasons,
 }
 
 fn one() -> u32 {
@@ -666,6 +692,10 @@ pub struct Dilemma {
     /// [`crate::Game::time_out`]. Urgent dilemmas can't be slept on.
     #[serde(default)]
     pub urgent: Option<UrgentDef>,
+    /// A campaign card: drawn only in the last quarter of a term, ahead of
+    /// everything else (followups wait a quarter). Must not be deferrable.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub campaign: bool,
     pub options: Vec<Choice>,
     /// Filled in by the loader, not authored.
     #[serde(skip)]
@@ -976,6 +1006,15 @@ impl Content {
 
     pub fn dilemma(&self, id: &str) -> Option<&Dilemma> {
         self.dilemma_index.get(id).map(|&i| &self.dilemmas[i])
+    }
+
+    /// The campaign promise that sets `flag`, if any.
+    pub fn promise(&self, flag: &str) -> Option<&PromiseDef> {
+        self.dilemmas
+            .iter()
+            .flat_map(|d| d.options.iter())
+            .filter_map(|o| o.promise.as_ref())
+            .find(|p| p.flag == flag)
     }
 
     pub fn meter(&self, id: &str) -> Option<&MeterDef> {

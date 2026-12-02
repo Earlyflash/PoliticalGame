@@ -459,6 +459,7 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         for o in &d.options {
             note_reads(&o.requires);
             settable.extend(o.set_flags.iter().cloned());
+            settable.extend(o.promise.iter().map(|p| p.flag.clone()));
             for dl in &o.delayed {
                 note_reads(&dl.requires);
                 settable.extend(dl.set_flags.iter().cloned());
@@ -480,6 +481,12 @@ pub fn validate(c: &Content) -> Vec<Issue> {
     for m in &c.world.newsroom.moves {
         settable.extend(m.set_flags.iter().cloned());
     }
+    read.extend(
+        c.dilemmas
+            .iter()
+            .flat_map(|d| d.options.iter())
+            .flat_map(|o| o.breaks.iter().cloned()),
+    );
     check_scenarios(c, &read, &mut err);
     let settable_ref: BTreeSet<&str> = settable.iter().map(String::as_str).collect();
     let settable = settable_ref;
@@ -519,6 +526,7 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         }
     }
 
+    let mut promise_flags: BTreeSet<&str> = BTreeSet::new();
     for d in &c.dilemmas {
         let loc = format!("dilemma '{}' ({})", d.id, d.source.display());
         if d.title.trim().is_empty() || d.text.trim().is_empty() {
@@ -545,6 +553,12 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             warn(
                 loc.clone(),
                 "repeatable dilemma with cooldown 0 may repeat constantly".into(),
+            );
+        }
+        if d.campaign && (d.deferrable || d.followup_only) {
+            err(
+                loc.clone(),
+                "campaign cards must set deferrable = false and not be followup_only".into(),
             );
         }
         if d.followup_only && !referenced.contains(d.id.as_str()) {
@@ -722,6 +736,54 @@ pub fn validate(c: &Content) -> Vec<Issue> {
                 }
             }
             check_reqs(c, &o.requires, &settable, &oloc, &mut err);
+            if let Some(p) = &o.promise {
+                if !d.campaign {
+                    err(
+                        oloc.clone(),
+                        "promises are made on campaign cards only".into(),
+                    );
+                }
+                if !is_ident(&p.flag) || !promise_flags.insert(p.flag.as_str()) {
+                    err(
+                        oloc.clone(),
+                        format!("promise flag '{}' must be unique snake_case", p.flag),
+                    );
+                }
+                if p.text.trim().is_empty() {
+                    err(
+                        oloc.clone(),
+                        "promise needs text for when it is broken".into(),
+                    );
+                }
+                if p.effects.values().all(|v| *v >= 0) {
+                    err(
+                        oloc.clone(),
+                        "breaking a promise must cost something".into(),
+                    );
+                }
+                for (k, v) in &p.effects {
+                    if c.meter(k).is_none() {
+                        err(oloc.clone(), format!("promise cost on unknown meter '{k}'"));
+                    }
+                    if *v > 0 {
+                        err(
+                            oloc.clone(),
+                            format!("promise cost on '{k}' must not be positive"),
+                        );
+                    }
+                    if p.why.get(k).is_none_or(|w| w.trim().is_empty()) {
+                        err(oloc.clone(), format!("promise cost on '{k}' has no why"));
+                    }
+                }
+            }
+            for f in &o.breaks {
+                if c.promise(f).is_none() {
+                    err(
+                        oloc.clone(),
+                        format!("breaks '{f}', which no campaign option promises"),
+                    );
+                }
+            }
 
             // No free lunches: some cost must exist, now, later or via the past.
             let has_cost = o.effects.values().any(|v| *v < 0)
@@ -773,6 +835,8 @@ pub fn pareto_dominated(c: &Content, d: &crate::content::Dilemma) -> Vec<(usize,
             && o.followup.is_none()
             && o.requires.is_empty()
             && o.callbacks.is_empty()
+            && o.promise.is_none()
+            && o.breaks.is_empty()
     };
     let mut out = Vec::new();
     for (i, a) in d.options.iter().enumerate() {
