@@ -5,6 +5,7 @@
 
 use super::cabinet::{Line, cabinet_room};
 use super::{View, advisor_name, changes_row_in};
+use crate::keys::Keys;
 use crate::portraits::Portraits;
 use crate::style::{ACCENT, BAD, CARD, ECHO, GOOD, MUTED, PALETTE};
 use crate::style::{Type, TypeExt};
@@ -35,6 +36,7 @@ pub(crate) fn dilemma_card(
     game: &Game,
     portraits: &mut Portraits,
     view: View,
+    keys: Keys,
 ) -> Option<Decision> {
     let d = game.current_dilemma()?;
     let content = &game.content;
@@ -42,6 +44,8 @@ pub(crate) fn dilemma_card(
     // Remember the selection per dilemma (and turn, for repeatable ones).
     let key = selection_key(game);
     let mut selected: Option<usize> = ui.data(|m| m.get_temp(key));
+    let order: Vec<usize> = options.iter().map(|&(i, _)| i).collect();
+    selected = crate::keys::select(&order, selected, keys);
     let mut picked = None;
     let tab = format!("CABINET PAPER · No. {}", game.state.turn + 1);
     let body = |ui: &mut egui::Ui| {
@@ -92,14 +96,19 @@ pub(crate) fn dilemma_card(
         if let Some(i) = decide(ui, &options, selected) {
             picked = Some(Decision::Choose(i));
         }
-        if sleep_on_it(ui, game) {
+        if sleep_on_it(ui, game) || (keys.defer && game.can_defer()) {
             picked = Some(Decision::Defer);
         }
+        key_hint(ui, game, options.len(), selected.is_some());
     };
     if view.classic {
         super::card_sized(ui, super::DILEMMA_WIDTH, 28.0, body);
     } else {
         folder(ui, super::DILEMMA_WIDTH, &tab, body);
+    }
+    // Enter takes the selected option, as the Decide button does.
+    if picked.is_none() && keys.confirm {
+        picked = selected.filter(|s| order.contains(s)).map(Decision::Choose);
     }
     ui.data_mut(|m| match selected {
         Some(s) => {
@@ -201,6 +210,27 @@ fn decide(
         }
     });
     picked
+}
+
+/// A quiet line under the options naming the keys, for playing without a
+/// mouse.
+fn key_hint(ui: &mut egui::Ui, game: &Game, options: usize, selected: bool) {
+    let mut parts = vec![format!("1–{options} to pick")];
+    if selected {
+        parts.push("Enter to decide".into());
+    }
+    if game.can_defer() {
+        parts.push("Z to sleep on it".into());
+    }
+    parts.push("Esc for the menu".into());
+    ui.add_space(4.0);
+    ui.vertical_centered(|ui| {
+        ui.label(
+            RichText::new(parts.join(" · "))
+                .ty(Type::Small)
+                .color(MUTED.gamma_multiply(0.8)),
+        );
+    });
 }
 
 /// The quiet "Sleep on it" button under the options, when the dilemma can

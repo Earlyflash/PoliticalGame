@@ -4,6 +4,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod assets;
+mod keys;
 mod portraits;
 mod replay;
 mod save;
@@ -453,7 +454,18 @@ impl eframe::App for LeaderApp {
                 // The top bar's checkboxes are settings too: keep them.
                 let v = &self.view;
                 let before = (v.classic, v.chronicle, v.hidden_stats, v.estimates);
-                self.game_screen(ui);
+                // The menu takes the keys while it is open; a guide note
+                // takes Enter before the dilemma does.
+                let mut keys = if self.pause.open {
+                    keys::Keys::default()
+                } else {
+                    keys::Keys::read(ui.ctx())
+                };
+                if keys.confirm && self.guide_due() {
+                    keys.confirm = false;
+                    self.advance_guide();
+                }
+                self.game_screen(ui, keys);
                 let v = &self.view;
                 if before != (v.classic, v.chronicle, v.hidden_stats, v.estimates) {
                     self.store_settings();
