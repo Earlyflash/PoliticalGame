@@ -10,6 +10,7 @@ use super::mood::{MOOD, mood, mood_tip, paint_mood};
 use crate::assets;
 use crate::portraits::{NATIVE, Portraits};
 use crate::style::{BUBBLE, PALETTE};
+use crate::style::{Type, TypeExt};
 use eframe::egui::{self, Color32, Rect, RichText, Shape, Stroke, pos2, vec2};
 use sim::Game;
 
@@ -165,7 +166,7 @@ pub(crate) fn cabinet_room(
             PALETTE.manila_dark
         };
         let name = game.minister_name(&a.id);
-        let font = egui::FontId::proportional(12.0);
+        let font = Type::Caption.font();
         let fits = ui
             .fonts_mut(|f| f.layout_no_wrap(name.into(), font.clone(), ink))
             .size()
@@ -188,7 +189,7 @@ pub(crate) fn cabinet_room(
             pos2(x, text_top + 15.0),
             egui::Align2::CENTER_TOP,
             ministry::card_name(&a.role),
-            egui::FontId::proportional(10.5),
+            Type::Caption.font(),
             PALETTE.manila_dark,
         );
     }
@@ -279,7 +280,7 @@ fn bubble(ui: &mut egui::Ui, at: egui::Pos2, bw: f32, line: &Line, visible: bool
         .show(&mut child, |ui| {
             ui.set_width(bw - 2.0 * f32::from(PAD) - 4.0);
             ui.label(RichText::new(&line.header).color(line.color).strong());
-            ui.label(RichText::new(&line.text).size(15.0).italics());
+            ui.label(RichText::new(&line.text).ty(Type::Small).italics());
         })
         .response
         .rect

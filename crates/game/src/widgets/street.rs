@@ -9,6 +9,7 @@
 
 use crate::assets;
 use crate::style::PALETTE;
+use crate::style::{Type, TypeExt};
 use eframe::egui::{self, Color32, Rect, RichText, Stroke, Vec2};
 use sim::voices::{Mood, StreetVoice};
 use sim::{Game, TurnReport};
@@ -89,7 +90,7 @@ fn quote_card(ui: &mut egui::Ui, game: &Game, v: &StreetVoice, lead: bool) {
                 ui.vertical(|ui| {
                     ui.label(
                         RichText::new(format!("“{}”", l.text.trim()))
-                            .size(if lead { 20.0 } else { 16.0 })
+                            .ty(if lead { Type::Lead } else { Type::Body })
                             .strong()
                             .color(PALETTE.ink),
                     );
@@ -97,13 +98,13 @@ fn quote_card(ui: &mut egui::Ui, game: &Game, v: &StreetVoice, lead: bool) {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(
                             RichText::new(format!("{}, {}, {}", l.name, l.job, l.place))
-                                .size(13.0)
+                                .ty(Type::Caption)
                                 .italics()
                                 .color(PALETTE.ink_faded),
                         );
                         ui.label(
                             RichText::new(format!("{faction} · {mood}"))
-                                .size(13.0)
+                                .ty(Type::Caption)
                                 .strong()
                                 .color(color),
                         );

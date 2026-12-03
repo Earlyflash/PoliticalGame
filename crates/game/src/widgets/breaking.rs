@@ -8,6 +8,7 @@
 
 use super::View;
 use crate::style::{MUTED, PALETTE};
+use crate::style::{Type, TypeExt, pixel_font};
 use eframe::egui::{self, Color32, FontId, Pos2, Rect, Shape, Stroke, Vec2};
 use eframe::egui::{epaint::TextShape, vec2};
 use sim::Game;
@@ -118,7 +119,7 @@ fn newspaper(painter: &egui::Painter, c: Pos2, size: Vec2, angle: f32, headline:
         at(0.0, -hh + 11.0 * k),
         angle,
         "THE CALDER EVENING COURIER · LATE EDITION",
-        FontId::monospace(10.0 * k),
+        pixel_font(10.0 * k),
         PALETTE.parchment,
         true,
     );
@@ -127,16 +128,16 @@ fn newspaper(painter: &egui::Painter, c: Pos2, size: Vec2, angle: f32, headline:
         at(-hw + 14.0 * k, 6.0 * k),
         angle,
         "BREAKING",
-        FontId::monospace(22.0 * k),
+        pixel_font(22.0 * k),
         PALETTE.stamp,
         false,
     );
     text(
         painter,
-        at(-hw + 140.0 * k, 6.0 * k),
+        at(-hw + 160.0 * k, 6.0 * k),
         angle,
         &headline.to_uppercase(),
-        FontId::monospace(20.0 * k),
+        pixel_font(20.0 * k),
         PALETTE.ink,
         false,
     );
@@ -196,7 +197,7 @@ fn countdown(ui: &mut egui::Ui, game: &Game, frac: f32, left: f32) {
             "{:.0}s to decide. If you don't, events will: {fallback}.",
             left.ceil()
         ))
-        .size(14.0)
+        .ty(Type::Small)
         .color(MUTED),
     );
     ui.add_space(6.0);

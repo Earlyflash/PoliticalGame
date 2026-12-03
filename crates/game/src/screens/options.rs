@@ -11,7 +11,8 @@
 use crate::LeaderApp;
 use crate::settings::{RESOLUTIONS, UI_SCALES, WindowMode, step};
 use crate::style::{MUTED, PALETTE};
-use eframe::egui::{self, Align2, Color32, FontId, Key, Pos2, Rect, Sense, Vec2, pos2, vec2};
+use crate::style::{Type, TypeExt};
+use eframe::egui::{self, Align2, Color32, Key, Pos2, Rect, Sense, Vec2, pos2, vec2};
 
 const GOLD: Color32 = PALETTE.gold;
 const PARCHMENT: Color32 = PALETTE.parchment;
@@ -185,7 +186,7 @@ impl LeaderApp {
                 ui.vertical_centered(|ui| {
                     ui.label(
                         egui::RichText::new("OPTIONS")
-                            .font(FontId::monospace(26.0))
+                            .font(Type::Heading.font())
                             .color(GOLD),
                     );
                 });
@@ -230,7 +231,7 @@ impl LeaderApp {
                 ui.vertical_centered(|ui| {
                     ui.label(
                         egui::RichText::new(self.options.tab.note())
-                            .size(13.0)
+                            .ty(Type::Caption)
                             .color(MUTED),
                     );
                 });
@@ -246,7 +247,7 @@ impl LeaderApp {
                 ui.vertical_centered(|ui| {
                     ui.label(
                         egui::RichText::new("Arrows to change · Esc to go back")
-                            .size(12.0)
+                            .ty(Type::Caption)
                             .color(MUTED),
                     );
                 });
@@ -456,7 +457,7 @@ fn tab_button(p: &egui::Painter, r: Rect, text: &str, current: bool, lit: bool) 
         r.center(),
         Align2::CENTER_CENTER,
         text,
-        FontId::monospace(16.0),
+        Type::Label.font(),
         ink,
     );
 }
@@ -501,7 +502,7 @@ fn option_row(
         pos2(rect.left() + 30.0, rect.center().y),
         Align2::LEFT_CENTER,
         text,
-        FontId::proportional(17.0),
+        Type::Label.font(),
         ink,
     );
     let area = value_rect(rect);
@@ -516,7 +517,7 @@ fn option_row(
                 pos2(area.right(), area.center().y),
                 Align2::RIGHT_CENTER,
                 word,
-                FontId::monospace(16.0),
+                Type::Label.font(),
                 col,
             );
         }
@@ -526,21 +527,21 @@ fn option_row(
                 pos2(area.left(), area.center().y),
                 Align2::LEFT_CENTER,
                 "<",
-                FontId::monospace(16.0),
+                Type::Label.font(),
                 arrows,
             );
             p.text(
                 pos2(area.right(), area.center().y),
                 Align2::RIGHT_CENTER,
                 ">",
-                FontId::monospace(16.0),
+                Type::Label.font(),
                 arrows,
             );
             p.text(
                 area.center(),
                 Align2::CENTER_CENTER,
                 s,
-                FontId::monospace(15.0),
+                Type::Label.font(),
                 if enabled { PARCHMENT } else { MUTED },
             );
         }
@@ -568,7 +569,7 @@ fn option_row(
                 pos2(area.right(), area.center().y),
                 Align2::RIGHT_CENTER,
                 format!("{level}"),
-                FontId::monospace(15.0),
+                Type::Label.font(),
                 PARCHMENT,
             );
         }
@@ -601,7 +602,7 @@ fn back_button(ui: &mut egui::Ui, focused: bool) -> egui::Response {
         rect.center(),
         Align2::CENTER_CENTER,
         "Back",
-        FontId::proportional(18.0),
+        Type::Label.font(),
         ink,
     );
     resp

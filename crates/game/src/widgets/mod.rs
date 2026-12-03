@@ -28,6 +28,7 @@ pub(crate) use run_chart::run_chart;
 pub(crate) use swingometer::{Outlook, swingometer};
 
 use crate::style::{ACCENT, BAD, CARD, GOOD, MUTED};
+use crate::style::{Type, TypeExt};
 use eframe::egui::{self, RichText, Vec2};
 use sim::MeterDef;
 use sim::content::{Effects, MeterRef, band_index};
@@ -273,6 +274,6 @@ pub(crate) fn card_sized(
 pub(crate) fn big_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
     ui.add_sized(
         Vec2::new(260.0, 44.0),
-        egui::Button::new(RichText::new(text).size(18.0)),
+        egui::Button::new(RichText::new(text).ty(Type::Label)),
     )
 }

@@ -1,6 +1,7 @@
 //! The game-over card: how your time in office ended.
 
 use crate::style::{ACCENT, MUTED};
+use crate::style::{Type, TypeExt};
 use crate::widgets::{big_button, card, run_chart, section, when};
 use eframe::egui::{self, RichText};
 use sim::{Ending, Game};
@@ -49,9 +50,9 @@ pub(crate) fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
             }
             None => ("…".into(), String::new()),
         };
-        ui.label(RichText::new(title).size(32.0).color(ACCENT));
+        ui.label(RichText::new(title).ty(Type::Title).color(ACCENT));
         ui.add_space(10.0);
-        ui.label(RichText::new(body).size(17.0));
+        ui.label(RichText::new(body).ty(Type::Body));
         ui.add_space(16.0);
         ui.label(
             RichText::new(format!(
@@ -125,7 +126,7 @@ fn history_books(ui: &mut egui::Ui, game: &Game) {
     ui.label(RichText::new(&a.byline).italics().color(MUTED));
     ui.add_space(4.0);
     for p in &a.paragraphs {
-        ui.label(RichText::new(p).size(15.0));
+        ui.label(RichText::new(p).ty(Type::Small));
         ui.add_space(4.0);
     }
 }

@@ -10,7 +10,8 @@
 use crate::assets;
 use crate::portraits::{NATIVE, Portraits};
 use crate::style::{BAD, BUBBLE, GOOD, MUTED, PALETTE};
-use eframe::egui::{self, Color32, FontId, Rect, RichText, Shape, Stroke, pos2, vec2};
+use crate::style::{Type, TypeExt};
+use eframe::egui::{self, Color32, Rect, RichText, Shape, Stroke, pos2, vec2};
 use sim::rng::Rng;
 
 const TITLE: &str = "The Docks Fall Silent";
@@ -489,7 +490,7 @@ impl CabinetRoom {
         ui.add_space(10.0);
         ui.vertical_centered(|ui| {
             if !self.calling {
-                let b = egui::Button::new(RichText::new("Call it").size(20.0).strong());
+                let b = egui::Button::new(RichText::new("Call it").ty(Type::Label).strong());
                 if ui.add(b).clicked() {
                     self.calling = true;
                 }
@@ -520,10 +521,10 @@ impl CabinetRoom {
             } else {
                 format!("You called it after {}:", clock(at))
             };
-            ui.label(RichText::new(how).size(16.0));
+            ui.label(RichText::new(how).ty(Type::Body));
             ui.label(
                 RichText::new(OPTIONS[o])
-                    .size(22.0)
+                    .ty(Type::Heading)
                     .strong()
                     .color(PALETTE.gold),
             );
@@ -560,13 +561,13 @@ fn header(ui: &mut egui::Ui, scene: &Scene) {
         ui.heading(RichText::new(TITLE).strong());
         ui.label(RichText::new("The Cabinet Room · prototype").color(MUTED));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(RichText::new(clock(scene.clock)).monospace().size(18.0));
+            ui.label(RichText::new(clock(scene.clock)).ty(Type::Label));
             let left = (1.0 - scene.clock / OUT_AT).clamp(0.0, 1.0);
             ui.add(
                 egui::ProgressBar::new(left)
                     .desired_width(240.0)
                     .fill(if left < 0.25 { BAD } else { PALETTE.gold })
-                    .text("Time before the cameras"),
+                    .text(RichText::new("Time before the cameras").ty(Type::Small)),
             );
         });
     });
@@ -651,7 +652,7 @@ fn room(ui: &mut egui::Ui, scene: &Scene, portraits: &mut Portraits) {
             pos2(seat_x(i), table_top + 26.0),
             egui::Align2::CENTER_CENTER,
             format!("{name} · {role}"),
-            FontId::proportional(13.0),
+            Type::Caption.font(),
             PALETTE.parchment,
         );
     }
@@ -664,16 +665,11 @@ fn room(ui: &mut egui::Ui, scene: &Scene, portraits: &mut Portraits) {
 /// A speech bubble `w` wide, centred on `x`, hanging down to `bottom` with
 /// a tail to the speaker. Backed lines are bigger; cut ones are greyed.
 fn bubble(p: &egui::Painter, s: &Said, name: &str, x: f32, w: f32, top: f32, bottom: f32) {
-    let size = if s.strong { 19.0 } else { 16.0 };
+    let size = if s.strong { Type::Lead } else { Type::Body };
     let ink = if s.cut { MUTED } else { PALETTE.text };
     let pad = 10.0;
-    let head = p.layout_no_wrap(name.to_string(), FontId::proportional(13.0), PALETTE.accent);
-    let body = p.layout(
-        s.text.clone(),
-        FontId::proportional(size),
-        ink,
-        w - 2.0 * pad,
-    );
+    let head = p.layout_no_wrap(name.to_string(), Type::Label.font(), PALETTE.accent);
+    let body = p.layout(s.text.clone(), size.font(), ink, w - 2.0 * pad);
     let h = (head.size().y + body.size().y + 2.0 * pad + 4.0).min(bottom - top - 12.0);
     let rect = Rect::from_min_size(pos2(x - w / 2.0, bottom - 12.0 - h), vec2(w, h));
     let border = if s.strong { 4.0 } else { 2.0 };

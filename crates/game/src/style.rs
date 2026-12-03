@@ -4,7 +4,8 @@
 //! come from a [`Palette`], so the game reads as one set and a colourblind
 //! variant can swap colours in one place (see `docs/ART.md`).
 
-use eframe::egui::{self, Color32, Vec2};
+use eframe::egui::{self, Color32, FontFamily, FontId, RichText, Vec2};
+use std::sync::Arc;
 
 /// Named colours. Art and UI pick from these rather than hard-coding RGB.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -160,11 +161,167 @@ pub(crate) const CARD: Color32 = PALETTE.card;
 pub(crate) const BUBBLE: Color32 = PALETTE.bubble;
 
 pub(crate) fn setup_style(ctx: &egui::Context) {
+    ctx.set_fonts(fonts(BodyFont::Readable));
     ctx.set_visuals(visuals(&PALETTE));
     ctx.global_style_mut(|s| {
         s.spacing.item_spacing = Vec2::new(8.0, 6.0);
         s.spacing.button_padding = Vec2::new(14.0, 8.0);
+        s.text_styles = text_styles();
     });
+}
+
+// ---------------------------------------------------------------------------
+// Type: two bundled fonts and one small scale
+// ---------------------------------------------------------------------------
+
+/// The pixel display font (Silkscreen, OFL): titles, headings, nameplates,
+/// buttons and tabs. Drawn on an 8px grid, so its sizes are multiples of 8
+/// and it stays crisp.
+const PIXEL_FONT: &[u8] = include_bytes!("../assets/fonts/Silkscreen-Regular.ttf");
+/// The body font (Atkinson Hyperlegible, OFL): dilemma text, reports and
+/// speech bubbles. Chosen for letterforms that are hard to confuse.
+const BODY_FONT: &[u8] = include_bytes!("../assets/fonts/AtkinsonHyperlegible-Regular.ttf");
+
+/// The name of the pixel font's family in egui.
+const PIXEL: &str = "pixel";
+
+/// The font for running text. Hook for #63, which adds a dyslexia-friendly
+/// choice to the options screen: add a variant and its bytes here, and pass
+/// the player's choice to [`fonts`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub(crate) enum BodyFont {
+    #[default]
+    Readable,
+}
+
+impl BodyFont {
+    fn bytes(self) -> &'static [u8] {
+        match self {
+            BodyFont::Readable => BODY_FONT,
+        }
+    }
+}
+
+/// egui's fonts with ours in front. The body font becomes the proportional
+/// family; the pixel font gets its own family. egui's own fonts stay behind
+/// both as fallbacks for symbols ours lack (arrows, ticks, emoji).
+pub(crate) fn fonts(body: BodyFont) -> egui::FontDefinitions {
+    let mut f = egui::FontDefinitions::default();
+    f.font_data.insert(
+        "body".into(),
+        Arc::new(egui::FontData::from_static(body.bytes())),
+    );
+    f.font_data.insert(
+        PIXEL.into(),
+        Arc::new(egui::FontData::from_static(PIXEL_FONT)),
+    );
+    let fallback = f
+        .families
+        .get(&FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
+    let mut body_family = vec!["body".to_string()];
+    body_family.extend(fallback.iter().cloned());
+    let mut pixel_family = vec![PIXEL.to_string(), "body".to_string()];
+    pixel_family.extend(fallback);
+    f.families.insert(FontFamily::Proportional, body_family);
+    f.families
+        .insert(FontFamily::Name(PIXEL.into()), pixel_family);
+    f
+}
+
+/// The type scale. Every piece of text picks one of these rather than an
+/// ad-hoc size, so screens match. Pixel sizes are whole multiples of the
+/// font's 8px grid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Type {
+    /// Screen titles and the newspaper masthead (pixel).
+    Title,
+    /// Dilemma titles, headlines, big choices (pixel).
+    Heading,
+    /// Buttons, tabs, nameplates and small headings (pixel).
+    Label,
+    /// Emphasised running text: the lead quote, a strong speech bubble.
+    Lead,
+    /// Running text: dilemmas, reports, speech bubbles.
+    Body,
+    /// Secondary text: asides, deltas, hints.
+    Small,
+    /// The smallest print: chart labels, captions, bylines.
+    Caption,
+}
+
+impl Type {
+    #[cfg(test)]
+    pub(crate) const ALL: [Type; 7] = [
+        Type::Title,
+        Type::Heading,
+        Type::Label,
+        Type::Lead,
+        Type::Body,
+        Type::Small,
+        Type::Caption,
+    ];
+
+    pub(crate) fn size(self) -> f32 {
+        match self {
+            Type::Title => 32.0,
+            Type::Heading => 24.0,
+            Type::Label => 16.0,
+            Type::Lead => 20.0,
+            Type::Body => 16.0,
+            Type::Small => 14.0,
+            Type::Caption => 12.0,
+        }
+    }
+
+    pub(crate) fn is_pixel(self) -> bool {
+        matches!(self, Type::Title | Type::Heading | Type::Label)
+    }
+
+    pub(crate) fn family(self) -> FontFamily {
+        if self.is_pixel() {
+            FontFamily::Name(PIXEL.into())
+        } else {
+            FontFamily::Proportional
+        }
+    }
+
+    pub(crate) fn font(self) -> FontId {
+        FontId::new(self.size(), self.family())
+    }
+}
+
+/// The pixel font at an explicit size, for text drawn to fit art that
+/// scales with its frame (the title logo, the breaking-news card). Prefer [`Type`] everywhere else.
+pub(crate) fn pixel_font(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name(PIXEL.into()))
+}
+
+/// Shorthand: `RichText::new(s).ty(Type::Body)`.
+pub(crate) trait TypeExt {
+    fn ty(self, t: Type) -> Self;
+}
+
+impl TypeExt for RichText {
+    fn ty(self, t: Type) -> Self {
+        self.font(t.font())
+    }
+}
+
+/// egui's named text styles mapped onto the scale, so plain labels,
+/// buttons and `.heading()` follow it too.
+fn text_styles() -> std::collections::BTreeMap<egui::TextStyle, FontId> {
+    use egui::TextStyle;
+    [
+        (TextStyle::Heading, Type::Heading.font()),
+        (TextStyle::Body, Type::Body.font()),
+        (TextStyle::Button, Type::Label.font()),
+        (TextStyle::Small, Type::Caption.font()),
+        // Kept for genuine numbers in tables only.
+        (TextStyle::Monospace, FontId::monospace(Type::Small.size())),
+    ]
+    .into()
 }
 
 /// egui's widgets themed from the palette, so the chrome around the pixel
@@ -253,6 +410,36 @@ mod tests {
         assert_ne!(p.good, p.bad);
         assert_ne!(p.good, Palette::STANDARD.good);
         assert_eq!(p.outline, Palette::STANDARD.outline);
+    }
+
+    #[test]
+    fn type_scale_is_ordered_and_pixel_sizes_sit_on_the_grid() {
+        for t in Type::ALL {
+            if t.is_pixel() {
+                assert_eq!(t.size() % 8.0, 0.0, "{t:?} is off the 8px grid");
+            }
+        }
+        assert!(Type::Title.size() > Type::Heading.size());
+        assert!(Type::Heading.size() > Type::Label.size());
+        assert!(Type::Lead.size() > Type::Body.size());
+        assert!(Type::Body.size() > Type::Small.size());
+        assert!(Type::Small.size() > Type::Caption.size());
+    }
+
+    #[test]
+    fn bundled_fonts_lead_their_families_with_fallbacks_behind() {
+        let f = fonts(BodyFont::Readable);
+        let prop = &f.families[&FontFamily::Proportional];
+        assert_eq!(prop[0], "body");
+        assert!(prop.len() > 1, "egui fallbacks kept for symbols");
+        let pixel = &f.families[&FontFamily::Name(PIXEL.into())];
+        assert_eq!(pixel[0], PIXEL);
+        assert!(f.font_data.contains_key("body"));
+        assert!(f.font_data.contains_key(PIXEL));
+        // Both are real TrueType files.
+        for bytes in [PIXEL_FONT, BODY_FONT] {
+            assert_eq!(&bytes[..4], &[0, 1, 0, 0]);
+        }
     }
 
     #[test]

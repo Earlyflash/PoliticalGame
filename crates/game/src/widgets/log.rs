@@ -4,6 +4,7 @@
 
 use super::{changes_row_in, section, when};
 use crate::style::{BAD, ECHO, GOOD, MUTED, PALETTE};
+use crate::style::{Type, TypeExt};
 use eframe::egui::{self, Pos2, RichText, Stroke};
 use sim::Game;
 
@@ -42,7 +43,7 @@ pub(crate) fn log_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, notebook: 
     if notebook {
         ui.label(
             RichText::new("Chronicle")
-                .size(20.0)
+                .ty(Type::Label)
                 .italics()
                 .color(PALETTE.ink),
         );

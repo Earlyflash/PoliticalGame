@@ -3,6 +3,7 @@
 //! crate); hover for the values in a quarter, click a chip to show or hide
 //! a line.
 
+use crate::style::Type;
 use crate::style::{MUTED, PALETTE};
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use sim::Game;
@@ -134,7 +135,7 @@ fn plot(ui: &mut egui::Ui, game: &Game, shown: &[&Series]) {
     let last = (n - 1).max(1) as f32;
     let x_of = |i: usize| area.left() + area.width() * i as f32 / last;
     let y_of = |v: f32| area.bottom() - area.height() * (v.clamp(0.0, 100.0) / 100.0);
-    let small = egui::FontId::proportional(11.0);
+    let small = Type::Caption.font();
 
     // Grid: every 25 points.
     for v in [0, 25, 50, 75, 100] {

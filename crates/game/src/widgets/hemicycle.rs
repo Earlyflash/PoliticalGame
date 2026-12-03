@@ -4,6 +4,7 @@
 
 use super::YOUR_MARK;
 use crate::style::{GOOD, MUTED, PALETTE};
+use crate::style::{Type, TypeExt};
 use eframe::egui::{self, Color32, Pos2, RichText, Sense, Stroke, Vec2};
 use sim::Game;
 use sim::election::{Count, PartyResult, YOUR_PARTY};
@@ -163,7 +164,7 @@ pub(crate) fn seat_chart(ui: &mut egui::Ui, game: &Game, el: &ElectionResult, co
         .trim_start_matches("Republic of ");
     ui.label(
         RichText::new(format!("{place} general election: result"))
-            .size(20.0)
+            .ty(Type::Label)
             .strong(),
     );
     ui.label(
@@ -202,7 +203,7 @@ pub(crate) fn seat_chart(ui: &mut egui::Ui, game: &Game, el: &ElectionResult, co
         top + Vec2::new(4.0, 0.0),
         egui::Align2::LEFT_TOP,
         count.majority.to_string(),
-        egui::FontId::proportional(13.0),
+        Type::Caption.font(),
         PALETTE.parchment,
     );
 
@@ -250,7 +251,7 @@ pub(crate) fn seat_chart(ui: &mut egui::Ui, game: &Game, el: &ElectionResult, co
         Pos2::new(centre.x, centre.y - 4.0),
         egui::Align2::CENTER_BOTTOM,
         tally,
-        egui::FontId::proportional(16.0),
+        Type::Label.font(),
         if shown >= 1.0 && govt >= count.majority {
             GOOD
         } else {

@@ -3,6 +3,7 @@
 use super::game_over::game_over_card;
 use super::office_scene;
 use crate::style::{ACCENT, BAD, GOOD};
+use crate::style::{Type, TypeExt};
 use crate::widgets::{
     CARD_WIDTH, DILEMMA_WIDTH, Decision, Outlook, View, YOUR_MARK, dilemma_card, log_panel,
     meters_panel, notebook_frame, polls_section, press_section, report_card, swingometer,
@@ -23,7 +24,7 @@ impl LeaderApp {
         egui::Panel::top("top").show(ui, |ui| {
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new(&cfg.title).size(20.0).color(ACCENT));
+                ui.label(RichText::new(&cfg.title).ty(Type::Label).color(ACCENT));
                 ui.separator();
                 ui.label(
                     RichText::new(format!(
@@ -34,7 +35,7 @@ impl LeaderApp {
                         game.turn_in_term(),
                         cfg.turns_per_term
                     ))
-                    .size(16.0),
+                    .ty(Type::Body),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.checkbox(&mut self.view.classic, "Classic")
@@ -98,10 +99,10 @@ impl LeaderApp {
                         why.extend(promises.iter().map(|p| format!("• {}", p.name)));
                     }
                     let why = why.join("\n");
-                    ui.label(RichText::new(reading).size(16.0).strong().color(color))
+                    ui.label(RichText::new(reading).ty(Type::Body).strong().color(color))
                         .on_hover_text(&why);
                     swingometer(ui, needle).on_hover_text(&why);
-                    ui.label(RichText::new("Re-election chance").size(16.0))
+                    ui.label(RichText::new("Re-election chance").ty(Type::Body))
                         .on_hover_text(&why);
                     ui.separator();
                     // Spell it out on the first turn; after that the mark is enough.
@@ -111,7 +112,7 @@ impl LeaderApp {
                     } else {
                         format!("{YOUR_MARK} {party}")
                     };
-                    ui.label(RichText::new(text).size(16.0).color(ACCENT))
+                    ui.label(RichText::new(text).ty(Type::Body).color(ACCENT))
                         .on_hover_text(format!("You lead the {party}."));
                 });
             });

@@ -6,8 +6,9 @@
 //! rather than a necessity.
 
 use crate::style::{MUTED, PALETTE};
+use crate::style::{Type, TypeExt};
 use crate::{LeaderApp, Screen};
-use eframe::egui::{self, Align2, Color32, FontId, Key, Modifiers, Sense, Vec2, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, Key, Modifiers, Sense, Vec2, pos2, vec2};
 
 const GOLD: Color32 = PALETTE.gold;
 const PARCHMENT: Color32 = PALETTE.parchment;
@@ -160,11 +161,11 @@ impl LeaderApp {
                 ui.vertical_centered(|ui| {
                     ui.label(
                         egui::RichText::new(title)
-                            .font(FontId::monospace(26.0))
+                            .font(Type::Heading.font())
                             .color(GOLD),
                     );
                     ui.add_space(4.0);
-                    ui.label(egui::RichText::new(blurb).size(15.0).color(MUTED));
+                    ui.label(egui::RichText::new(blurb).ty(Type::Small).color(MUTED));
                 });
                 ui.add_space(14.0);
                 for (n, item) in list.iter().enumerate() {
@@ -180,14 +181,14 @@ impl LeaderApp {
                 if let Some(note) = &self.pause.note {
                     ui.add_space(4.0);
                     ui.vertical_centered(|ui| {
-                        ui.label(egui::RichText::new(note).size(14.0).color(PARCHMENT));
+                        ui.label(egui::RichText::new(note).ty(Type::Small).color(PARCHMENT));
                     });
                 }
                 ui.add_space(4.0);
                 ui.vertical_centered(|ui| {
                     ui.label(
                         egui::RichText::new("Esc to go back · Enter to choose")
-                            .size(12.0)
+                            .ty(Type::Caption)
                             .color(MUTED),
                     );
                 });
@@ -302,7 +303,7 @@ fn menu_button(ui: &mut egui::Ui, text: &str, focused: bool) -> egui::Response {
         pos2(rect.left() + 30.0, rect.center().y),
         Align2::LEFT_CENTER,
         text,
-        FontId::proportional(18.0),
+        Type::Label.font(),
         ink,
     );
     resp
