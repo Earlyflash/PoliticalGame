@@ -85,7 +85,7 @@ fn placeholder(ui: &egui::Ui, rect: Rect, id: &str, name: &str, faded: bool) {
         rect.center(),
         egui::Align2::CENTER_CENTER,
         initials(name),
-        egui::FontId::proportional(rect.height() * 0.38),
+        crate::style::pixel_font(rect.height() * 0.38),
         Color32::from_gray(235),
     );
 }

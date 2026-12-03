@@ -4,6 +4,7 @@
 
 use super::title_scene::{GOLD, PARCHMENT};
 use crate::style::MUTED;
+use crate::style::{Type, TypeExt};
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, Align2, Color32, Key, RichText, vec2};
 use serde::Deserialize;
@@ -179,7 +180,7 @@ impl LeaderApp {
                         ui.horizontal(|ui| {
                             ui.label(
                                 RichText::new(format!("{pointer}{}", step.title))
-                                    .size(17.0)
+                                    .ty(Type::Label)
                                     .strong()
                                     .color(GOLD),
                             );
@@ -248,7 +249,12 @@ impl LeaderApp {
                     .max_height(ctx.content_rect().height() - 160.0)
                     .show(ui, |ui| {
                         for s in &self.guide.how_to_play {
-                            ui.label(RichText::new(&s.heading).size(17.0).strong().color(GOLD));
+                            ui.label(
+                                RichText::new(&s.heading)
+                                    .ty(Type::Label)
+                                    .strong()
+                                    .color(GOLD),
+                            );
                             ui.label(RichText::new(s.text.trim()).color(PARCHMENT));
                             ui.add_space(10.0);
                         }

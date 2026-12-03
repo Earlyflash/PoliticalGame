@@ -7,6 +7,7 @@ use super::title_scene::{self, EMBER, GOLD, NIGHT, PARCHMENT, PLUM};
 use crate::LeaderApp;
 use crate::save::SaveSlot;
 use crate::style::{BAD, GOOD, MUTED};
+use crate::style::{Type, pixel_font};
 use eframe::egui::{self, Align2, Color32, FontId, Key, RichText, Sense, Vec2, pos2, vec2};
 use sim::Difficulty;
 use std::time::Duration;
@@ -119,7 +120,7 @@ impl LeaderApp {
                 let a = (1.0 - menu) * pulse;
                 if a > 0.01 {
                     let pos = pos2(screen.center().x, screen.top() + screen.height() * 0.9);
-                    let font = FontId::monospace(24.0);
+                    let font = Type::Heading.font();
                     shadowed(painter, pos, "PRESS ANY KEY", font, fade(GOLD, a), a);
                 }
 
@@ -190,7 +191,7 @@ impl LeaderApp {
                     screen.right_bottom() + vec2(-12.0, -10.0),
                     Align2::RIGHT_BOTTOM,
                     format!("{} dilemmas loaded · prototype build", c.dilemmas.len()),
-                    FontId::proportional(12.0),
+                    Type::Caption.font(),
                     fade(PARCHMENT, 0.55),
                 );
             });
@@ -271,7 +272,7 @@ impl LeaderApp {
                         ui.set_width(width - 40.0);
                         ui.label(
                             RichText::new("CHOOSE YOUR START")
-                                .font(FontId::proportional(26.0))
+                                .font(Type::Heading.font())
                                 .color(GOLD),
                         );
                         ui.label(
@@ -342,7 +343,7 @@ fn start_card(ui: &mut egui::Ui, sc: &sim::Scenario, focused: bool, t: f32) -> e
     let pad = 14.0;
     let desc = ui.painter().layout(
         sc.description.clone(),
-        FontId::proportional(14.0),
+        Type::Small.font(),
         PARCHMENT,
         width - 2.0 * pad - 26.0,
     );
@@ -378,7 +379,7 @@ fn start_card(ui: &mut egui::Ui, sc: &sim::Scenario, focused: bool, t: f32) -> e
         pos2(x, rect.top() + pad),
         Align2::LEFT_TOP,
         &sc.name,
-        FontId::proportional(19.0),
+        Type::Label.font(),
         if focused { GOLD } else { PARCHMENT },
     );
 
@@ -408,7 +409,7 @@ fn start_card(ui: &mut egui::Ui, sc: &sim::Scenario, focused: bool, t: f32) -> e
         pos2(right - 46.0, mid),
         Align2::RIGHT_CENTER,
         sc.difficulty.label().to_uppercase(),
-        FontId::monospace(14.0),
+        Type::Label.font(),
         col,
     );
 
@@ -425,7 +426,7 @@ fn logo(painter: &egui::Painter, screen: egui::Rect, t: f32, title: &str, countr
         screen.center().x,
         screen.top() + screen.height() * 0.055 + bob,
     );
-    let font = FontId::proportional(size);
+    let font = pixel_font(size);
     let text = title.to_uppercase();
     let stroke = (size / 16.0).round().max(2.0);
     let draw = |offset: Vec2, col: Color32| {
@@ -516,7 +517,7 @@ fn menu_button(ui: &mut egui::Ui, text: &str, width: f32, focused: bool, t: f32)
         pos2(rect.left() + 30.0, rect.center().y),
         Align2::LEFT_CENTER,
         text,
-        FontId::proportional(18.0),
+        Type::Label.font(),
         ink,
     );
     resp

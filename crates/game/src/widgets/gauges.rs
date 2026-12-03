@@ -6,7 +6,8 @@
 
 use super::{Band, meter_reading};
 use crate::style::PALETTE;
-use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Shape, Stroke, Vec2};
+use crate::style::Type;
+use eframe::egui::{self, Align2, Color32, Pos2, Rect, Shape, Stroke, Vec2};
 use std::f32::consts::PI;
 
 /// Size of one gauge, label included. Two sit side by side in the left panel.
@@ -130,14 +131,14 @@ pub(crate) fn gauge(
         Pos2::new(centre.x, centre.y + 8.0),
         Align2::CENTER_TOP,
         text,
-        FontId::proportional(14.0),
+        Type::Small.font(),
         color,
     );
     painter.text(
         Pos2::new(centre.x, centre.y + 25.0),
         Align2::CENTER_TOP,
         name,
-        FontId::proportional(13.0),
+        Type::Caption.font(),
         PALETTE.muted,
     );
     response

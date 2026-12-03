@@ -12,6 +12,7 @@
 use super::gauges::{arc, on_arc};
 use super::hemicycle::{party_colour, progress};
 use crate::style::{GOOD, MUTED, PALETTE};
+use crate::style::{Type, TypeExt};
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use sim::Game;
 use sim::election::{Count, RegionResult};
@@ -241,7 +242,7 @@ fn draw_swingometer(
                 on_arc(centre, radius + 6.0, t),
                 egui::Align2::CENTER_BOTTOM,
                 format!("{s:+.0}"),
-                egui::FontId::proportional(11.0),
+                Type::Caption.font(),
                 MUTED,
             );
         }
@@ -261,7 +262,7 @@ fn draw_swingometer(
     ui.label(
         RichText::new("Swing since the last vote")
             .color(MUTED)
-            .size(13.0),
+            .ty(Type::Caption),
     );
     let party = &game.content.world.election.party;
     let text = if shown < 1.0 {
@@ -285,7 +286,7 @@ fn draw_swingometer(
             count.yours().votes
         ))
         .color(MUTED)
-        .size(13.0),
+        .ty(Type::Caption),
     );
     resp.clicked()
 }
@@ -297,7 +298,7 @@ fn tally(ui: &mut egui::Ui, game: &Game, el: &ElectionResult, count: &Count, dec
     ui.label(
         RichText::new(format!("{counted:.0}% of the vote counted"))
             .color(MUTED)
-            .size(13.0),
+            .ty(Type::Caption),
     );
     for &i in declared.iter().rev() {
         let r = &el.regions[i];
@@ -308,7 +309,7 @@ fn tally(ui: &mut egui::Ui, game: &Game, el: &ElectionResult, count: &Count, dec
             let ours = p == 0 || count.coalition.contains(&count.parties[p].id);
             ui.label(
                 RichText::new(format!("{}: {}", defs[i].name, party_name(game, p)))
-                    .size(14.0)
+                    .ty(Type::Small)
                     .color(if ours { GOOD } else { PALETTE.text }),
             );
         });

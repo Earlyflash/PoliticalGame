@@ -12,6 +12,7 @@
 use super::{CARD_WIDTH, advisor_name, big_button, delta_text};
 use crate::portraits::Portraits;
 use crate::style::{BAD, CARD, GOOD, PALETTE};
+use crate::style::{Type, TypeExt};
 use eframe::egui::{self, Color32, RichText, Sense, Stroke, Vec2};
 use sim::content::Effects;
 use sim::{Content, Game, TurnReport};
@@ -112,7 +113,7 @@ pub(super) fn section_rule(ui: &mut egui::Ui) {
 pub(super) fn kicker(ui: &mut egui::Ui, text: &str, color: Color32) {
     ui.label(
         RichText::new(text.to_uppercase())
-            .size(13.0)
+            .ty(Type::Label)
             .strong()
             .color(color),
     );
@@ -122,7 +123,7 @@ fn masthead(ui: &mut egui::Ui, game: &Game, r: &TurnReport) {
     ui.vertical_centered(|ui| {
         ui.label(
             RichText::new(MASTHEAD)
-                .size(30.0)
+                .ty(Type::Title)
                 .strong()
                 .color(PALETTE.ink),
         );
@@ -133,11 +134,15 @@ fn masthead(ui: &mut egui::Ui, game: &Game, r: &TurnReport) {
         None => "Late edition".to_string(),
     };
     ui.horizontal(|ui| {
-        ui.label(RichText::new(dateline).size(12.0).color(PALETTE.ink_faded));
+        ui.label(
+            RichText::new(dateline)
+                .ty(Type::Caption)
+                .color(PALETTE.ink_faded),
+        );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(
                 RichText::new("Independent since the founding · Two crowns")
-                    .size(12.0)
+                    .ty(Type::Caption)
                     .color(PALETTE.ink_faded),
             );
         });
@@ -175,7 +180,7 @@ fn lead_story(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
             kicker(ui, &o.title, PALETTE.stamp);
             ui.label(
                 RichText::new(headline(&o.choice))
-                    .size(26.0)
+                    .ty(Type::Heading)
                     .strong()
                     .color(PALETTE.ink),
             );
@@ -184,7 +189,7 @@ fn lead_story(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
             kicker(ui, "Held over", PALETTE.stamp);
             ui.label(
                 RichText::new("Cabinet puts off a decision")
-                    .size(26.0)
+                    .ty(Type::Heading)
                     .strong()
                     .color(PALETTE.ink),
             );
@@ -206,10 +211,10 @@ fn lead_story(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
         .collect();
     let numbers = !hidden && !r.consequences.is_empty();
     let body = |ui: &mut egui::Ui| {
-        ui.label(RichText::new(&r.outcome).size(18.0));
+        ui.label(RichText::new(&r.outcome).ty(Type::Lead));
         for p in &paragraphs {
             ui.add_space(4.0);
-            ui.label(RichText::new(sentence(p)).size(15.0));
+            ui.label(RichText::new(sentence(p)).ty(Type::Small));
         }
     };
     if numbers && ui.available_width() > 3.0 * SIDEBAR_WIDTH {
@@ -294,14 +299,14 @@ fn front_page(ui: &mut egui::Ui, p: &sim::press::FrontPage, width: f32) {
             ui.vertical_centered(|ui| {
                 ui.label(
                     RichText::new(p.paper.to_uppercase())
-                        .size(16.0)
+                        .ty(Type::Label)
                         .strong()
                         .color(PALETTE.ink),
                 );
                 if !p.motto.is_empty() {
                     ui.label(
                         RichText::new(&p.motto)
-                            .size(11.0)
+                            .ty(Type::Caption)
                             .italics()
                             .color(PALETTE.ink_faded),
                     );
@@ -311,7 +316,7 @@ fn front_page(ui: &mut egui::Ui, p: &sim::press::FrontPage, width: f32) {
             kicker(ui, take, color);
             ui.label(
                 RichText::new(&p.headline)
-                    .size(18.0)
+                    .ty(Type::Label)
                     .strong()
                     .color(PALETTE.ink),
             );
@@ -350,11 +355,11 @@ fn numbers_box(ui: &mut egui::Ui, content: &Content, r: &TurnReport) {
             for c in &r.consequences {
                 let name = meter_name(content, &c.meter);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(name).size(14.0));
+                    ui.label(RichText::new(name).ty(Type::Small));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
                             RichText::new(format!("{:+}", c.delta))
-                                .size(14.0)
+                                .ty(Type::Small)
                                 .strong()
                                 .color(ink_for(c.delta)),
                         );
@@ -390,7 +395,7 @@ fn tally(ui: &mut egui::Ui, content: &Content, fx: &Effects, hidden: bool) {
                     meter_name(content, k),
                     delta_text(*v, hidden)
                 ))
-                .size(12.0)
+                .ty(Type::Caption)
                 .color(ink_for(*v)),
             );
         }
@@ -412,7 +417,7 @@ fn follow_ups(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
         kicker(ui, "Follow-up", PALETTE.stamp);
         ui.label(
             RichText::new(sentence(&cb.text))
-                .size(16.0)
+                .ty(Type::Body)
                 .strong()
                 .color(PALETTE.ink),
         );
@@ -424,7 +429,7 @@ fn follow_ups(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
         kicker(ui, &format!("Follow-up: {}", o.title), PALETTE.stamp);
         ui.label(
             RichText::new(sentence(&e.text))
-                .size(16.0)
+                .ty(Type::Body)
                 .strong()
                 .color(PALETTE.ink),
         );
@@ -434,7 +439,7 @@ fn follow_ups(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
                 o.choice,
                 quarter(game, o.turn)
             ))
-            .size(13.0)
+            .ty(Type::Caption)
             .italics()
             .color(PALETTE.ink_faded),
         );
@@ -444,7 +449,7 @@ fn follow_ups(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
         ui.add_space(6.0);
         kicker(ui, "In brief", PALETTE.ink);
         for e in other {
-            ui.label(RichText::new(format!("• {}", e.text)).size(14.0));
+            ui.label(RichText::new(format!("• {}", e.text)).ty(Type::Small));
             tally(ui, content, &e.changes, hidden);
         }
     }
@@ -522,7 +527,7 @@ fn cabinet_column(
             ui.vertical(|ui| {
                 ui.label(
                     RichText::new(&ap.name)
-                        .size(19.0)
+                        .ty(Type::Label)
                         .strong()
                         .color(PALETTE.ink),
                 );
@@ -561,7 +566,7 @@ fn election_inset(ui: &mut egui::Ui, game: &Game, el: &sim::game::ElectionResult
                     "Election day: {} {:.1}% — {msg}",
                     content.world.election.party, el.share
                 ))
-                .size(24.0)
+                .ty(Type::Heading)
                 .color(color),
             );
             if let Some(count) = &el.count {
@@ -571,7 +576,7 @@ fn election_inset(ui: &mut egui::Ui, game: &Game, el: &sim::game::ElectionResult
                 super::hemicycle::seat_chart(ui, game, el, count);
                 ui.add_space(6.0);
                 for line in count.explain(content) {
-                    ui.label(RichText::new(line).size(16.0));
+                    ui.label(RichText::new(line).ty(Type::Body));
                 }
             }
         });

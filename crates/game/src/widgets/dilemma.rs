@@ -7,7 +7,8 @@ use super::cabinet::{Line, cabinet_room};
 use super::{View, advisor_name, changes_row_in};
 use crate::portraits::Portraits;
 use crate::style::{ACCENT, BAD, CARD, ECHO, GOOD, MUTED, PALETTE};
-use eframe::egui::{self, Align, Align2, FontId, Layout, Pos2, RichText, Shape, Stroke};
+use crate::style::{Type, TypeExt};
+use eframe::egui::{self, Align, Align2, Layout, Pos2, RichText, Shape, Stroke};
 use eframe::egui::{Rect, Vec2, epaint::TextShape};
 use sim::Game;
 use sim::content::{Choice, Stance};
@@ -47,7 +48,7 @@ pub(crate) fn dilemma_card(
         if super::breaking::breaking_news(ui, game, view) {
             picked = Some(Decision::TimeOut);
         }
-        ui.label(RichText::new(&d.title).size(24.0).color(ACCENT));
+        ui.label(RichText::new(&d.title).ty(Type::Heading).color(ACCENT));
         ui.add_space(6.0);
         let briefer = d.advisor.as_deref().and_then(|a| content.advisor(a));
         if let Some(a) = briefer {
@@ -63,10 +64,10 @@ pub(crate) fn dilemma_card(
         }
         for (i, para) in game.briefing().iter().enumerate() {
             if i == 0 {
-                ui.label(RichText::new(para).size(16.0));
+                ui.label(RichText::new(para).ty(Type::Body));
             } else {
                 ui.add_space(4.0);
-                ui.label(RichText::new(para).size(15.0).italics().color(ECHO));
+                ui.label(RichText::new(para).ty(Type::Small).italics().color(ECHO));
             }
         }
         ui.add_space(10.0);
@@ -192,7 +193,7 @@ fn decide(
             ui.add_space(4.0);
         }
         let label = format!("Decide: {}", c.label);
-        let button = egui::Button::new(RichText::new(label).size(17.0).strong())
+        let button = egui::Button::new(RichText::new(label).ty(Type::Label).strong())
             .fill(ACCENT.gamma_multiply(0.35))
             .stroke(Stroke::new(1.5, ACCENT));
         if ui.add(button).clicked() {
@@ -212,7 +213,7 @@ fn sleep_on_it(ui: &mut egui::Ui, game: &Game) -> bool {
     let mut clicked = false;
     ui.add_space(6.0);
     ui.vertical_centered(|ui| {
-        let button = egui::Button::new(RichText::new("Sleep on it").size(14.0).color(MUTED))
+        let button = egui::Button::new(RichText::new("Sleep on it").ty(Type::Small).color(MUTED))
             .fill(egui::Color32::TRANSPARENT)
             .stroke(Stroke::new(1.0, MUTED.gamma_multiply(0.6)));
         let cost: Vec<String> = cfg
@@ -277,7 +278,7 @@ fn option_row(
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(&c.label)
-                        .size(17.0)
+                        .ty(Type::Label)
                         .strong()
                         .color(PALETTE.ink),
                 );
@@ -356,16 +357,16 @@ fn tear_off_stub(painter: &egui::Painter, slip: Rect, number: usize) {
         Pos2::new(slip.min.x + STUB / 2.0, slip.center().y),
         Align2::CENTER_CENTER,
         number.to_string(),
-        FontId::proportional(15.0),
+        Type::Small.font(),
         PALETTE.ink.gamma_multiply(0.7),
     );
 }
 
 /// A red rubber stamp, slightly askew, laid inline after the slip's label.
 fn stamp(ui: &mut egui::Ui, text: &str) {
-    let galley =
-        ui.painter()
-            .layout_no_wrap(text.to_string(), FontId::monospace(13.0), PALETTE.stamp);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), Type::Label.font(), PALETTE.stamp);
     let size = galley.size() + Vec2::new(14.0, 6.0);
     let (rect, _) = ui.allocate_exact_size(size + Vec2::new(8.0, 0.0), egui::Sense::hover());
     let centre = rect.center();
@@ -418,7 +419,7 @@ fn folder(ui: &mut egui::Ui, max_width: f32, tab: &str, add: impl FnOnce(&mut eg
             .response
             .rect;
         let painter = ui.painter();
-        let galley = painter.layout_no_wrap(tab.to_string(), FontId::monospace(13.0), PALETTE.ink);
+        let galley = painter.layout_no_wrap(tab.to_string(), Type::Label.font(), PALETTE.ink);
         let tab_rect = Rect::from_min_size(
             outer.min + Vec2::new(18.0, 0.0),
             Vec2::new(galley.size().x + 28.0, TAB_H + 6.0),
