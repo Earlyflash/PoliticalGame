@@ -45,9 +45,9 @@ pub(crate) fn report_card(
         cabinet_column(ui, game, portraits, r, hidden);
         ui.add_space(18.0);
         let label = if r.ending.is_some() {
-            "The verdict"
+            "The verdict (Enter)"
         } else {
-            "Continue"
+            "Continue (Enter)"
         };
         ui.vertical_centered(|ui| {
             // The button keeps the game's own dark look on the paper.

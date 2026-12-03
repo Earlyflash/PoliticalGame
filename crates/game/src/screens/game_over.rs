@@ -93,7 +93,7 @@ pub(crate) fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
             );
         }
         ui.add_space(20.0);
-        if big_button(ui, "Return to title").clicked() {
+        if big_button(ui, "Return to title (Enter)").clicked() {
             back = true;
         }
     });

@@ -216,10 +216,31 @@ impl LeaderApp {
         if skip {
             self.finish_guide();
         } else if next {
-            self.guide_state.step += 1;
-            if self.guide_state.step >= total {
-                self.finish_guide();
-            }
+            self.advance_guide();
+        }
+    }
+
+    /// Whether a guide note is on screen now (so Enter means "Got it").
+    pub(crate) fn guide_due(&self) -> bool {
+        let Some(game) = &self.game else {
+            return false;
+        };
+        let turn = game.state.turn;
+        self.guide_state.on
+            && matches!(self.screen, Screen::Playing)
+            && turn <= LAST_TURN
+            && self
+                .guide
+                .step
+                .get(self.guide_state.step)
+                .is_some_and(|s| s.turn <= turn)
+    }
+
+    /// "Got it": on to the next note, or the guide is done.
+    pub(crate) fn advance_guide(&mut self) {
+        self.guide_state.step += 1;
+        if self.guide_state.step >= self.guide.step.len() {
+            self.finish_guide();
         }
     }
 
