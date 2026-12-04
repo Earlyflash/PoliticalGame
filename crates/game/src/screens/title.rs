@@ -6,7 +6,7 @@
 use super::title_scene::{self, EMBER, GOLD, NIGHT, PARCHMENT, PLUM};
 use crate::LeaderApp;
 use crate::save::SaveSlot;
-use crate::style::{BAD, GOOD, MUTED};
+use crate::style::palette;
 use crate::style::{Type, pixel_font};
 use eframe::egui::{self, Align2, Color32, FontId, Key, RichText, Sense, Vec2, pos2, vec2};
 use sim::Difficulty;
@@ -32,15 +32,15 @@ impl LeaderApp {
             return;
         };
         let shot = self.args.screenshot.is_some();
-        let now = if shot {
-            SHOT_TIME
-        } else {
-            ui.input(|i| i.time)
-        };
+        // Reduced motion holds the scene still and drops the menu's fade.
+        let calm = self.view.reduced_motion;
+        let clock = ui.input(|i| i.time);
+        let now = if shot { SHOT_TIME } else { clock };
+        let scene_time = if shot || calm { SHOT_TIME } else { clock };
         if shot && !self.args.splash && self.title.menu_at.is_none() {
             self.title.menu_at = Some(f64::NEG_INFINITY);
         }
-        if !shot {
+        if !shot && !calm {
             ui.ctx().request_repaint_after(Duration::from_millis(33));
         }
 
@@ -57,7 +57,13 @@ impl LeaderApp {
         let menu = self
             .title
             .menu_at
-            .map(|at| ((now - at) / FADE).clamp(0.0, 1.0) as f32)
+            .map(|at| {
+                if calm {
+                    1.0
+                } else {
+                    ((now - at) / FADE).clamp(0.0, 1.0) as f32
+                }
+            })
             .unwrap_or(0.0);
         // Ignore the key that opened the menu.
         let menu_live = self.title.menu_at.is_some_and(|at| at < now);
@@ -75,7 +81,7 @@ impl LeaderApp {
         self.title.focus = self.title.focus.min(items.len() - 1);
 
         if self.title.choosing {
-            self.start_screen(ui, &c, now, shot);
+            self.start_screen(ui, &c, scene_time, shot);
             return;
         }
 
@@ -100,8 +106,8 @@ impl LeaderApp {
             .frame(egui::Frame::NONE)
             .show(ui, |ui| {
                 let screen = ui.max_rect();
-                let t = now as f32;
-                let look = if shot {
+                let t = scene_time as f32;
+                let look = if shot || calm {
                     Vec2::ZERO
                 } else {
                     ui.input(|i| i.pointer.hover_pos())
@@ -166,7 +172,7 @@ impl LeaderApp {
                                     if let (MenuItem::Continue, SaveSlot::Ready(summary)) =
                                         (item, &self.save_slot)
                                     {
-                                        ui.label(RichText::new(summary).small().color(MUTED));
+                                        ui.label(RichText::new(summary).small().color(palette().muted));
                                     }
                                     ui.add_space(4.0);
                                 }
@@ -181,7 +187,7 @@ impl LeaderApp {
                                 }
                                 if let SaveSlot::Unusable(why) = &self.save_slot {
                                     ui.add_space(8.0);
-                                    ui.label(RichText::new(why).color(BAD));
+                                    ui.label(RichText::new(why).color(palette().bad));
                                 }
                             });
                     });
@@ -304,7 +310,7 @@ impl LeaderApp {
                         ui.label(
                             RichText::new("Up/down to choose, Enter to begin, Esc to go back")
                                 .small()
-                                .color(MUTED),
+                                .color(palette().muted),
                         );
                     });
                 });
@@ -385,9 +391,9 @@ fn start_card(ui: &mut egui::Ui, sc: &sim::Scenario, focused: bool, t: f32) -> e
 
     // Badge: "HARD ■■■", right-aligned on the name's line.
     let (pips, col) = match sc.difficulty {
-        Difficulty::Easy => (1, GOOD),
+        Difficulty::Easy => (1, palette().good),
         Difficulty::Normal => (2, GOLD),
-        Difficulty::Hard => (3, BAD),
+        Difficulty::Hard => (3, palette().bad),
     };
     let right = rect.right() - pad;
     let mid = rect.top() + pad + 11.0;

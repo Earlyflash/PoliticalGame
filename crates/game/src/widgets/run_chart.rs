@@ -4,7 +4,7 @@
 //! a line.
 
 use crate::style::Type;
-use crate::style::{MUTED, PALETTE};
+use crate::style::palette;
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use sim::Game;
 use std::collections::BTreeSet;
@@ -20,7 +20,7 @@ struct Series {
 const VOTE: &str = "__vote";
 
 fn line_colours() -> [Color32; 10] {
-    let p = PALETTE;
+    let p = palette();
     [
         p.echo,
         p.ember,
@@ -40,7 +40,7 @@ fn series(game: &Game) -> Vec<Series> {
     let mut out = vec![Series {
         id: VOTE.into(),
         name: "Projected vote %".into(),
-        colour: PALETTE.gold,
+        colour: palette().gold,
         points: trend.iter().map(|s| s.vote).collect(),
     }];
     let colours = line_colours();
@@ -94,11 +94,11 @@ pub(crate) fn run_chart(ui: &mut egui::Ui, game: &Game) {
             let text = RichText::new(format!("● {}", s.name)).small().color(if on {
                 s.colour
             } else {
-                MUTED.gamma_multiply(0.6)
+                palette().muted.gamma_multiply(0.6)
             });
             let chip = egui::Button::new(text)
                 .fill(if on {
-                    PALETTE.bubble
+                    palette().bubble
                 } else {
                     Color32::TRANSPARENT
                 })
@@ -130,7 +130,7 @@ fn plot(ui: &mut egui::Ui, game: &Game, shown: &[&Series]) {
         rect.min + Vec2::new(30.0, 16.0),
         rect.max - Vec2::new(8.0, 22.0),
     );
-    painter.rect_filled(area, 4.0, PALETTE.night.gamma_multiply(0.6));
+    painter.rect_filled(area, 4.0, palette().night.gamma_multiply(0.6));
     let n = game.state.trend.len();
     let last = (n - 1).max(1) as f32;
     let x_of = |i: usize| area.left() + area.width() * i as f32 / last;
@@ -142,14 +142,14 @@ fn plot(ui: &mut egui::Ui, game: &Game, shown: &[&Series]) {
         let y = y_of(v as f32);
         painter.line_segment(
             [Pos2::new(area.left(), y), Pos2::new(area.right(), y)],
-            Stroke::new(1.0, MUTED.gamma_multiply(0.15)),
+            Stroke::new(1.0, palette().muted.gamma_multiply(0.15)),
         );
         painter.text(
             Pos2::new(area.left() - 6.0, y),
             egui::Align2::RIGHT_CENTER,
             v.to_string(),
             small.clone(),
-            MUTED,
+            palette().muted,
         );
     }
 
@@ -160,7 +160,7 @@ fn plot(ui: &mut egui::Ui, game: &Game, shown: &[&Series]) {
         let x = x_of(t);
         painter.line_segment(
             [Pos2::new(x, area.top()), Pos2::new(x, area.bottom())],
-            Stroke::new(1.5, PALETTE.parchment.gamma_multiply(0.35)),
+            Stroke::new(1.5, palette().parchment.gamma_multiply(0.35)),
         );
         let term = (t / tpt) as u32;
         let label = match game.state.elections.iter().find(|e| e.term == term) {
@@ -177,7 +177,7 @@ fn plot(ui: &mut egui::Ui, game: &Game, shown: &[&Series]) {
             },
             label,
             small.clone(),
-            PALETTE.parchment,
+            palette().parchment,
         );
         t += tpt;
     }
@@ -189,7 +189,7 @@ fn plot(ui: &mut egui::Ui, game: &Game, shown: &[&Series]) {
             egui::Align2::CENTER_TOP,
             format!("T{} Q1", t / tpt + 1),
             small.clone(),
-            MUTED,
+            palette().muted,
         );
         t += tpt;
     }
@@ -199,7 +199,7 @@ fn plot(ui: &mut egui::Ui, game: &Game, shown: &[&Series]) {
             egui::Align2::RIGHT_TOP,
             "the end",
             small.clone(),
-            MUTED,
+            palette().muted,
         );
     }
 
@@ -217,7 +217,7 @@ fn plot(ui: &mut egui::Ui, game: &Game, shown: &[&Series]) {
                     Pos2::new(x, area.bottom()),
                     Pos2::new(x, area.bottom() - 14.0),
                 ],
-                Stroke::new(2.0, PALETTE.bad),
+                Stroke::new(2.0, palette().bad),
             );
             painter.text(
                 Pos2::new(x, area.bottom() - 16.0),
@@ -232,7 +232,7 @@ fn plot(ui: &mut egui::Ui, game: &Game, shown: &[&Series]) {
                     "resigns".into()
                 },
                 small.clone(),
-                PALETTE.bad,
+                palette().bad,
             );
         }
     }

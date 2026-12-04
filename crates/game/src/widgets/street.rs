@@ -8,7 +8,7 @@
 //! deterministically by `sim::Game::street_voices`.
 
 use crate::assets;
-use crate::style::PALETTE;
+use crate::style::palette;
 use crate::style::{Type, TypeExt};
 use eframe::egui::{self, Color32, Rect, RichText, Stroke, Vec2};
 use sim::voices::{Mood, StreetVoice};
@@ -29,7 +29,7 @@ pub(crate) fn voices_column(ui: &mut egui::Ui, game: &Game, r: &TurnReport, stil
     // Angriest first: the biggest fall leads the column, biggest.
     voices.sort_by_key(|v| v.delta);
     super::report::section_rule(ui);
-    super::report::kicker(ui, "Voices from the street", PALETTE.ink);
+    super::report::kicker(ui, "Voices from the street", palette().ink);
     let key = egui::Id::unique(("street_voices", game.state.turn, game.state.history.len()));
     let now = ui.input(|i| i.time);
     let start = ui.ctx().data_mut(|m| *m.get_temp_mut_or(key, now));
@@ -52,9 +52,9 @@ pub(crate) fn voices_column(ui: &mut egui::Ui, game: &Game, r: &TurnReport, stil
 
 fn mood_style(mood: Mood) -> (Color32, &'static str) {
     match mood {
-        Mood::Pleased => (PALETTE.ink_good, "▲ pleased"),
-        Mood::Worried => (PALETTE.ink_worried, "● worried"),
-        Mood::Angry => (PALETTE.ink_bad, "▼ angry"),
+        Mood::Pleased => (palette().ink_good, "▲ pleased"),
+        Mood::Worried => (palette().ink_worried, "● worried"),
+        Mood::Angry => (palette().ink_bad, "▼ angry"),
     }
 }
 
@@ -66,7 +66,7 @@ fn quote_card(ui: &mut egui::Ui, game: &Game, v: &StreetVoice, lead: bool) {
         .map_or(v.faction, |m| m.name.as_str());
     let l = v.line;
     let card = egui::Frame::new()
-        .fill(PALETTE.parchment)
+        .fill(palette().parchment)
         .stroke(Stroke::new(if lead { 2.5 } else { 1.5 }, color))
         .inner_margin(egui::Margin {
             left: 14,
@@ -92,7 +92,7 @@ fn quote_card(ui: &mut egui::Ui, game: &Game, v: &StreetVoice, lead: bool) {
                         RichText::new(format!("“{}”", l.text.trim()))
                             .ty(if lead { Type::Lead } else { Type::Body })
                             .strong()
-                            .color(PALETTE.ink),
+                            .color(palette().ink),
                     );
                     ui.add_space(2.0);
                     ui.horizontal_wrapped(|ui| {
@@ -100,7 +100,7 @@ fn quote_card(ui: &mut egui::Ui, game: &Game, v: &StreetVoice, lead: bool) {
                             RichText::new(format!("{}, {}, {}", l.name, l.job, l.place))
                                 .ty(Type::Caption)
                                 .italics()
-                                .color(PALETTE.ink_faded),
+                                .color(palette().ink_faded),
                         );
                         ui.label(
                             RichText::new(format!("{faction} · {mood}"))
@@ -141,16 +141,16 @@ fn citizen(ui: &mut egui::Ui, who: &str, faction: &str, mood: Mood, max_points: 
     let px = rect.width() / NATIVE;
     let h = hash(who);
     let pick = |n: usize, shift: u32| ((h >> shift) as usize) % n;
-    let skin = PALETTE.skin[pick(PALETTE.skin.len(), 0)];
-    let hair = PALETTE.hair[pick(PALETTE.hair.len(), 8)];
+    let skin = palette().skin[pick(palette().skin.len(), 0)];
+    let hair = palette().hair[pick(palette().hair.len(), 8)];
     let military = faction == "military";
     let clothes = if military {
-        PALETTE.clothes[2]
+        palette().clothes[2]
     } else {
-        PALETTE.clothes[pick(PALETTE.clothes.len(), 16)]
+        palette().clothes[pick(palette().clothes.len(), 16)]
     };
     let style = if military { 3 } else { pick(3, 24) };
-    let ink = PALETTE.outline;
+    let ink = palette().outline;
     let dot = |x: i32, y: i32, c: Color32| {
         let min = rect.min + Vec2::new(x as f32 * px, y as f32 * px);
         p.rect_filled(Rect::from_min_size(min, Vec2::splat(px)), 0.0, c);
@@ -162,7 +162,7 @@ fn citizen(ui: &mut egui::Ui, who: &str, faction: &str, mood: Mood, max_points: 
             }
         }
     };
-    p.rect_filled(rect, 0.0, PALETTE.newsprint);
+    p.rect_filled(rect, 0.0, palette().newsprint);
     // Shoulders and neck.
     fill(2, 14, 13, 16, clothes);
     fill(3, 13, 12, 13, clothes);
@@ -174,7 +174,15 @@ fn citizen(ui: &mut egui::Ui, who: &str, faction: &str, mood: Mood, max_points: 
     // Head, with the corners cut off.
     fill(4, 12, 3, 11, skin);
     for (x, y) in [(4, 3), (11, 3), (4, 10), (11, 10)] {
-        dot(x, y, if style == 1 { hair } else { PALETTE.newsprint });
+        dot(
+            x,
+            y,
+            if style == 1 {
+                hair
+            } else {
+                palette().newsprint
+            },
+        );
     }
     match style {
         // Short: a fringe and sides.

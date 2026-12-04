@@ -7,7 +7,7 @@
 //! presentation only: nothing here touches the simulation.
 
 use crate::assets::{self, Art};
-use crate::style::PALETTE;
+use crate::style::palette;
 use eframe::egui::{self, Color32, Rect, Vec2};
 use std::path::Path;
 
@@ -78,7 +78,7 @@ fn placeholder(ui: &egui::Ui, rect: Rect, id: &str, name: &str, faded: bool) {
     p.rect_stroke(
         rect,
         0.0,
-        egui::Stroke::new(2.0, PALETTE.outline),
+        egui::Stroke::new(2.0, palette().outline),
         egui::StrokeKind::Inside,
     );
     p.text(

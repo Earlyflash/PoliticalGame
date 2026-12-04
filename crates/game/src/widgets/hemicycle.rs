@@ -3,7 +3,7 @@
 //! top of the arc and a legend of seats underneath.
 
 use super::YOUR_MARK;
-use crate::style::{GOOD, MUTED, PALETTE};
+use crate::style::palette;
 use crate::style::{Type, TypeExt};
 use eframe::egui::{self, Color32, Pos2, RichText, Sense, Stroke, Vec2};
 use sim::Game;
@@ -20,6 +20,15 @@ const INNER: f32 = 0.38;
 /// screenshots. Without it the chart animates and a click skips to the end.
 pub(crate) fn fix_seat_progress(ctx: &egui::Context, progress: f32) {
     ctx.data_mut(|m| m.insert_temp(fixed_key(), progress.clamp(0.0, 1.0)));
+}
+
+/// Reduced motion (#63): every count shows its result at once.
+pub(crate) fn set_reduced_motion(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|m| m.insert_temp(calm_key(), on));
+}
+
+fn calm_key() -> egui::Id {
+    egui::Id::unique("seat_chart_reduced_motion")
 }
 
 fn fixed_key() -> egui::Id {
@@ -126,7 +135,7 @@ fn seating_order(count: &Count) -> Vec<usize> {
 }
 
 pub(super) fn party_colour(index: usize) -> Color32 {
-    PALETTE.parties[index % PALETTE.parties.len()]
+    palette().parties[index % palette().parties.len()]
 }
 
 /// How far the count has got, 0..1. Starts the clock the first time this
@@ -134,6 +143,9 @@ pub(super) fn party_colour(index: usize) -> Color32 {
 pub(super) fn progress(ui: &egui::Ui, el: &ElectionResult, clicked: bool) -> f32 {
     if let Some(p) = ui.ctx().data(|m| m.get_temp::<f32>(fixed_key())) {
         return p;
+    }
+    if ui.ctx().data(|m| m.get_temp::<bool>(calm_key())) == Some(true) {
+        return 1.0;
     }
     let key = egui::Id::unique(("seat_chart_start", el.term));
     let now = ui.input(|i| i.time);
@@ -172,7 +184,7 @@ pub(crate) fn seat_chart(ui: &mut egui::Ui, game: &Game, el: &ElectionResult, co
             "{} seats, {} for a majority",
             count.total_seats, count.majority
         ))
-        .color(MUTED),
+        .color(palette().muted),
     );
     ui.add_space(6.0);
 
@@ -197,14 +209,14 @@ pub(crate) fn seat_chart(ui: &mut egui::Ui, game: &Game, el: &ElectionResult, co
     let top = Pos2::new(centre.x, centre.y - radius - dot - 14.0);
     painter.line_segment(
         [Pos2::new(centre.x, centre.y - radius * INNER + dot), top],
-        Stroke::new(2.0, PALETTE.parchment.gamma_multiply(0.7)),
+        Stroke::new(2.0, palette().parchment.gamma_multiply(0.7)),
     );
     painter.text(
         top + Vec2::new(4.0, 0.0),
         egui::Align2::LEFT_TOP,
         count.majority.to_string(),
         Type::Caption.font(),
-        PALETTE.parchment,
+        palette().parchment,
     );
 
     let mut seat = 0usize;
@@ -223,11 +235,15 @@ pub(crate) fn seat_chart(ui: &mut egui::Ui, game: &Game, el: &ElectionResult, co
                 let rim = if ours {
                     Stroke::new(1.5, Color32::WHITE)
                 } else {
-                    Stroke::new(1.0, PALETTE.outline)
+                    Stroke::new(1.0, palette().outline)
                 };
                 painter.circle_stroke(pos, dot, rim);
             } else {
-                painter.circle_stroke(pos, dot, Stroke::new(1.0, MUTED.gamma_multiply(0.35)));
+                painter.circle_stroke(
+                    pos,
+                    dot,
+                    Stroke::new(1.0, palette().muted.gamma_multiply(0.35)),
+                );
             }
         }
     }
@@ -253,9 +269,9 @@ pub(crate) fn seat_chart(ui: &mut egui::Ui, game: &Game, el: &ElectionResult, co
         tally,
         Type::Label.font(),
         if shown >= 1.0 && govt >= count.majority {
-            GOOD
+            palette().good
         } else {
-            PALETTE.text
+            palette().text
         },
     );
 
@@ -292,7 +308,11 @@ fn legend(
                 } else {
                     p.name.clone()
                 };
-                let color = if yours || partner { GOOD } else { PALETTE.text };
+                let color = if yours || partner {
+                    palette().good
+                } else {
+                    palette().text
+                };
                 let cell = |text: String| {
                     let t = RichText::new(text).color(color);
                     if yours { t.strong() } else { t }
@@ -309,7 +329,7 @@ fn legend(
                     Some(d) => format!("{d:+}"),
                     None => String::new(),
                 };
-                ui.label(RichText::new(text).color(MUTED));
+                ui.label(RichText::new(text).color(palette().muted));
                 ui.end_row();
             }
         });
@@ -322,7 +342,7 @@ fn legend(
                     govt - count.majority,
                     count.majority
                 ),
-                GOOD,
+                palette().good,
             )
         } else {
             (
@@ -330,7 +350,7 @@ fn legend(
                     "Short of a majority: {govt} seats against the {} needed.",
                     count.majority
                 ),
-                crate::style::BAD,
+                crate::style::palette().bad,
             )
         };
         ui.add_space(4.0);

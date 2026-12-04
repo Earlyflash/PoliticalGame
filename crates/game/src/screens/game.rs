@@ -3,7 +3,7 @@
 use super::game_over::game_over_card;
 use super::office_scene;
 use crate::keys::Keys;
-use crate::style::{ACCENT, BAD, GOOD};
+use crate::style::{ACCENT, palette};
 use crate::style::{Type, TypeExt};
 use crate::widgets::{
     CARD_WIDTH, DILEMMA_WIDTH, Decision, Outlook, View, YOUR_MARK, dilemma_card, log_panel,
@@ -53,7 +53,11 @@ impl LeaderApp {
                 } else {
                     (format!("{:.0}%", outlook.chance), outlook.needle())
                 };
-                let color = if outlook.chance >= 50.0 { GOOD } else { BAD };
+                let color = if outlook.chance >= 50.0 {
+                    palette().good
+                } else {
+                    palette().bad
+                };
                 let mut why = vec![if hidden {
                     "Whether you would keep office if the country voted now, \
                      allowing for how far the vote could still swing."
@@ -187,8 +191,14 @@ impl LeaderApp {
                         }
                     }
                     Screen::Report(report) => {
-                        let card =
-                            report_card(ui, game, portraits, report, view.hidden_stats, view.still);
+                        let card = report_card(
+                            ui,
+                            game,
+                            portraits,
+                            report,
+                            view.hidden_stats,
+                            view.still || view.reduced_motion,
+                        );
                         if card || keys.confirm {
                             next = Some(if game.is_over() {
                                 Screen::Over

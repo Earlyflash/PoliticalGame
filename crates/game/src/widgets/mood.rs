@@ -5,7 +5,7 @@
 //! says more than the numbers would. Presentation only.
 
 use crate::assets;
-use crate::style::PALETTE;
+use crate::style::palette;
 use eframe::egui::{Color32, Painter, Pos2, Rect, vec2};
 use sim::content::{CABINET_BANDS, band_index};
 
@@ -80,8 +80,8 @@ fn grid(mood: usize) -> &'static Grid {
 
 fn color(c: u8) -> Option<Color32> {
     Some(match c {
-        b'o' => PALETTE.outline,
-        b'y' => PALETTE.gold,
+        b'o' => palette().outline,
+        b'y' => palette().gold,
         b'r' => Color32::from_rgb(214, 64, 84),
         b'w' => Color32::WHITE,
         b's' => Color32::from_gray(186),

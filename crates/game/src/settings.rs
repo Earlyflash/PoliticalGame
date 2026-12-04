@@ -6,6 +6,7 @@
 //! nor write the file unless `LEADER_SAVE_DIR` points them somewhere
 //! harmless, so a player's settings never change a screenshot.
 
+use crate::style::Colours;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -73,6 +74,9 @@ pub(crate) struct Settings {
     pub timers: bool,
     /// The first-game guide has been finished or skipped.
     pub guide_seen: bool,
+    /// Accessibility (#63): the colour palette, and less animation.
+    pub colours: Colours,
+    pub reduced_motion: bool,
 }
 
 impl Default for Settings {
@@ -93,6 +97,8 @@ impl Default for Settings {
             classic: false,
             timers: true,
             guide_seen: false,
+            colours: Colours::Standard,
+            reduced_motion: false,
         }
     }
 }
@@ -185,6 +191,8 @@ mod tests {
             estimates: true,
             timers: false,
             guide_seen: true,
+            colours: Colours::HighContrast,
+            reduced_motion: true,
             ..Settings::default()
         };
         assert_eq!(Settings::from_toml(&s.to_toml()).unwrap(), s);
@@ -198,7 +206,12 @@ mod tests {
         assert_eq!(s.ui_scale, 175);
         assert_eq!(s.master, 100);
         assert!(s.hidden_stats);
+        assert_eq!(s.colours, Colours::Standard);
+        assert!(!s.reduced_motion);
         assert!(Settings::from_toml("window = \"sideways\"").is_err());
+        let s = Settings::from_toml("colours = \"colourblind\"\nreduced_motion = true\n").unwrap();
+        assert_eq!(s.colours, Colours::Colourblind);
+        assert!(s.reduced_motion);
     }
 
     #[test]

@@ -9,7 +9,7 @@ use super::ministry::{self, ICON};
 use super::mood::{MOOD, mood, mood_tip, paint_mood};
 use crate::assets;
 use crate::portraits::{NATIVE, Portraits};
-use crate::style::{BUBBLE, PALETTE};
+use crate::style::palette;
 use crate::style::{Type, TypeExt};
 use eframe::egui::{self, Color32, Rect, RichText, Shape, Stroke, pos2, vec2};
 use sim::Game;
@@ -103,11 +103,11 @@ pub(crate) fn cabinet_room(
             pos2(face.left() - head * 0.12, face.top() - head * 0.14),
             pos2(face.right() + head * 0.12, table_top),
         );
-        p.rect_filled(chair, 3.0, PALETTE.leather);
+        p.rect_filled(chair, 3.0, palette().leather);
         p.rect_stroke(
             chair,
             3.0,
-            Stroke::new(2.0, PALETTE.outline),
+            Stroke::new(2.0, palette().outline),
             egui::StrokeKind::Inside,
         );
         let speaking = spoken.iter().any(|(_, l)| l.advisor == a.id);
@@ -137,12 +137,12 @@ pub(crate) fn cabinet_room(
     let table = |y0: f32, y1: f32| {
         Rect::from_min_max(pos2(origin.x + 4.0, y0), pos2(origin.x + full - 4.0, y1))
     };
-    p.rect_filled(table(table_top, table_front), 0.0, PALETTE.wood);
-    p.rect_filled(table(table_front, bottom - 4.0), 0.0, PALETTE.wood_dark);
+    p.rect_filled(table(table_top, table_front), 0.0, palette().wood);
+    p.rect_filled(table(table_front, bottom - 4.0), 0.0, palette().wood_dark);
     p.rect_stroke(
         table(table_top, bottom - 4.0),
         0.0,
-        Stroke::new(2.0, PALETTE.outline),
+        Stroke::new(2.0, palette().outline),
         egui::StrokeKind::Inside,
     );
 
@@ -155,15 +155,15 @@ pub(crate) fn cabinet_room(
         let edge = spoken
             .iter()
             .find(|(_, l)| l.advisor == a.id)
-            .map_or(PALETTE.outline, |(_, l)| l.color);
-        p.rect_filled(card, 2.0, PALETTE.parchment);
+            .map_or(palette().outline, |(_, l)| l.color);
+        p.rect_filled(card, 2.0, palette().parchment);
         p.rect_stroke(card, 2.0, Stroke::new(2.0, edge), egui::StrokeKind::Inside);
         let icon_w = ICON as f32 * px;
         ministry::paint_icon(&p, &a.id, pos2(x - icon_w / 2.0, card.top() + 5.0), px, ppp);
         let ink = if game.in_cabinet(&a.id) {
-            PALETTE.ink
+            palette().ink
         } else {
-            PALETTE.manila_dark
+            palette().manila_dark
         };
         let name = game.minister_name(&a.id);
         let font = Type::Caption.font();
@@ -190,7 +190,7 @@ pub(crate) fn cabinet_room(
             egui::Align2::CENTER_TOP,
             ministry::card_name(&a.role),
             Type::Caption.font(),
-            PALETTE.manila_dark,
+            palette().manila_dark,
         );
     }
 
@@ -212,7 +212,7 @@ pub(crate) fn cabinet_room(
                 tip,
                 left,
             ],
-            BUBBLE,
+            palette().bubble,
             Stroke::NONE,
         ));
         p.line_segment([left, tip], stroke);
@@ -221,21 +221,21 @@ pub(crate) fn cabinet_room(
 
     // The panelled wall behind it all.
     let room = Rect::from_min_max(origin, pos2(origin.x + full, bottom));
-    let mut wall = vec![Shape::rect_filled(room, 6.0, PALETTE.wall)];
+    let mut wall = vec![Shape::rect_filled(room, 6.0, palette().wall)];
     let wainscot = Rect::from_min_max(pos2(room.left(), heads_top + head * 0.35), room.max);
-    wall.push(Shape::rect_filled(wainscot, 0.0, PALETTE.wall_dark));
+    wall.push(Shape::rect_filled(wainscot, 0.0, palette().wall_dark));
     wall.push(Shape::line_segment(
         [
             pos2(room.left(), wainscot.top()),
             pos2(room.right(), wainscot.top()),
         ],
-        Stroke::new(2.0, PALETTE.gold.gamma_multiply(0.35)),
+        Stroke::new(2.0, palette().gold.gamma_multiply(0.35)),
     ));
     for i in 1..advisors.len() {
         let x = origin.x + seat_w * i as f32;
         wall.push(Shape::line_segment(
             [pos2(x, wainscot.top() + 6.0), pos2(x, table_top)],
-            Stroke::new(1.0, PALETTE.outline),
+            Stroke::new(1.0, palette().outline),
         ));
     }
     ui.painter().set(backdrop, Shape::Vec(wall));
@@ -274,7 +274,7 @@ fn bubble(ui: &mut egui::Ui, at: egui::Pos2, bw: f32, line: &Line, visible: bool
     }
     let mut child = ui.new_child(builder);
     egui::Frame::new()
-        .fill(BUBBLE)
+        .fill(palette().bubble)
         .stroke(Stroke::new(2.0, line.color))
         .inner_margin(egui::Margin::symmetric(PAD, 8))
         .show(&mut child, |ui| {

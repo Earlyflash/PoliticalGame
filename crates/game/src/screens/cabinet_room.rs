@@ -9,7 +9,7 @@
 
 use crate::assets;
 use crate::portraits::{NATIVE, Portraits};
-use crate::style::{BAD, BUBBLE, GOOD, MUTED, PALETTE};
+use crate::style::palette;
 use crate::style::{Type, TypeExt};
 use eframe::egui::{self, Color32, Rect, RichText, Shape, Stroke, pos2, vec2};
 use sim::rng::Rng;
@@ -526,16 +526,20 @@ impl CabinetRoom {
                 RichText::new(OPTIONS[o])
                     .ty(Type::Heading)
                     .strong()
-                    .color(PALETTE.gold),
+                    .color(palette().gold),
             );
             ui.add_space(6.0);
             for (_, won, text) in self.scene.reactions() {
-                ui.label(RichText::new(text).color(if won { GOOD } else { BAD }));
+                ui.label(RichText::new(text).color(if won {
+                    palette().good
+                } else {
+                    palette().bad
+                }));
             }
             ui.add_space(8.0);
             ui.label(
                 RichText::new("Prototype: this decision isn't applied to any game.")
-                    .color(MUTED)
+                    .color(palette().muted)
                     .italics(),
             );
             ui.horizontal(|ui| {
@@ -559,14 +563,18 @@ fn clock(t: f32) -> String {
 fn header(ui: &mut egui::Ui, scene: &Scene) {
     ui.horizontal(|ui| {
         ui.heading(RichText::new(TITLE).strong());
-        ui.label(RichText::new("The Cabinet Room · prototype").color(MUTED));
+        ui.label(RichText::new("The Cabinet Room · prototype").color(palette().muted));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(RichText::new(clock(scene.clock)).ty(Type::Label));
             let left = (1.0 - scene.clock / OUT_AT).clamp(0.0, 1.0);
             ui.add(
                 egui::ProgressBar::new(left)
                     .desired_width(240.0)
-                    .fill(if left < 0.25 { BAD } else { PALETTE.gold })
+                    .fill(if left < 0.25 {
+                        palette().bad
+                    } else {
+                        palette().gold
+                    })
                     .text(RichText::new("Time before the cameras").ty(Type::Small)),
             );
         });
@@ -593,7 +601,7 @@ fn room(ui: &mut egui::Ui, scene: &Scene, portraits: &mut Portraits) {
     p.rect_filled(
         Rect::from_min_max(origin, pos2(origin.x + full, bottom)),
         6.0,
-        PALETTE.wall,
+        palette().wall,
     );
     let live = scene.live();
     let names: Vec<(&str, &str, &str)> = VOICES
@@ -616,7 +624,7 @@ fn room(ui: &mut egui::Ui, scene: &Scene, portraits: &mut Portraits) {
             pos2(face.left() - head * 0.12, face.top() - head * 0.14),
             pos2(face.right() + head * 0.12, table_top),
         );
-        p.rect_filled(chair, 3.0, PALETTE.leather);
+        p.rect_filled(chair, 3.0, palette().leather);
         let line = live.iter().find(|s| s.who == who);
         let tint = if line.is_some() || live.is_empty() {
             Color32::WHITE
@@ -640,11 +648,11 @@ fn room(ui: &mut egui::Ui, scene: &Scene, portraits: &mut Portraits) {
         pos2(origin.x + 4.0, table_top),
         pos2(origin.x + full - 4.0, bottom - 4.0),
     );
-    p.rect_filled(table, 0.0, PALETTE.wood_dark);
+    p.rect_filled(table, 0.0, palette().wood_dark);
     p.rect_filled(
         Rect::from_min_max(table.min, pos2(table.max.x, table.min.y + 8.0)),
         0.0,
-        PALETTE.wood,
+        palette().wood,
     );
     // Names go on top of the table.
     for (i, (_, name, role)) in names.iter().enumerate() {
@@ -653,7 +661,7 @@ fn room(ui: &mut egui::Ui, scene: &Scene, portraits: &mut Portraits) {
             egui::Align2::CENTER_CENTER,
             format!("{name} · {role}"),
             Type::Caption.font(),
-            PALETTE.parchment,
+            palette().parchment,
         );
     }
     ui.allocate_rect(
@@ -666,31 +674,39 @@ fn room(ui: &mut egui::Ui, scene: &Scene, portraits: &mut Portraits) {
 /// a tail to the speaker. Backed lines are bigger; cut ones are greyed.
 fn bubble(p: &egui::Painter, s: &Said, name: &str, x: f32, w: f32, top: f32, bottom: f32) {
     let size = if s.strong { Type::Lead } else { Type::Body };
-    let ink = if s.cut { MUTED } else { PALETTE.text };
+    let ink = if s.cut {
+        palette().muted
+    } else {
+        palette().text
+    };
     let pad = 10.0;
-    let head = p.layout_no_wrap(name.to_string(), Type::Label.font(), PALETTE.accent);
+    let head = p.layout_no_wrap(name.to_string(), Type::Label.font(), palette().accent);
     let body = p.layout(s.text.clone(), size.font(), ink, w - 2.0 * pad);
     let h = (head.size().y + body.size().y + 2.0 * pad + 4.0).min(bottom - top - 12.0);
     let rect = Rect::from_min_size(pos2(x - w / 2.0, bottom - 12.0 - h), vec2(w, h));
     let border = if s.strong { 4.0 } else { 2.0 };
-    let edge = if s.cut { MUTED } else { PALETTE.outline };
+    let edge = if s.cut {
+        palette().muted
+    } else {
+        palette().outline
+    };
     p.add(Shape::convex_polygon(
         vec![
             pos2(x - 10.0, rect.bottom() - 1.0),
             pos2(x + 10.0, rect.bottom() - 1.0),
             pos2(x, bottom),
         ],
-        BUBBLE,
+        palette().bubble,
         Stroke::new(2.0, edge),
     ));
-    p.rect_filled(rect, 8.0, BUBBLE);
+    p.rect_filled(rect, 8.0, palette().bubble);
     p.rect_stroke(
         rect,
         8.0,
         Stroke::new(border, edge),
         egui::StrokeKind::Inside,
     );
-    p.galley(rect.min + vec2(pad, pad), head.clone(), PALETTE.accent);
+    p.galley(rect.min + vec2(pad, pad), head.clone(), palette().accent);
     let at = rect.min + vec2(pad, pad + head.size().y + 4.0);
     p.with_clip_rect(rect.shrink(2.0)).galley(at, body, ink);
 }

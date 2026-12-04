@@ -5,7 +5,9 @@
 //! variant can swap colours in one place (see `docs/ART.md`).
 
 use eframe::egui::{self, Color32, FontFamily, FontId, RichText, Vec2};
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 /// Named colours. Art and UI pick from these rather than hard-coding RGB.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -136,33 +138,123 @@ impl Palette {
         ink_worried: Color32::from_rgb(150, 100, 20),
     };
 
-    /// Hook for the colourblind option (#63): good/bad become blue/orange,
-    /// which stay distinct under the common red-green deficiencies. Not yet
-    /// selectable in the UI.
-    #[allow(dead_code)]
+    /// Colour-blind safe (#63): good and bad become blue and orange, which
+    /// stay distinct under the common red-green deficiencies, and the party
+    /// colours are re-picked from the same safe set.
     pub(crate) const COLOURBLIND: Palette = Palette {
         good: Color32::from_rgb(90, 160, 230),
         bad: Color32::from_rgb(235, 150, 50),
         ink_good: Color32::from_rgb(30, 84, 160),
         ink_bad: Color32::from_rgb(160, 84, 10),
+        ink_worried: Color32::from_rgb(110, 90, 40),
+        parties: [
+            Color32::from_rgb(247, 196, 106),
+            Color32::from_rgb(204, 121, 167),
+            Color32::from_rgb(86, 180, 233),
+            Color32::from_rgb(213, 94, 0),
+            Color32::from_rgb(0, 158, 115),
+        ],
         ..Palette::STANDARD
     };
+
+    /// High contrast (#63): white body text, brighter asides and good/bad,
+    /// darker cards and bubbles behind them, and black ink on paper.
+    pub(crate) const HIGH_CONTRAST: Palette = Palette {
+        good: Color32::from_rgb(120, 235, 140),
+        bad: Color32::from_rgb(255, 120, 105),
+        muted: Color32::from_rgb(218, 220, 228),
+        card: Color32::from_rgb(12, 12, 16),
+        text: Color32::WHITE,
+        bubble: Color32::from_rgb(20, 20, 26),
+        ink: Color32::from_rgb(0, 0, 0),
+        ink_good: Color32::from_rgb(0, 80, 30),
+        ink_bad: Color32::from_rgb(140, 0, 0),
+        ink_faded: Color32::from_rgb(56, 50, 48),
+        ink_echo: Color32::from_rgb(10, 36, 110),
+        ..Palette::STANDARD
+    };
+
+    /// The palette for a colour setting.
+    pub(crate) const fn of(colours: Colours) -> &'static Palette {
+        match colours {
+            Colours::Standard => &Palette::STANDARD,
+            Colours::Colourblind => &Palette::COLOURBLIND,
+            Colours::HighContrast => &Palette::HIGH_CONTRAST,
+        }
+    }
 }
 
-/// The palette in use. Constant for now; #63 makes it a setting.
-pub(crate) const PALETTE: Palette = Palette::STANDARD;
+/// The colour setting on the options screen (#63).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Colours {
+    #[default]
+    Standard,
+    Colourblind,
+    HighContrast,
+}
 
-pub(crate) const ACCENT: Color32 = PALETTE.accent;
-pub(crate) const GOOD: Color32 = PALETTE.good;
-pub(crate) const BAD: Color32 = PALETTE.bad;
-pub(crate) const MUTED: Color32 = PALETTE.muted;
-pub(crate) const ECHO: Color32 = PALETTE.echo;
-pub(crate) const CARD: Color32 = PALETTE.card;
-pub(crate) const BUBBLE: Color32 = PALETTE.bubble;
+impl Colours {
+    pub(crate) const ALL: [Colours; 3] = [
+        Colours::Standard,
+        Colours::Colourblind,
+        Colours::HighContrast,
+    ];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Colours::Standard => "Standard",
+            Colours::Colourblind => "Colour-blind",
+            Colours::HighContrast => "High contrast",
+        }
+    }
+
+    /// Parse a `--colours` value: the setting's file name or its label.
+    pub(crate) fn parse(s: &str) -> Option<Colours> {
+        let s = s.to_ascii_lowercase().replace([' ', '_'], "-");
+        match s.as_str() {
+            "standard" => Some(Colours::Standard),
+            "colourblind" | "colour-blind" | "colorblind" | "color-blind" => {
+                Some(Colours::Colourblind)
+            }
+            "high-contrast" | "contrast" => Some(Colours::HighContrast),
+            _ => None,
+        }
+    }
+
+    fn index(self) -> u8 {
+        match self {
+            Colours::Standard => 0,
+            Colours::Colourblind => 1,
+            Colours::HighContrast => 2,
+        }
+    }
+}
+
+/// The colour setting in force, read by [`palette`] while painting. A
+/// process-wide switch rather than a parameter, because every widget paints
+/// from the palette; it only ever changes from the options screen or at
+/// launch.
+static COLOURS: AtomicU8 = AtomicU8::new(0);
+
+/// Switch the palette and re-theme egui's widgets to match.
+pub(crate) fn set_colours(ctx: &egui::Context, colours: Colours) {
+    COLOURS.store(colours.index(), Ordering::Relaxed);
+    ctx.set_visuals(visuals(palette()));
+}
+
+/// The palette in use: the player's colour setting (#63).
+pub(crate) fn palette() -> &'static Palette {
+    let c = Colours::ALL[COLOURS.load(Ordering::Relaxed) as usize % Colours::ALL.len()];
+    Palette::of(c)
+}
+
+pub(crate) const ACCENT: Color32 = Palette::STANDARD.accent;
+pub(crate) const ECHO: Color32 = Palette::STANDARD.echo;
 
 pub(crate) fn setup_style(ctx: &egui::Context) {
     ctx.set_fonts(fonts(BodyFont::Readable));
-    ctx.set_visuals(visuals(&PALETTE));
+    ctx.set_visuals(visuals(palette()));
     ctx.global_style_mut(|s| {
         s.spacing.item_spacing = Vec2::new(8.0, 6.0);
         s.spacing.button_padding = Vec2::new(14.0, 8.0);
@@ -410,6 +502,74 @@ mod tests {
         assert_ne!(p.good, p.bad);
         assert_ne!(p.good, Palette::STANDARD.good);
         assert_eq!(p.outline, Palette::STANDARD.outline);
+        // No red-green pair left: good is blue, bad orange.
+        assert!(p.good.b() > p.good.g() && p.bad.r() > p.bad.b());
+    }
+
+    /// Screens keep `const` copies of the chrome colours (gold, night...),
+    /// so the variants must leave those alone.
+    #[test]
+    fn variants_only_change_the_colours_they_mean_to() {
+        for c in Colours::ALL {
+            let p = Palette::of(c);
+            let s = Palette::STANDARD;
+            for (a, b) in [
+                (p.accent, s.accent),
+                (p.echo, s.echo),
+                (p.gold, s.gold),
+                (p.ember, s.ember),
+                (p.night, s.night),
+                (p.plum, s.plum),
+                (p.parchment, s.parchment),
+            ] {
+                assert_eq!(a, b, "{c:?} changed a const chrome colour");
+            }
+        }
+    }
+
+    /// Relative luminance, 0..1 (sRGB, roughly).
+    fn lum(c: Color32) -> f32 {
+        let f = |v: u8| (v as f32 / 255.0).powf(2.2);
+        0.2126 * f(c.r()) + 0.7152 * f(c.g()) + 0.0722 * f(c.b())
+    }
+
+    fn contrast(a: Color32, b: Color32) -> f32 {
+        let (x, y) = (lum(a), lum(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    #[test]
+    fn high_contrast_raises_contrast_where_text_sits() {
+        let s = Palette::STANDARD;
+        let h = Palette::HIGH_CONTRAST;
+        for (name, f) in [
+            (
+                "text on card",
+                (|p: &Palette| contrast(p.text, p.card)) as fn(&Palette) -> f32,
+            ),
+            ("asides on card", |p| contrast(p.muted, p.card)),
+            ("good on card", |p| contrast(p.good, p.card)),
+            ("bad on card", |p| contrast(p.bad, p.card)),
+            ("ink on manila", |p| contrast(p.ink, p.manila)),
+            ("faded ink on newsprint", |p| {
+                contrast(p.ink_faded, p.newsprint)
+            }),
+        ] {
+            assert!(f(&h) > f(&s), "{name}: high contrast is no higher");
+            assert!(f(&h) >= 4.5, "{name}: below WCAG AA");
+        }
+    }
+
+    #[test]
+    fn colour_settings_parse_from_flags_and_round_trip() {
+        assert_eq!(Colours::parse("colourblind"), Some(Colours::Colourblind));
+        assert_eq!(Colours::parse("High contrast"), Some(Colours::HighContrast));
+        assert_eq!(Colours::parse("color-blind"), Some(Colours::Colourblind));
+        assert_eq!(Colours::parse("sepia"), None);
+        for c in Colours::ALL {
+            assert_eq!(Colours::ALL[c.index() as usize], c);
+            assert_eq!(Colours::parse(c.label()), Some(c));
+        }
     }
 
     #[test]

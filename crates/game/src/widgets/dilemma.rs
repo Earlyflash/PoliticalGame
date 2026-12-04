@@ -7,7 +7,7 @@ use super::cabinet::{Line, cabinet_room};
 use super::{View, advisor_name, changes_row_in};
 use crate::keys::Keys;
 use crate::portraits::Portraits;
-use crate::style::{ACCENT, BAD, CARD, ECHO, GOOD, MUTED, PALETTE};
+use crate::style::{ACCENT, ECHO, palette};
 use crate::style::{Type, TypeExt};
 use eframe::egui::{self, Align, Align2, Layout, Pos2, RichText, Shape, Stroke};
 use eframe::egui::{Rect, Vec2, epaint::TextShape};
@@ -173,8 +173,8 @@ fn room_lines<'a>(
         .map(|a| {
             let (name, role) = advisor_name(game, &a.advisor);
             let (mark, color) = match a.stance {
-                Stance::For => ("✔ for", GOOD),
-                Stance::Against => ("✘ against", BAD),
+                Stance::For => ("✔ for", palette().good),
+                Stance::Against => ("✘ against", palette().bad),
             };
             Line {
                 advisor: &a.advisor,
@@ -198,7 +198,7 @@ fn decide(
     ui.add_space(4.0);
     ui.vertical_centered(|ui| {
         if !c.description.is_empty() {
-            ui.label(RichText::new(&c.description).color(MUTED));
+            ui.label(RichText::new(&c.description).color(palette().muted));
             ui.add_space(4.0);
         }
         let label = format!("Decide: {}", c.label);
@@ -228,7 +228,7 @@ fn key_hint(ui: &mut egui::Ui, game: &Game, options: usize, selected: bool) {
         ui.label(
             RichText::new(parts.join(" · "))
                 .ty(Type::Small)
-                .color(MUTED.gamma_multiply(0.8)),
+                .color(palette().muted.gamma_multiply(0.8)),
         );
     });
 }
@@ -243,9 +243,13 @@ fn sleep_on_it(ui: &mut egui::Ui, game: &Game) -> bool {
     let mut clicked = false;
     ui.add_space(6.0);
     ui.vertical_centered(|ui| {
-        let button = egui::Button::new(RichText::new("Sleep on it").ty(Type::Small).color(MUTED))
-            .fill(egui::Color32::TRANSPARENT)
-            .stroke(Stroke::new(1.0, MUTED.gamma_multiply(0.6)));
+        let button = egui::Button::new(
+            RichText::new("Sleep on it")
+                .ty(Type::Small)
+                .color(palette().muted),
+        )
+        .fill(egui::Color32::TRANSPARENT)
+        .stroke(Stroke::new(1.0, palette().muted.gamma_multiply(0.6)));
         let cost: Vec<String> = cfg
             .cost
             .iter()
@@ -283,14 +287,14 @@ fn option_row(
 ) -> bool {
     let content = &game.content;
     let stroke = if selected {
-        Stroke::new(2.0, PALETTE.stamp)
+        Stroke::new(2.0, palette().stamp)
     } else {
-        Stroke::new(1.0, PALETTE.manila_dark)
+        Stroke::new(1.0, palette().manila_dark)
     };
     let paper = if selected {
-        PALETTE.parchment
+        palette().parchment
     } else {
-        PALETTE.parchment.gamma_multiply(0.9)
+        palette().parchment.gamma_multiply(0.9)
     };
     let frame = egui::Frame::new()
         .fill(paper)
@@ -304,13 +308,13 @@ fn option_row(
         })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.visuals_mut().override_text_color = Some(PALETTE.ink);
+            ui.visuals_mut().override_text_color = Some(palette().ink);
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(&c.label)
                         .ty(Type::Label)
                         .strong()
-                        .color(PALETTE.ink),
+                        .color(palette().ink),
                 );
                 if selected {
                     stamp(ui, "CHOSEN");
@@ -319,8 +323,8 @@ fn option_row(
                     ui.spacing_mut().item_spacing.x = 2.0;
                     // Opponents rightmost, so the eye catches the cost first.
                     for (stance, color) in [
-                        (Stance::Against, PALETTE.ink_bad),
-                        (Stance::For, PALETTE.ink_good),
+                        (Stance::Against, palette().ink_bad),
+                        (Stance::For, palette().ink_good),
                     ] {
                         for a in game.advice(c).filter(|a| a.stance == stance) {
                             let (name, role) = advisor_name(game, &a.advisor);
@@ -349,7 +353,7 @@ fn option_row(
                 });
             });
             if view.estimates {
-                let ink = (PALETTE.ink_good, PALETTE.ink_bad);
+                let ink = (palette().ink_good, palette().ink_bad);
                 changes_row_in(ui, content, &game.option_effects(c), view.hidden_stats, ink);
             }
         })
@@ -360,7 +364,7 @@ fn option_row(
         ui.painter().rect_stroke(
             frame.rect,
             2.0,
-            Stroke::new(1.5, PALETTE.ink.gamma_multiply(0.6)),
+            Stroke::new(1.5, palette().ink.gamma_multiply(0.6)),
             egui::StrokeKind::Inside,
         );
     }
@@ -379,7 +383,7 @@ fn tear_off_stub(painter: &egui::Painter, slip: Rect, number: usize) {
         let end = (y + 3.0).min(slip.max.y - 3.0);
         painter.line_segment(
             [Pos2::new(x, y), Pos2::new(x, end)],
-            Stroke::new(1.0, PALETTE.manila_dark),
+            Stroke::new(1.0, palette().manila_dark),
         );
         y += 6.0;
     }
@@ -388,7 +392,7 @@ fn tear_off_stub(painter: &egui::Painter, slip: Rect, number: usize) {
         Align2::CENTER_CENTER,
         number.to_string(),
         Type::Small.font(),
-        PALETTE.ink.gamma_multiply(0.7),
+        palette().ink.gamma_multiply(0.7),
     );
 }
 
@@ -396,7 +400,7 @@ fn tear_off_stub(painter: &egui::Painter, slip: Rect, number: usize) {
 fn stamp(ui: &mut egui::Ui, text: &str) {
     let galley = ui
         .painter()
-        .layout_no_wrap(text.to_string(), Type::Label.font(), PALETTE.stamp);
+        .layout_no_wrap(text.to_string(), Type::Label.font(), palette().stamp);
     let size = galley.size() + Vec2::new(14.0, 6.0);
     let (rect, _) = ui.allocate_exact_size(size + Vec2::new(8.0, 0.0), egui::Sense::hover());
     let centre = rect.center();
@@ -411,7 +415,7 @@ fn stamp(ui: &mut egui::Ui, text: &str) {
         Vec2::new(-half.x, half.y),
     ]
     .map(turn);
-    let ink = PALETTE.stamp.gamma_multiply(0.85);
+    let ink = palette().stamp.gamma_multiply(0.85);
     ui.painter()
         .add(Shape::closed_line(corners.to_vec(), Stroke::new(2.0, ink)));
     let text_pos = turn(-galley.size() / 2.0);
@@ -437,7 +441,7 @@ fn folder(ui: &mut egui::Ui, max_width: f32, tab: &str, add: impl FnOnce(&mut eg
             })
             .show(ui, |ui| {
                 egui::Frame::new()
-                    .fill(CARD)
+                    .fill(palette().card)
                     .inner_margin(SHEET_MARGIN)
                     .corner_radius(3.0)
                     .show(ui, |ui| {
@@ -449,17 +453,17 @@ fn folder(ui: &mut egui::Ui, max_width: f32, tab: &str, add: impl FnOnce(&mut eg
             .response
             .rect;
         let painter = ui.painter();
-        let galley = painter.layout_no_wrap(tab.to_string(), Type::Label.font(), PALETTE.ink);
+        let galley = painter.layout_no_wrap(tab.to_string(), Type::Label.font(), palette().ink);
         let tab_rect = Rect::from_min_size(
             outer.min + Vec2::new(18.0, 0.0),
             Vec2::new(galley.size().x + 28.0, TAB_H + 6.0),
         );
         let body = Rect::from_min_max(outer.min + Vec2::new(0.0, TAB_H), outer.max);
-        let edge = Stroke::new(1.5, PALETTE.manila_dark);
+        let edge = Stroke::new(1.5, palette().manila_dark);
         let mut shapes = vec![
-            Shape::rect_filled(tab_rect, 4.0, PALETTE.manila),
+            Shape::rect_filled(tab_rect, 4.0, palette().manila),
             Shape::rect_stroke(tab_rect, 4.0, edge, egui::StrokeKind::Inside),
-            Shape::rect_filled(body, 6.0, PALETTE.manila),
+            Shape::rect_filled(body, 6.0, palette().manila),
             Shape::rect_stroke(body, 6.0, edge, egui::StrokeKind::Inside),
         ];
         // Cover the tab's bottom edge where it joins the folder.
@@ -469,10 +473,10 @@ fn folder(ui: &mut egui::Ui, max_width: f32, tab: &str, add: impl FnOnce(&mut eg
                 Pos2::new(tab_rect.max.x - 1.5, body.min.y + 2.0),
             ),
             0.0,
-            PALETTE.manila,
+            palette().manila,
         ));
         let label = tab_rect.min + Vec2::new(14.0, (TAB_H - galley.size().y) / 2.0 + 1.0);
-        shapes.push(Shape::galley(label, galley, PALETTE.ink));
+        shapes.push(Shape::galley(label, galley, palette().ink));
         painter.set(back, Shape::Vec(shapes));
     });
 }

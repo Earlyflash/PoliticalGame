@@ -5,8 +5,8 @@
 //! Presentation only: nothing here touches the simulation.
 
 use super::{Band, meter_reading};
-use crate::style::PALETTE;
 use crate::style::Type;
+use crate::style::palette;
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Shape, Stroke, Vec2};
 use std::f32::consts::PI;
 
@@ -87,10 +87,14 @@ pub(crate) fn gauge(
         Pos2::new(centre.x - R - 4.0, centre.y - 2.0),
         Pos2::new(centre.x + R + 4.0, centre.y + 6.0),
     );
-    painter.rect_filled(plinth, 2.0, PALETTE.wood_dark);
+    painter.rect_filled(plinth, 2.0, palette().wood_dark);
     let mut face = arc(centre, R, 0.0, 1.0);
     face.push(centre);
-    painter.add(Shape::convex_polygon(face, PALETTE.parchment, Stroke::NONE));
+    painter.add(Shape::convex_polygon(
+        face,
+        palette().parchment,
+        Stroke::NONE,
+    ));
     let zone = |from: f32, to: f32, c: Color32| {
         if to > from {
             painter.add(Shape::line(
@@ -99,32 +103,32 @@ pub(crate) fn gauge(
             ));
         }
     };
-    zone(0.0, dial.danger, PALETTE.ink_bad.gamma_multiply(0.85));
-    zone(dial.good, 1.0, PALETTE.ink_good.gamma_multiply(0.85));
+    zone(0.0, dial.danger, palette().ink_bad.gamma_multiply(0.85));
+    zone(dial.good, 1.0, palette().ink_good.gamma_multiply(0.85));
     for i in 0..=10 {
         let t = i as f32 / 10.0;
         let inner = if i % 5 == 0 { R - 14.0 } else { R - 10.0 };
         painter.line_segment(
             [on_arc(centre, inner, t), on_arc(centre, R - 3.0, t)],
-            Stroke::new(1.0, PALETTE.ink),
+            Stroke::new(1.0, palette().ink),
         );
     }
     painter.add(Shape::line(
         arc(centre, R, 0.0, 1.0),
-        Stroke::new(3.0, PALETTE.gold),
+        Stroke::new(3.0, palette().gold),
     ));
     painter.add(Shape::line(
         arc(centre, R + 1.5, 0.0, 1.0),
-        Stroke::new(1.0, PALETTE.outline),
+        Stroke::new(1.0, palette().outline),
     ));
 
     // The needle and its hub.
     painter.line_segment(
         [centre, on_arc(centre, R - 8.0, dial.needle)],
-        Stroke::new(2.0, PALETTE.ink),
+        Stroke::new(2.0, palette().ink),
     );
-    painter.circle_filled(centre, 4.0, PALETTE.ink);
-    painter.circle_filled(centre, 1.5, PALETTE.gold);
+    painter.circle_filled(centre, 4.0, palette().ink);
+    painter.circle_filled(centre, 1.5, palette().gold);
 
     // The reading under the dial, then the meter's name.
     painter.text(
@@ -139,7 +143,7 @@ pub(crate) fn gauge(
         Align2::CENTER_TOP,
         name,
         Type::Caption.font(),
-        PALETTE.muted,
+        palette().muted,
     );
     response
 }
