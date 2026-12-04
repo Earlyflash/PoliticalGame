@@ -11,7 +11,7 @@
 
 use super::title_scene::{Canvas, h2, lerp};
 use crate::assets;
-use crate::style::PALETTE;
+use crate::style::palette;
 use eframe::egui::{Color32, Painter, Rect, Stroke, StrokeKind, vec2};
 
 /// Art pixels the panel is at least this tall in, which sets the scale.
@@ -101,8 +101,8 @@ fn scale(height: f32, ppp: f32) -> f32 {
 /// Striped wallpaper over a panelled wainscot, with a picture rail.
 fn wall(c: &Canvas, w: f32, desk: f32) {
     let rail = desk - 52.0;
-    c.rect(0.0, 0.0, w, desk, PALETTE.wall);
-    let stripe = lerp(PALETTE.wall, PALETTE.wall_dark, 0.6);
+    c.rect(0.0, 0.0, w, desk, palette().wall);
+    let stripe = lerp(palette().wall, palette().wall_dark, 0.6);
     let mut x = 3.0;
     while x < w {
         c.rect(x, 0.0, 1.0, rail, stripe);
@@ -122,22 +122,29 @@ fn wall(c: &Canvas, w: f32, desk: f32) {
         }
         x += 10.0;
     }
-    c.rect(0.0, 0.0, w, 3.0, PALETTE.wall_dark);
-    c.rect(0.0, 3.0, w, 1.0, PALETTE.outline);
+    c.rect(0.0, 0.0, w, 3.0, palette().wall_dark);
+    c.rect(0.0, 3.0, w, 1.0, palette().outline);
     // Wainscot: dark panels under a wooden rail.
-    c.rect(0.0, rail, w, desk - rail, PALETTE.wall_dark);
-    c.rect(0.0, rail, w, 3.0, PALETTE.wood_dark);
-    c.rect(0.0, rail, w, 1.0, PALETTE.wood);
+    c.rect(0.0, rail, w, desk - rail, palette().wall_dark);
+    c.rect(0.0, rail, w, 3.0, palette().wood_dark);
+    c.rect(0.0, rail, w, 1.0, palette().wood);
     let mut x = 4.0;
     while x + 30.0 < w {
-        outline(c, x, rail + 8.0, 30.0, desk - rail - 14.0, PALETTE.outline);
+        outline(
+            c,
+            x,
+            rail + 8.0,
+            30.0,
+            desk - rail - 14.0,
+            palette().outline,
+        );
         outline(
             c,
             x + 1.0,
             rail + 9.0,
             28.0,
             desk - rail - 16.0,
-            lerp(PALETTE.wall_dark, PALETTE.wall, 0.5),
+            lerp(palette().wall_dark, palette().wall, 0.5),
         );
         x += 36.0;
     }
@@ -167,9 +174,9 @@ fn window(c: &Canvas, x: f32, y: f32, w: f32, ht: f32) {
             x + sx,
             y + sy,
             if bright {
-                PALETTE.parchment
+                palette().parchment
             } else {
-                PALETTE.muted
+                palette().muted
             },
         );
     }
@@ -181,7 +188,7 @@ fn window(c: &Canvas, x: f32, y: f32, w: f32, ht: f32) {
             my + dy,
             span,
             1.0,
-            PALETTE.parchment,
+            palette().parchment,
         );
     }
     for (dy, span) in [(1.0, 2.0), (2.0, 2.0), (3.0, 2.0)] {
@@ -205,7 +212,7 @@ fn window(c: &Canvas, x: f32, y: f32, w: f32, ht: f32) {
         for wy in (2..bh as u32 - 1).step_by(3) {
             for wx in (1..bw as u32).step_by(2) {
                 if h2(i * 31 + wx, wy).is_multiple_of(3) {
-                    c.px(x + bx + wx as f32, base - bh + wy as f32, PALETTE.gold);
+                    c.px(x + bx + wx as f32, base - bh + wy as f32, palette().gold);
                 }
             }
         }
@@ -218,39 +225,39 @@ fn window(c: &Canvas, x: f32, y: f32, w: f32, ht: f32) {
     }
     c.rect(dx - 6.0, base - 17.0, 12.0, 17.0, CITY);
     c.rect(dx, base - 25.0, 1.0, 3.0, CITY);
-    c.px(dx, base - 26.0, PALETTE.ember);
+    c.px(dx, base - 26.0, palette().ember);
     // Frame, glazing bars and sill.
-    let frame = PALETTE.wood_dark;
+    let frame = palette().wood_dark;
     outline(c, x - 2.0, y - 2.0, w + 4.0, ht + 4.0, frame);
-    outline(c, x - 3.0, y - 3.0, w + 6.0, ht + 6.0, PALETTE.outline);
+    outline(c, x - 3.0, y - 3.0, w + 6.0, ht + 6.0, palette().outline);
     c.rect(x + w / 2.0 - 1.0, y, 2.0, ht, frame);
     c.rect(x, y + ht * 0.45, w, 2.0, frame);
-    c.rect(x - 5.0, y + ht + 1.0, w + 10.0, 3.0, PALETTE.wood);
-    c.rect(x - 5.0, y + ht + 4.0, w + 10.0, 1.0, PALETTE.outline);
+    c.rect(x - 5.0, y + ht + 1.0, w + 10.0, 3.0, palette().wood);
+    c.rect(x - 5.0, y + ht + 4.0, w + 10.0, 1.0, palette().outline);
     // Curtains, tied back, with a pelmet across the top.
     for cx in [x - 9.0, x + w + 2.0] {
-        c.rect(cx, y - 4.0, 7.0, ht + 2.0, PALETTE.leather);
+        c.rect(cx, y - 4.0, 7.0, ht + 2.0, palette().leather);
         for f in [2.0, 5.0] {
             c.rect(
                 cx + f,
                 y - 4.0,
                 1.0,
                 ht + 2.0,
-                lerp(PALETTE.leather, PALETTE.outline, 0.4),
+                lerp(palette().leather, palette().outline, 0.4),
             );
         }
-        c.rect(cx, y + ht * 0.6, 7.0, 2.0, PALETTE.gold);
+        c.rect(cx, y + ht * 0.6, 7.0, 2.0, palette().gold);
     }
-    c.rect(x - 10.0, y - 7.0, w + 20.0, 4.0, PALETTE.leather);
-    c.rect(x - 10.0, y - 4.0, w + 20.0, 1.0, PALETTE.gold);
+    c.rect(x - 10.0, y - 7.0, w + 20.0, 4.0, palette().leather);
+    c.rect(x - 10.0, y - 4.0, w + 20.0, 1.0, palette().gold);
 }
 
 /// The Calder flag (teal with a gold band) hanging from a brass-topped pole.
 fn flag(c: &Canvas, x: f32, top: f32, floor: f32) {
-    c.rect(x, top, 2.0, floor - top, PALETTE.wood_dark);
-    c.rect(x, top, 1.0, floor - top, PALETTE.wood);
-    c.rect(x - 1.0, top - 3.0, 4.0, 3.0, PALETTE.gold);
-    c.px(x, top - 4.0, PALETTE.gold);
+    c.rect(x, top, 2.0, floor - top, palette().wood_dark);
+    c.rect(x, top, 1.0, floor - top, palette().wood);
+    c.rect(x - 1.0, top - 3.0, 4.0, 3.0, palette().gold);
+    c.px(x, top - 4.0, palette().gold);
     // The cloth hangs in folds from a crossbar.
     let (fx, fw, fh) = (x + 2.0, 18.0, 34.0);
     c.rect(fx, top + 1.0, fw + 1.0, 1.0, BRASS);
@@ -261,7 +268,7 @@ fn flag(c: &Canvas, x: f32, top: f32, floor: f32) {
         for row in 0..len as u32 {
             let band = (14..19).contains(&row);
             let color = match (band, shaded) {
-                (true, false) => PALETTE.gold,
+                (true, false) => palette().gold,
                 (true, true) => BRASS,
                 (false, false) => TEAL,
                 (false, true) => TEAL_DARK,
@@ -270,28 +277,28 @@ fn flag(c: &Canvas, x: f32, top: f32, floor: f32) {
         }
     }
     // A tassel.
-    c.rect(fx + fw, top + 2.0, 1.0, 10.0, PALETTE.gold);
-    c.rect(fx + fw - 1.0, top + 12.0, 3.0, 3.0, PALETTE.gold);
+    c.rect(fx + fw, top + 2.0, 1.0, 10.0, palette().gold);
+    c.rect(fx + fw - 1.0, top + 12.0, 3.0, 3.0, palette().gold);
 }
 
 /// The desk: a lit edge over the dark front, with drawers.
 fn desk_top(c: &Canvas, w: f32, desk: f32, ht: f32) {
-    c.rect(0.0, desk, w, ht - desk, PALETTE.wood_dark);
-    c.rect(0.0, desk, w, 4.0, PALETTE.wood);
+    c.rect(0.0, desk, w, ht - desk, palette().wood_dark);
+    c.rect(0.0, desk, w, 4.0, palette().wood);
     c.rect(
         0.0,
         desk,
         w,
         1.0,
-        lerp(PALETTE.wood, PALETTE.parchment, 0.3),
+        lerp(palette().wood, palette().parchment, 0.3),
     );
-    c.rect(0.0, desk + 4.0, w, 1.0, PALETTE.outline);
+    c.rect(0.0, desk + 4.0, w, 1.0, palette().outline);
     // A green leather writing pad across the middle.
     c.rect(w * 0.25, desk + 1.0, w * 0.5, 2.0, LAMP_GREEN);
     let mut x = 6.0;
     while x + 40.0 < w {
-        outline(c, x, desk + 8.0, 40.0, 10.0, PALETTE.outline);
-        c.rect(x + 18.0, desk + 12.0, 4.0, 2.0, PALETTE.gold);
+        outline(c, x, desk + 8.0, 40.0, 10.0, palette().outline);
+        c.rect(x + 18.0, desk + 12.0, 4.0, 2.0, palette().gold);
         x += 48.0;
     }
 }
@@ -308,19 +315,19 @@ fn lamp(c: &Canvas, x: f32, desk: f32) {
         desk - 19.0,
         16.0,
         1.0,
-        lerp(LAMP_GREEN, PALETTE.parchment, 0.4),
+        lerp(LAMP_GREEN, palette().parchment, 0.4),
     );
-    c.rect(x + 1.0, desk - 14.0, 14.0, 1.0, PALETTE.gold);
+    c.rect(x + 1.0, desk - 14.0, 14.0, 1.0, palette().gold);
 }
 
 /// The desk telephone: handset resting on its cradle, and a dial.
 fn phone(c: &Canvas, x: f32, desk: f32) {
-    let body = PALETTE.leather;
-    let dark = lerp(PALETTE.leather, PALETTE.outline, 0.5);
+    let body = palette().leather;
+    let dark = lerp(palette().leather, palette().outline, 0.5);
     c.rect(x, desk - 6.0, 16.0, 6.0, body);
     c.rect(x + 1.0, desk - 7.0, 14.0, 1.0, body);
     c.rect(x, desk - 1.0, 16.0, 1.0, dark);
-    c.rect(x + 6.0, desk - 5.0, 4.0, 3.0, PALETTE.parchment);
+    c.rect(x + 6.0, desk - 5.0, 4.0, 3.0, palette().parchment);
     c.px(x + 7.0, desk - 4.0, dark);
     // Handset.
     c.rect(x - 1.0, desk - 10.0, 18.0, 2.0, dark);
@@ -350,14 +357,14 @@ fn in_tray(c: &Canvas, x: f32, desk: f32, waiting: usize) -> f32 {
             if i % 2 == 0 { PAPER } else { PAPER_SHADE },
         );
     }
-    c.rect(x + 5.0, desk - 11.0, 18.0, 1.0, PALETTE.ember);
+    c.rect(x + 5.0, desk - 11.0, 18.0, 1.0, palette().ember);
     outline(c, x, desk - 8.0, 32.0, 8.0, BRASS);
     c.rect(
         x + 1.0,
         desk - 1.0,
         30.0,
         1.0,
-        lerp(BRASS, PALETTE.outline, 0.4),
+        lerp(BRASS, palette().outline, 0.4),
     );
     let mut top = desk - 11.0;
     for i in 0..waiting.min(MAX_FOLDERS) {
@@ -367,7 +374,7 @@ fn in_tray(c: &Canvas, x: f32, desk: f32, waiting: usize) -> f32 {
         c.rect(x + 3.0 + off, y, 24.0, 3.0, FOLDER);
         c.rect(x + 3.0 + off, y + 2.0, 24.0, 1.0, FOLDER_SHADE);
         c.rect(x + 4.0 + off, y - 1.0, 7.0, 1.0, FOLDER);
-        c.rect(x + 14.0 + off, y, 2.0, 3.0, PALETTE.ember);
+        c.rect(x + 14.0 + off, y, 2.0, 3.0, palette().ember);
         top = y - 1.0;
     }
     top

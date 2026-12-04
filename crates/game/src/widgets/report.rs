@@ -11,7 +11,7 @@
 
 use super::{CARD_WIDTH, advisor_name, big_button, delta_text};
 use crate::portraits::Portraits;
-use crate::style::{BAD, CARD, GOOD, PALETTE};
+use crate::style::palette;
 use crate::style::{Type, TypeExt};
 use eframe::egui::{self, Color32, RichText, Sense, Stroke, Vec2};
 use sim::content::Effects;
@@ -66,13 +66,13 @@ fn newspaper(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     let width = ui.available_width().min(CARD_WIDTH);
     ui.vertical_centered(|ui| {
         egui::Frame::new()
-            .fill(PALETTE.newsprint)
-            .stroke(Stroke::new(1.0, PALETTE.ink_faded))
+            .fill(palette().newsprint)
+            .stroke(Stroke::new(1.0, palette().ink_faded))
             .inner_margin(MARGIN)
             .corner_radius(2.0)
             .show(ui, |ui| {
                 ui.set_width((width - 2.0 * MARGIN).max(0.0));
-                ui.visuals_mut().override_text_color = Some(PALETTE.ink);
+                ui.visuals_mut().override_text_color = Some(palette().ink);
                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), add);
             });
     });
@@ -87,18 +87,18 @@ fn rule(ui: &mut egui::Ui, thick: bool) {
         p.hline(
             rect.x_range(),
             rect.top() + 1.0,
-            Stroke::new(2.0, PALETTE.ink),
+            Stroke::new(2.0, palette().ink),
         );
         p.hline(
             rect.x_range(),
             rect.bottom() - 1.0,
-            Stroke::new(1.0, PALETTE.ink),
+            Stroke::new(1.0, palette().ink),
         );
     } else {
         p.hline(
             rect.x_range(),
             rect.center().y,
-            Stroke::new(1.0, PALETTE.ink_faded),
+            Stroke::new(1.0, palette().ink_faded),
         );
     }
 }
@@ -125,7 +125,7 @@ fn masthead(ui: &mut egui::Ui, game: &Game, r: &TurnReport) {
             RichText::new(MASTHEAD)
                 .ty(Type::Title)
                 .strong()
-                .color(PALETTE.ink),
+                .color(palette().ink),
         );
     });
     rule(ui, true);
@@ -137,13 +137,13 @@ fn masthead(ui: &mut egui::Ui, game: &Game, r: &TurnReport) {
         ui.label(
             RichText::new(dateline)
                 .ty(Type::Caption)
-                .color(PALETTE.ink_faded),
+                .color(palette().ink_faded),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(
                 RichText::new("Independent since the founding · Two crowns")
                     .ty(Type::Caption)
-                    .color(PALETTE.ink_faded),
+                    .color(palette().ink_faded),
             );
         });
     });
@@ -177,21 +177,21 @@ fn lead_story(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
     let content = &game.content;
     match decision(game, r) {
         Some(o) => {
-            kicker(ui, &o.title, PALETTE.stamp);
+            kicker(ui, &o.title, palette().stamp);
             ui.label(
                 RichText::new(headline(&o.choice))
                     .ty(Type::Heading)
                     .strong()
-                    .color(PALETTE.ink),
+                    .color(palette().ink),
             );
         }
         None => {
-            kicker(ui, "Held over", PALETTE.stamp);
+            kicker(ui, "Held over", palette().stamp);
             ui.label(
                 RichText::new("Cabinet puts off a decision")
                     .ty(Type::Heading)
                     .strong()
-                    .color(PALETTE.ink),
+                    .color(palette().ink),
             );
         }
     }
@@ -199,7 +199,7 @@ fn lead_story(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
         ui.label(
             RichText::new("Critics say the delay made it worse.")
                 .italics()
-                .color(PALETTE.ink_faded),
+                .color(palette().ink_faded),
         );
     }
     ui.add_space(6.0);
@@ -254,7 +254,7 @@ fn morning_papers(ui: &mut egui::Ui, r: &TurnReport) {
     ui.add_space(12.0);
     rule(ui, true);
     ui.add_space(2.0);
-    kicker(ui, "What the papers say", PALETTE.ink);
+    kicker(ui, "What the papers say", palette().ink);
     ui.add_space(4.0);
     let gap = 14.0;
     let n = r.papers.len() as f32;
@@ -286,12 +286,12 @@ fn front_page(ui: &mut egui::Ui, p: &sim::press::FrontPage, width: f32) {
     use sim::press::Tone;
     const PAD: f32 = 10.0;
     let (take, color) = match p.tone {
-        Tone::Friendly => ("Praise", PALETTE.ink_good),
-        Tone::Neutral => ("Wait and see", PALETTE.ink_faded),
-        Tone::Harsh => ("On the attack", PALETTE.ink_bad),
+        Tone::Friendly => ("Praise", palette().ink_good),
+        Tone::Neutral => ("Wait and see", palette().ink_faded),
+        Tone::Harsh => ("On the attack", palette().ink_bad),
     };
     egui::Frame::new()
-        .stroke(Stroke::new(1.0, PALETTE.ink_faded))
+        .stroke(Stroke::new(1.0, palette().ink_faded))
         .inner_margin(PAD)
         .show(ui, |ui| {
             ui.set_width((width - 2.0 * PAD - 2.0).max(0.0));
@@ -301,14 +301,14 @@ fn front_page(ui: &mut egui::Ui, p: &sim::press::FrontPage, width: f32) {
                     RichText::new(p.paper.to_uppercase())
                         .ty(Type::Label)
                         .strong()
-                        .color(PALETTE.ink),
+                        .color(palette().ink),
                 );
                 if !p.motto.is_empty() {
                     ui.label(
                         RichText::new(&p.motto)
                             .ty(Type::Caption)
                             .italics()
-                            .color(PALETTE.ink_faded),
+                            .color(palette().ink_faded),
                     );
                 }
             });
@@ -318,7 +318,7 @@ fn front_page(ui: &mut egui::Ui, p: &sim::press::FrontPage, width: f32) {
                 RichText::new(&p.headline)
                     .ty(Type::Label)
                     .strong()
-                    .color(PALETTE.ink),
+                    .color(palette().ink),
             );
         });
 }
@@ -346,11 +346,11 @@ fn sentence(why: &str) -> String {
 /// The boxed "The numbers" panel: every consequence's meter and change.
 fn numbers_box(ui: &mut egui::Ui, content: &Content, r: &TurnReport) {
     egui::Frame::new()
-        .stroke(Stroke::new(1.5, PALETTE.ink))
+        .stroke(Stroke::new(1.5, palette().ink))
         .inner_margin(10.0)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            kicker(ui, "The numbers", PALETTE.ink);
+            kicker(ui, "The numbers", palette().ink);
             rule(ui, false);
             for c in &r.consequences {
                 let name = meter_name(content, &c.meter);
@@ -375,9 +375,9 @@ fn meter_name<'a>(content: &'a Content, id: &'a str) -> &'a str {
 
 fn ink_for(delta: i32) -> Color32 {
     if delta >= 0 {
-        PALETTE.ink_good
+        palette().ink_good
     } else {
-        PALETTE.ink_bad
+        palette().ink_bad
     }
 }
 
@@ -414,24 +414,24 @@ fn follow_ups(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
     rule(ui, true);
     for cb in &r.callbacks {
         ui.add_space(6.0);
-        kicker(ui, "Follow-up", PALETTE.stamp);
+        kicker(ui, "Follow-up", palette().stamp);
         ui.label(
             RichText::new(sentence(&cb.text))
                 .ty(Type::Body)
                 .strong()
-                .color(PALETTE.ink),
+                .color(palette().ink),
         );
         tally(ui, content, &cb.changes, hidden);
     }
     for e in later {
         ui.add_space(6.0);
         let Some(o) = &e.origin else { continue };
-        kicker(ui, &format!("Follow-up: {}", o.title), PALETTE.stamp);
+        kicker(ui, &format!("Follow-up: {}", o.title), palette().stamp);
         ui.label(
             RichText::new(sentence(&e.text))
                 .ty(Type::Body)
                 .strong()
-                .color(PALETTE.ink),
+                .color(palette().ink),
         );
         ui.label(
             RichText::new(format!(
@@ -441,13 +441,13 @@ fn follow_ups(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
             ))
             .ty(Type::Caption)
             .italics()
-            .color(PALETTE.ink_faded),
+            .color(palette().ink_faded),
         );
         tally(ui, content, &e.changes, hidden);
     }
     if !other.is_empty() {
         ui.add_space(6.0);
-        kicker(ui, "In brief", PALETTE.ink);
+        kicker(ui, "In brief", palette().ink);
         for e in other {
             ui.label(RichText::new(format!("• {}", e.text)).ty(Type::Small));
             tally(ui, content, &e.changes, hidden);
@@ -470,7 +470,7 @@ fn cabinet_column(
     ui.add_space(12.0);
     rule(ui, true);
     ui.add_space(4.0);
-    kicker(ui, "Cabinet corridors", PALETTE.ink);
+    kicker(ui, "Cabinet corridors", palette().ink);
     for c in &r.cabinet {
         let (mut name, role) = advisor_name(game, &c.advisor);
         // A resigning minister may already have been replaced.
@@ -491,11 +491,11 @@ fn cabinet_column(
             }
         };
         let (verb, color) = if c.resigned {
-            ("has resigned".to_string(), PALETTE.ink_bad)
+            ("has resigned".to_string(), palette().ink_bad)
         } else if c.delta >= 0 {
             (
                 format!("felt heard ({} confidence)", delta_text(c.delta, hidden)),
-                PALETTE.ink_good,
+                palette().ink_good,
             )
         } else if c.delta == -content.world.cabinet.sidelined {
             (
@@ -503,7 +503,7 @@ fn cabinet_column(
                     "was passed over ({} confidence)",
                     delta_text(c.delta, hidden)
                 ),
-                PALETTE.ink_faded,
+                palette().ink_faded,
             )
         } else {
             (
@@ -511,7 +511,7 @@ fn cabinet_column(
                     "feels overruled ({} confidence)",
                     delta_text(c.delta, hidden)
                 ),
-                PALETTE.ink_bad,
+                palette().ink_bad,
             )
         };
         ui.horizontal(|ui| {
@@ -521,7 +521,7 @@ fn cabinet_column(
     }
     for ap in &r.appointments {
         ui.add_space(8.0);
-        kicker(ui, &format!("New {}", ap.role), PALETTE.stamp);
+        kicker(ui, &format!("New {}", ap.role), palette().stamp);
         ui.horizontal(|ui| {
             portraits.show(ui, &game.portrait_id(&ap.advisor), &ap.name, 48.0, false);
             ui.vertical(|ui| {
@@ -529,7 +529,7 @@ fn cabinet_column(
                     RichText::new(&ap.name)
                         .ty(Type::Label)
                         .strong()
-                        .color(PALETTE.ink),
+                        .color(palette().ink),
                 );
                 ui.label(RichText::new(&ap.bio).italics());
                 ui.label(
@@ -538,7 +538,7 @@ fn cabinet_column(
                         ap.replaces
                     ))
                     .small()
-                    .color(PALETTE.ink_faded),
+                    .color(palette().ink_faded),
                 );
             });
         });
@@ -550,16 +550,16 @@ fn cabinet_column(
 fn election_inset(ui: &mut egui::Ui, game: &Game, el: &sim::game::ElectionResult) {
     let content = &game.content;
     egui::Frame::new()
-        .fill(CARD)
+        .fill(palette().card)
         .inner_margin(14.0)
         .corner_radius(4.0)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.visuals_mut().override_text_color = None;
             let (msg, color) = if el.won {
-                ("RE-ELECTED", GOOD)
+                ("RE-ELECTED", palette().good)
             } else {
-                ("DEFEATED", BAD)
+                ("DEFEATED", palette().bad)
             };
             ui.label(
                 RichText::new(format!(

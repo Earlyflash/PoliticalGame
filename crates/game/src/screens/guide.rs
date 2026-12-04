@@ -3,7 +3,7 @@
 //! page on the title screen. The words live in `content/guide.toml`.
 
 use super::title_scene::{GOLD, PARCHMENT};
-use crate::style::MUTED;
+use crate::style::palette;
 use crate::style::{Type, TypeExt};
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, Align2, Color32, Key, RichText, vec2};
@@ -193,7 +193,7 @@ impl LeaderApp {
                                             self.guide_state.step + 1
                                         ))
                                         .small()
-                                        .color(MUTED),
+                                        .color(palette().muted),
                                     );
                                 },
                             );

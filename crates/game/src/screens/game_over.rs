@@ -1,6 +1,6 @@
 //! The game-over card: how your time in office ended.
 
-use crate::style::{ACCENT, MUTED};
+use crate::style::{ACCENT, palette};
 use crate::style::{Type, TypeExt};
 use crate::widgets::{big_button, card, run_chart, section, when};
 use eframe::egui::{self, RichText};
@@ -60,7 +60,7 @@ pub(crate) fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
                 game.state.turn,
                 game.lean_label()
             ))
-            .color(MUTED),
+            .color(palette().muted),
         );
         for el in &game.state.elections {
             ui.label(
@@ -70,7 +70,7 @@ pub(crate) fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
                     el.share,
                     if el.won { "✔" } else { "✘" }
                 ))
-                .color(MUTED),
+                .color(palette().muted),
             );
         }
         history_books(ui, game);
@@ -123,7 +123,7 @@ fn history_books(ui: &mut egui::Ui, game: &Game) {
         return;
     };
     ui.add_space(6.0);
-    ui.label(RichText::new(&a.byline).italics().color(MUTED));
+    ui.label(RichText::new(&a.byline).italics().color(palette().muted));
     ui.add_space(4.0);
     for p in &a.paragraphs {
         ui.label(RichText::new(p).ty(Type::Small));

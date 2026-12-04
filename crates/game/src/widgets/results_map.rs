@@ -11,7 +11,7 @@
 
 use super::gauges::{arc, on_arc};
 use super::hemicycle::{party_colour, progress};
-use crate::style::{GOOD, MUTED, PALETTE};
+use crate::style::palette;
 use crate::style::{Type, TypeExt};
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use sim::Game;
@@ -96,14 +96,14 @@ fn draw_map(
     let size = Vec2::new(w as f32 * cell, h as f32 * cell);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 3.0, PALETTE.night);
+    painter.rect_filled(rect, 3.0, palette().night);
 
     let region_of = |ch: char| world.regions.iter().position(|r| r.key == ch);
     let fill = |ri: usize| -> Color32 {
         if declared.contains(&ri) {
             party_colour(el.regions[ri].winner())
         } else {
-            PALETTE.wall
+            palette().wall
         }
     };
     let at = |x: usize, y: usize| {
@@ -125,14 +125,14 @@ fn draw_map(
                 painter.rect_stroke(
                     r.shrink(cell * 0.3),
                     0.0,
-                    Stroke::new(1.0, PALETTE.wall_dark),
+                    Stroke::new(1.0, palette().wall_dark),
                     egui::StrokeKind::Inside,
                 );
             }
         }
     }
     // Borders: an edge between two different cells (or land and sea).
-    let border = Stroke::new((cell / 6.0).max(1.0), PALETTE.outline);
+    let border = Stroke::new((cell / 6.0).max(1.0), palette().outline);
     let highlight = Stroke::new((cell / 4.0).max(1.5), Color32::WHITE);
     let key_at = |x: isize, y: isize| -> char {
         if x < 0 || y < 0 {
@@ -224,7 +224,7 @@ fn draw_swingometer(
     }
     painter.add(Shape::line(
         arc(centre, radius, 0.0, 1.0),
-        Stroke::new(2.0, PALETTE.outline),
+        Stroke::new(2.0, palette().outline),
     ));
     // Ticks every 5 points.
     let mut s = -SWING_RANGE;
@@ -235,7 +235,7 @@ fn draw_swingometer(
                 on_arc(centre, radius - band, t),
                 on_arc(centre, radius + 4.0, t),
             ],
-            Stroke::new(if s == 0.0 { 2.5 } else { 1.5 }, PALETTE.outline),
+            Stroke::new(if s == 0.0 { 2.5 } else { 1.5 }, palette().outline),
         );
         if s != 0.0 {
             painter.text(
@@ -243,7 +243,7 @@ fn draw_swingometer(
                 egui::Align2::CENTER_BOTTOM,
                 format!("{s:+.0}"),
                 Type::Caption.font(),
-                MUTED,
+                palette().muted,
             );
         }
         s += 5.0;
@@ -254,14 +254,14 @@ fn draw_swingometer(
     let reading = (swing * shown + wobble).clamp(-SWING_RANGE, SWING_RANGE);
     let t = 0.5 + reading / (2.0 * SWING_RANGE);
     let tip = on_arc(centre, radius - 4.0, t);
-    painter.line_segment([centre, tip], Stroke::new(4.0, PALETTE.outline));
-    painter.line_segment([centre, tip], Stroke::new(2.0, PALETTE.parchment));
-    painter.circle_filled(centre, 6.0, PALETTE.gold);
-    painter.circle_stroke(centre, 6.0, Stroke::new(1.5, PALETTE.outline));
+    painter.line_segment([centre, tip], Stroke::new(4.0, palette().outline));
+    painter.line_segment([centre, tip], Stroke::new(2.0, palette().parchment));
+    painter.circle_filled(centre, 6.0, palette().gold);
+    painter.circle_stroke(centre, 6.0, Stroke::new(1.5, palette().outline));
 
     ui.label(
         RichText::new("Swing since the last vote")
-            .color(MUTED)
+            .color(palette().muted)
             .ty(Type::Caption),
     );
     let party = &game.content.world.election.party;
@@ -274,9 +274,9 @@ fn draw_swingometer(
         RichText::new(text)
             .strong()
             .color(if shown >= 1.0 && swing >= 0.0 {
-                GOOD
+                palette().good
             } else {
-                PALETTE.text
+                palette().text
             }),
     );
     ui.label(
@@ -285,7 +285,7 @@ fn draw_swingometer(
             since(game, el),
             count.yours().votes
         ))
-        .color(MUTED)
+        .color(palette().muted)
         .ty(Type::Caption),
     );
     resp.clicked()
@@ -297,7 +297,7 @@ fn tally(ui: &mut egui::Ui, game: &Game, el: &ElectionResult, count: &Count, dec
     let counted: f32 = declared.iter().map(|&i| el.regions[i].size).sum();
     ui.label(
         RichText::new(format!("{counted:.0}% of the vote counted"))
-            .color(MUTED)
+            .color(palette().muted)
             .ty(Type::Caption),
     );
     for &i in declared.iter().rev() {
@@ -310,7 +310,7 @@ fn tally(ui: &mut egui::Ui, game: &Game, el: &ElectionResult, count: &Count, dec
             ui.label(
                 RichText::new(format!("{}: {}", defs[i].name, party_name(game, p)))
                     .ty(Type::Small)
-                    .color(if ours { GOOD } else { PALETTE.text }),
+                    .color(if ours { palette().good } else { palette().text }),
             );
         });
     }

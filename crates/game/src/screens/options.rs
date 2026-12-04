@@ -1,4 +1,5 @@
-//! The options screen: video, audio and gameplay settings on three tabs.
+//! The options screen: video, audio, gameplay and accessibility settings on
+//! four tabs.
 //!
 //! Opened from the title menu and from the pause menu. Every change applies
 //! at once and is saved to `settings.toml` (see `crate::settings`), so it
@@ -10,14 +11,14 @@
 
 use crate::LeaderApp;
 use crate::settings::{RESOLUTIONS, UI_SCALES, WindowMode, step};
-use crate::style::{MUTED, PALETTE};
+use crate::style::{Colours, Palette, palette, set_colours};
 use crate::style::{Type, TypeExt};
 use eframe::egui::{self, Align2, Color32, Key, Pos2, Rect, Sense, Vec2, pos2, vec2};
 
-const GOLD: Color32 = PALETTE.gold;
-const PARCHMENT: Color32 = PALETTE.parchment;
-const NIGHT: Color32 = PALETTE.night;
-const PLUM: Color32 = PALETTE.plum;
+const GOLD: Color32 = Palette::STANDARD.gold;
+const PARCHMENT: Color32 = Palette::STANDARD.parchment;
+const NIGHT: Color32 = Palette::STANDARD.night;
+const PLUM: Color32 = Palette::STANDARD.plum;
 const WIDTH: f32 = 460.0;
 const ROW: f32 = 36.0;
 /// Width of the value area on the right of a row.
@@ -30,16 +31,18 @@ pub(crate) enum Tab {
     Video,
     Audio,
     Gameplay,
+    Access,
 }
 
 impl Tab {
-    const ALL: [Tab; 3] = [Tab::Video, Tab::Audio, Tab::Gameplay];
+    const ALL: [Tab; 4] = [Tab::Video, Tab::Audio, Tab::Gameplay, Tab::Access];
 
     fn label(self) -> &'static str {
         match self {
             Tab::Video => "Video",
             Tab::Audio => "Audio",
             Tab::Gameplay => "Gameplay",
+            Tab::Access => "Access",
         }
     }
 
@@ -60,6 +63,7 @@ impl Tab {
                 Row::Classic,
                 Row::Timers,
             ],
+            Tab::Access => &[Row::Colours, Row::ReducedMotion, Row::UiScale, Row::Timers],
         }
     }
 
@@ -68,6 +72,7 @@ impl Tab {
             Tab::Video => "Saved as you change them. VSync applies on restart.",
             Tab::Audio => "There is no sound yet: these levels wait for it.",
             Tab::Gameplay => "Saved as you change them.",
+            Tab::Access => "Colour is never the only sign: arrows and words show it too.",
         }
     }
 }
@@ -96,6 +101,8 @@ enum Row {
     Chronicle,
     Classic,
     Timers,
+    Colours,
+    ReducedMotion,
 }
 
 impl Row {
@@ -115,6 +122,8 @@ impl Row {
             Row::Chronicle => "Chronicle",
             Row::Classic => "Classic layout",
             Row::Timers => "Countdown timers",
+            Row::Colours => "Colours",
+            Row::ReducedMotion => "Reduced motion",
         }
     }
 }
@@ -232,7 +241,7 @@ impl LeaderApp {
                     ui.label(
                         egui::RichText::new(self.options.tab.note())
                             .ty(Type::Caption)
-                            .color(MUTED),
+                            .color(palette().muted),
                     );
                 });
                 ui.add_space(10.0);
@@ -248,7 +257,7 @@ impl LeaderApp {
                     ui.label(
                         egui::RichText::new("Arrows to change · Esc to go back")
                             .ty(Type::Caption)
-                            .color(MUTED),
+                            .color(palette().muted),
                     );
                 });
             });
@@ -283,6 +292,8 @@ impl LeaderApp {
             Row::Chronicle => Value::Toggle(v.chronicle),
             Row::Classic => Value::Toggle(v.classic),
             Row::Timers => Value::Toggle(!v.no_timers),
+            Row::Colours => Value::Choice(s.colours.label().into()),
+            Row::ReducedMotion => Value::Toggle(v.reduced_motion),
         }
     }
 
@@ -327,6 +338,14 @@ impl LeaderApp {
             Row::Chronicle => self.view.chronicle = !self.view.chronicle,
             Row::Classic => self.view.classic = !self.view.classic,
             Row::Timers => self.view.no_timers = !self.view.no_timers,
+            Row::Colours => {
+                s.colours = cycle(&Colours::ALL, s.colours, up, wrap);
+                set_colours(ctx, s.colours);
+            }
+            Row::ReducedMotion => {
+                self.view.reduced_motion = !self.view.reduced_motion;
+                crate::widgets::set_reduced_motion(ctx, self.view.reduced_motion);
+            }
         }
         self.store_settings();
     }
@@ -439,7 +458,7 @@ fn tab_button(p: &egui::Painter, r: Rect, text: &str, current: bool, lit: bool) 
         (true, true) => (Color32::from_rgb(58, 34, 80), GOLD, GOLD),
         (true, false) => (Color32::from_rgb(58, 34, 80), GOLD, PARCHMENT),
         (false, true) => (PLUM, GOLD, GOLD),
-        (false, false) => (PLUM, Color32::from_rgb(74, 34, 87), MUTED),
+        (false, false) => (PLUM, Color32::from_rgb(74, 34, 87), palette().muted),
     };
     p.rect_filled(
         r.translate(vec2(3.0, 3.0)),
@@ -478,7 +497,7 @@ fn option_row(
         (PLUM, Color32::from_rgb(74, 34, 87))
     };
     let ink = match (enabled, on) {
-        (false, _) => MUTED,
+        (false, _) => palette().muted,
         (true, true) => GOLD,
         (true, false) => PARCHMENT,
     };
@@ -509,9 +528,9 @@ fn option_row(
     match value {
         Value::Toggle(v) => {
             let (word, col) = if *v {
-                ("ON", PALETTE.good)
+                ("ON", palette().good)
             } else {
-                ("OFF", MUTED)
+                ("OFF", palette().muted)
             };
             p.text(
                 pos2(area.right(), area.center().y),
@@ -522,7 +541,7 @@ fn option_row(
             );
         }
         Value::Choice(s) => {
-            let arrows = if enabled && on { GOLD } else { MUTED };
+            let arrows = if enabled && on { GOLD } else { palette().muted };
             p.text(
                 pos2(area.left(), area.center().y),
                 Align2::LEFT_CENTER,
@@ -542,7 +561,7 @@ fn option_row(
                 Align2::CENTER_CENTER,
                 s,
                 Type::Label.font(),
-                if enabled { PARCHMENT } else { MUTED },
+                if enabled { PARCHMENT } else { palette().muted },
             );
         }
         Value::Level(level) => {

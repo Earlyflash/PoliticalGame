@@ -18,7 +18,7 @@ mod street;
 mod swingometer;
 
 pub(crate) use dilemma::{Decision, dilemma_card, select_option};
-pub(crate) use hemicycle::fix_seat_progress;
+pub(crate) use hemicycle::{fix_seat_progress, set_reduced_motion};
 pub(crate) use log::{log_panel, notebook_frame};
 pub(crate) use meters::meters_panel;
 pub(crate) use polls::polls_section;
@@ -27,7 +27,7 @@ pub(crate) use report::report_card;
 pub(crate) use run_chart::run_chart;
 pub(crate) use swingometer::{Outlook, swingometer};
 
-use crate::style::{ACCENT, BAD, CARD, GOOD, MUTED};
+use crate::style::{ACCENT, palette};
 use crate::style::{Type, TypeExt};
 use eframe::egui::{self, RichText, Vec2};
 use sim::MeterDef;
@@ -35,7 +35,7 @@ use sim::content::{Effects, MeterRef, band_index};
 use sim::{Content, Game};
 
 pub(crate) fn section(ui: &mut egui::Ui, title: &str) {
-    ui.label(RichText::new(title).color(MUTED).strong());
+    ui.label(RichText::new(title).color(palette().muted).strong());
     ui.add_space(4.0);
 }
 
@@ -69,6 +69,9 @@ pub(crate) struct View {
     pub paused: bool,
     /// Skip arrival animations (set for `--screenshot`).
     pub still: bool,
+    /// The player asked for reduced motion (#63): no spinning papers,
+    /// fades or seat count, and a still title scene.
+    pub reduced_motion: bool,
 }
 
 /// A meter reduced to a word: which of `count` bands it is in (0 = worst).
@@ -126,9 +129,9 @@ fn meter_reading(
     match band {
         Some(b) => {
             let color = if b.index == 0 {
-                BAD
+                palette().bad
             } else if b.index + 1 == b.count {
-                GOOD
+                palette().good
             } else {
                 ACCENT
             };
@@ -138,9 +141,9 @@ fn meter_reading(
         None => {
             let danger = in_danger(value, fail);
             let color = if danger {
-                BAD
+                palette().bad
             } else if value >= 60 {
-                GOOD
+                palette().good
             } else {
                 ACCENT
             };
@@ -261,7 +264,7 @@ pub(crate) fn card_sized(
     let width = ui.available_width().min(max_width);
     ui.vertical_centered(|ui| {
         egui::Frame::new()
-            .fill(CARD)
+            .fill(palette().card)
             .inner_margin(margin)
             .corner_radius(10.0)
             .show(ui, |ui| {

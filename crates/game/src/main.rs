@@ -21,7 +21,7 @@ use settings::{Settings, WindowMode};
 use sim::{Content, Game, TurnReport};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-use style::{BAD, setup_style};
+use style::{palette, setup_style};
 use widgets::View;
 
 /// Command-line options. Mostly for automation: `--screenshot` lets agents
@@ -56,6 +56,11 @@ struct Args {
     classic: bool,
     /// Turn off the countdown on breaking-news dilemmas.
     no_timers: bool,
+    /// `--colours colourblind|high-contrast|standard`: the palette for this
+    /// run, whatever the settings say.
+    colours: Option<style::Colours>,
+    /// Less animation for this run.
+    reduced_motion: bool,
     /// Start new games in this scenario (an id from content/scenarios).
     scenario: Option<String>,
     /// Open on the "Choose your start" screen (for screenshots).
@@ -111,6 +116,10 @@ impl Args {
                 "--chronicle" => a.chronicle = true,
                 "--classic" => a.classic = true,
                 "--no-timers" => a.no_timers = true,
+                "--colours" | "--colors" => {
+                    a.colours = it.next().and_then(|v| style::Colours::parse(&v));
+                }
+                "--reduced-motion" => a.reduced_motion = true,
                 "--phone" => a.phone = true,
                 "--tray" => a.tray = true,
                 "--sleep" => a.sleep = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
@@ -243,6 +252,11 @@ impl LeaderApp {
         if let Some(z) = args.ui_scale.filter(|z| *z > 0.0) {
             settings.ui_scale = (z * 100.0).round() as u32;
         }
+        if let Some(c) = args.colours {
+            settings.colours = c;
+        }
+        settings.reduced_motion |= args.reduced_motion;
+        style::set_colours(&cc.egui_ctx, settings.colours);
         let mut app = Self::load(args.clone());
         app.args = args;
         let s = &settings;
@@ -256,7 +270,9 @@ impl LeaderApp {
             no_timers: app.args.no_timers || !s.timers,
             paused: false,
             still: app.args.screenshot.is_some(),
+            reduced_motion: s.reduced_motion,
         };
+        widgets::set_reduced_motion(&cc.egui_ctx, s.reduced_motion);
         if let Some(seed) = app.args.seed {
             app.seed = seed;
         }
@@ -320,6 +336,7 @@ impl LeaderApp {
         s.chronicle = self.view.chronicle;
         s.classic = self.view.classic;
         s.timers = !self.view.no_timers;
+        s.reduced_motion = self.view.reduced_motion;
         if let Some(dir) = settings::settings_dir(self.args.automated()) {
             s.save_to(&dir);
         }
@@ -445,7 +462,7 @@ impl eframe::App for LeaderApp {
             Screen::Error(e) => {
                 let e = e.clone();
                 egui::CentralPanel::default().show(ui, |ui| {
-                    ui.heading(RichText::new("Failed to load game content").color(BAD));
+                    ui.heading(RichText::new("Failed to load game content").color(palette().bad));
                     ui.label(e);
                 });
             }

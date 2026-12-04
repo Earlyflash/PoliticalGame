@@ -2,7 +2,7 @@
 
 use super::gauges::{GAUGE, gauge};
 use super::{Band, in_danger, meter_bar, meter_tip, section, short_role};
-use crate::style::{BAD, MUTED};
+use crate::style::palette;
 use eframe::egui::{self, RichText};
 use sim::Game;
 use sim::content::{CABINET_BANDS, FACTION_BANDS, STAT_BANDS, band_index};
@@ -135,7 +135,7 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, classic
                     ui.label(
                         RichText::new(format!("{} — resigned", game.minister_name(&a.id)))
                             .strikethrough()
-                            .color(MUTED),
+                            .color(palette().muted),
                     );
                     ui.add_space(4.0);
                 }
@@ -158,14 +158,14 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, classic
             ))
             .small()
             .color(if game.state.resigned.is_empty() {
-                MUTED
+                palette().muted
             } else {
-                BAD
+                palette().bad
             }),
         );
         if !game.state.history.is_empty() {
             ui.add_space(8.0);
-            ui.label(RichText::new(format!("Seen as: {}", game.lean_label())).color(MUTED))
+            ui.label(RichText::new(format!("Seen as: {}", game.lean_label())).color(palette().muted))
                 .on_hover_text(
                     "How commentators read your decisions so far. The press is not neutral about it.",
                 );
@@ -177,7 +177,7 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, classic
 /// A section heading that opens and closes (closed at first). Returns
 /// whether it is open.
 fn collapsible(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) -> bool {
-    egui::CollapsingHeader::new(RichText::new(title).color(MUTED).strong())
+    egui::CollapsingHeader::new(RichText::new(title).color(palette().muted).strong())
         .default_open(false)
         .show(ui, add)
         .body_returned

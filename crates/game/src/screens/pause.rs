@@ -5,15 +5,15 @@
 //! The game autosaves after every decision, so "Save game" is reassurance
 //! rather than a necessity.
 
-use crate::style::{MUTED, PALETTE};
+use crate::style::{Palette, palette};
 use crate::style::{Type, TypeExt};
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, Align2, Color32, Key, Modifiers, Sense, Vec2, pos2, vec2};
 
-const GOLD: Color32 = PALETTE.gold;
-const PARCHMENT: Color32 = PALETTE.parchment;
-const NIGHT: Color32 = PALETTE.night;
-const PLUM: Color32 = PALETTE.plum;
+const GOLD: Color32 = Palette::STANDARD.gold;
+const PARCHMENT: Color32 = Palette::STANDARD.parchment;
+const NIGHT: Color32 = Palette::STANDARD.night;
+const PLUM: Color32 = Palette::STANDARD.plum;
 const WIDTH: f32 = 340.0;
 
 /// Pause-menu state. Closed by default.
@@ -165,7 +165,11 @@ impl LeaderApp {
                             .color(GOLD),
                     );
                     ui.add_space(4.0);
-                    ui.label(egui::RichText::new(blurb).ty(Type::Small).color(MUTED));
+                    ui.label(
+                        egui::RichText::new(blurb)
+                            .ty(Type::Small)
+                            .color(palette().muted),
+                    );
                 });
                 ui.add_space(14.0);
                 for (n, item) in list.iter().enumerate() {
@@ -189,7 +193,7 @@ impl LeaderApp {
                     ui.label(
                         egui::RichText::new("Esc to go back · Enter to choose")
                             .ty(Type::Caption)
-                            .color(MUTED),
+                            .color(palette().muted),
                     );
                 });
             });
