@@ -4,6 +4,7 @@
 //! paper slip in it; the one you pick gets a red rubber stamp.
 
 use super::cabinet::{Line, cabinet_room};
+use super::frame::{self, Kind, Pixel};
 use super::{View, advisor_name, changes_row_in};
 use crate::keys::Keys;
 use crate::portraits::Portraits;
@@ -287,24 +288,23 @@ fn option_row(
 ) -> bool {
     let content = &game.content;
     let stroke = if selected {
-        Stroke::new(2.0, palette().stamp)
+        palette().stamp
     } else {
-        Stroke::new(1.0, palette().manila_dark)
+        palette().outline
     };
     let paper = if selected {
         palette().parchment
     } else {
         palette().parchment.gamma_multiply(0.9)
     };
-    let frame = egui::Frame::new()
+    let frame = Pixel::new(Kind::Paper)
         .fill(paper)
-        .stroke(stroke)
-        .corner_radius(2.0)
-        .inner_margin(egui::Margin {
-            left: STUB as i8 + 10,
-            right: 12,
-            top: 8,
-            bottom: 8,
+        .outline(stroke)
+        .margin(egui::Margin {
+            left: STUB as i8 + 8,
+            right: 10,
+            top: 6,
+            bottom: 6,
         })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -440,12 +440,12 @@ fn folder(ui: &mut egui::Ui, max_width: f32, tab: &str, add: impl FnOnce(&mut eg
                 bottom: EDGE,
             })
             .show(ui, |ui| {
-                egui::Frame::new()
+                Pixel::new(Kind::Panel)
                     .fill(palette().card)
-                    .inner_margin(SHEET_MARGIN)
-                    .corner_radius(3.0)
+                    .margin(SHEET_MARGIN as i8 - frame::EDGE as i8)
+                    .flat()
                     .show(ui, |ui| {
-                        let inner = width - 2.0 * (EDGE as f32 + SHEET_MARGIN);
+                        let inner = width - 2.0 * (EDGE as f32 + SHEET_MARGIN + frame::EDGE);
                         ui.set_width(inner.max(0.0));
                         ui.with_layout(egui::Layout::top_down(egui::Align::Min), add);
                     });
@@ -459,21 +459,18 @@ fn folder(ui: &mut egui::Ui, max_width: f32, tab: &str, add: impl FnOnce(&mut eg
             Vec2::new(galley.size().x + 28.0, TAB_H + 6.0),
         );
         let body = Rect::from_min_max(outer.min + Vec2::new(0.0, TAB_H), outer.max);
-        let edge = Stroke::new(1.5, palette().manila_dark);
-        let mut shapes = vec![
-            Shape::rect_filled(tab_rect, 4.0, palette().manila),
-            Shape::rect_stroke(tab_rect, 4.0, edge, egui::StrokeKind::Inside),
-            Shape::rect_filled(body, 6.0, palette().manila),
-            Shape::rect_stroke(body, 6.0, edge, egui::StrokeKind::Inside),
-        ];
-        // Cover the tab's bottom edge where it joins the folder.
+        let paper = Pixel::new(Kind::Paper);
+        let mut shapes = paper.flat().shapes(tab_rect);
+        shapes.extend(paper.shapes(body));
+        // Open the folder's top edge where the tab joins it.
+        let join = 2.0 * frame::EDGE;
         shapes.push(Shape::rect_filled(
             Rect::from_min_max(
-                Pos2::new(tab_rect.min.x + 1.5, body.min.y - 1.0),
-                Pos2::new(tab_rect.max.x - 1.5, body.min.y + 2.0),
+                Pos2::new(tab_rect.min.x + join, body.min.y - 1.0),
+                Pos2::new(tab_rect.max.x - join, body.min.y + join),
             ),
             0.0,
-            palette().manila,
+            paper.fill,
         ));
         let label = tab_rect.min + Vec2::new(14.0, (TAB_H - galley.size().y) / 2.0 + 1.0);
         shapes.push(Shape::galley(label, galley, palette().ink));

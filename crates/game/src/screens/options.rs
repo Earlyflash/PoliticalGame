@@ -13,6 +13,7 @@ use crate::LeaderApp;
 use crate::settings::{RESOLUTIONS, UI_SCALES, WindowMode, step};
 use crate::style::{Colours, Palette, palette, set_colours};
 use crate::style::{Type, TypeExt};
+use crate::widgets::{Kind, Pixel, plaque};
 use eframe::egui::{self, Align2, Color32, Key, Pos2, Rect, Sense, Vec2, pos2, vec2};
 
 const GOLD: Color32 = Palette::STANDARD.gold;
@@ -183,21 +184,15 @@ impl LeaderApp {
             }
         });
 
-        let frame = egui::Frame::new()
-            .fill(NIGHT)
-            .stroke(egui::Stroke::new(2.0, GOLD))
-            .inner_margin(egui::Margin::same(22));
-        egui::Modal::new(egui::Id::unique("options-window"))
+        let px = Pixel::new(Kind::Panel).fill(NIGHT).margin(20);
+        let frame = px.frame();
+        let modal = egui::Modal::new(egui::Id::unique("options-window"))
             .backdrop_color(Color32::from_black_alpha(170))
             .frame(frame)
             .show(ctx, |ui| {
                 ui.set_width(WIDTH);
                 ui.vertical_centered(|ui| {
-                    ui.label(
-                        egui::RichText::new("OPTIONS")
-                            .font(Type::Heading.font())
-                            .color(GOLD),
-                    );
+                    plaque(ui, "OPTIONS");
                 });
                 ui.add_space(12.0);
 
@@ -261,6 +256,7 @@ impl LeaderApp {
                     );
                 });
             });
+        px.bevel_on(ctx, &modal.response);
 
         if let Some(tab) = tab_to {
             self.options.tab = tab;

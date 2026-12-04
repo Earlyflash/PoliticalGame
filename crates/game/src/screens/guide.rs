@@ -5,6 +5,7 @@
 use super::title_scene::{GOLD, PARCHMENT};
 use crate::style::palette;
 use crate::style::{Type, TypeExt};
+use crate::widgets::{Kind, Pixel};
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, Align2, Color32, Key, RichText, vec2};
 use serde::Deserialize;
@@ -165,16 +166,9 @@ impl LeaderApp {
             .pivot(pivot)
             .fixed_pos(pos)
             .show(ctx, |ui| {
-                egui::Frame::new()
+                Pixel::new(Kind::Panel)
                     .fill(Color32::from_rgba_unmultiplied(20, 15, 38, 240))
-                    .stroke(egui::Stroke::new(2.0, GOLD))
-                    .inner_margin(14.0)
-                    .shadow(egui::Shadow {
-                        offset: [5, 5],
-                        blur: 0,
-                        spread: 0,
-                        color: Color32::from_black_alpha(140),
-                    })
+                    .margin(12)
                     .show(ui, |ui| {
                         ui.set_width(300.0);
                         ui.horizontal(|ui| {

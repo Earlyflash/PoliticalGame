@@ -9,6 +9,7 @@
 //! Under the lead, two rival papers give their own headline on it (see
 //! `sim::press`): friendly, neutral or harsh by their slant and the Press.
 
+use super::frame::EDGE;
 use super::{CARD_WIDTH, advisor_name, big_button, delta_text};
 use crate::portraits::Portraits;
 use crate::style::palette;
@@ -65,13 +66,11 @@ fn newspaper(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     const MARGIN: f32 = 26.0;
     let width = ui.available_width().min(CARD_WIDTH);
     ui.vertical_centered(|ui| {
-        egui::Frame::new()
+        super::Pixel::new(super::Kind::Paper)
             .fill(palette().newsprint)
-            .stroke(Stroke::new(1.0, palette().ink_faded))
-            .inner_margin(MARGIN)
-            .corner_radius(2.0)
+            .margin(MARGIN as i8 - EDGE as i8)
             .show(ui, |ui| {
-                ui.set_width((width - 2.0 * MARGIN).max(0.0));
+                ui.set_width((width - 2.0 * MARGIN - 2.0 * EDGE).max(0.0));
                 ui.visuals_mut().override_text_color = Some(palette().ink);
                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), add);
             });
@@ -549,10 +548,10 @@ fn cabinet_column(
 /// and the chamber, on the game's dark card so the seat colours read.
 fn election_inset(ui: &mut egui::Ui, game: &Game, el: &sim::game::ElectionResult) {
     let content = &game.content;
-    egui::Frame::new()
+    super::Pixel::new(super::Kind::Panel)
         .fill(palette().card)
-        .inner_margin(14.0)
-        .corner_radius(4.0)
+        .margin(12)
+        .flat()
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.visuals_mut().override_text_color = None;

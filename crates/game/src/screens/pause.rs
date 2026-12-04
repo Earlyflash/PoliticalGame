@@ -7,6 +7,7 @@
 
 use crate::style::{Palette, palette};
 use crate::style::{Type, TypeExt};
+use crate::widgets::{Kind, Pixel, plaque};
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, Align2, Color32, Key, Modifiers, Sense, Vec2, pos2, vec2};
 
@@ -149,21 +150,15 @@ impl LeaderApp {
         });
 
         let (title, blurb) = self.pause_heading();
-        let frame = egui::Frame::new()
-            .fill(NIGHT)
-            .stroke(egui::Stroke::new(2.0, GOLD))
-            .inner_margin(egui::Margin::same(22));
-        egui::Modal::new(egui::Id::unique("pause-menu"))
+        let px = Pixel::new(Kind::Panel).fill(NIGHT).margin(20);
+        let frame = px.frame();
+        let modal = egui::Modal::new(egui::Id::unique("pause-menu"))
             .backdrop_color(Color32::from_black_alpha(170))
             .frame(frame)
             .show(&ctx, |ui| {
                 ui.set_width(WIDTH);
                 ui.vertical_centered(|ui| {
-                    ui.label(
-                        egui::RichText::new(title)
-                            .font(Type::Heading.font())
-                            .color(GOLD),
-                    );
+                    plaque(ui, title);
                     ui.add_space(4.0);
                     ui.label(
                         egui::RichText::new(blurb)
@@ -197,6 +192,7 @@ impl LeaderApp {
                     );
                 });
             });
+        px.bevel_on(&ctx, &modal.response);
 
         if let Some(item) = chosen {
             self.pause_choose(&ctx, item);

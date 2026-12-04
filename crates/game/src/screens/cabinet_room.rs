@@ -11,7 +11,8 @@ use crate::assets;
 use crate::portraits::{NATIVE, Portraits};
 use crate::style::palette;
 use crate::style::{Type, TypeExt};
-use eframe::egui::{self, Color32, Rect, RichText, Shape, Stroke, pos2, vec2};
+use crate::widgets::frame::{self, Kind, Pixel};
+use eframe::egui::{self, Color32, Rect, RichText, pos2, vec2};
 use sim::rng::Rng;
 
 const TITLE: &str = "The Docks Fall Silent";
@@ -684,27 +685,29 @@ fn bubble(p: &egui::Painter, s: &Said, name: &str, x: f32, w: f32, top: f32, bot
     let body = p.layout(s.text.clone(), size.font(), ink, w - 2.0 * pad);
     let h = (head.size().y + body.size().y + 2.0 * pad + 4.0).min(bottom - top - 12.0);
     let rect = Rect::from_min_size(pos2(x - w / 2.0, bottom - 12.0 - h), vec2(w, h));
-    let border = if s.strong { 4.0 } else { 2.0 };
     let edge = if s.cut {
         palette().muted
     } else {
         palette().outline
     };
-    p.add(Shape::convex_polygon(
-        vec![
-            pos2(x - 10.0, rect.bottom() - 1.0),
-            pos2(x + 10.0, rect.bottom() - 1.0),
-            pos2(x, bottom),
-        ],
-        palette().bubble,
-        Stroke::new(2.0, edge),
-    ));
-    p.rect_filled(rect, 8.0, palette().bubble);
-    p.rect_stroke(
-        rect,
-        8.0,
-        Stroke::new(border, edge),
-        egui::StrokeKind::Inside,
+    let bubble = Pixel::new(Kind::Bubble).outline(edge);
+    bubble.paint(p, rect);
+    if s.strong {
+        // A backed line gets a second, gold ring inside its outline.
+        p.rect_stroke(
+            rect.shrink(frame::EDGE * 2.0),
+            0.0,
+            egui::Stroke::new(frame::EDGE, palette().accent),
+            egui::StrokeKind::Inside,
+        );
+    }
+    frame::tail(
+        p,
+        pos2(x, rect.bottom()),
+        pos2(x, bottom),
+        10.0,
+        bubble.fill,
+        edge,
     );
     p.galley(rect.min + vec2(pad, pad), head.clone(), palette().accent);
     let at = rect.min + vec2(pad, pad + head.size().y + 4.0);

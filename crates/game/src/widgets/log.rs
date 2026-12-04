@@ -15,8 +15,10 @@ const MARGIN: f32 = 30.0;
 
 /// The panel's frame: the notebook's paper, with room for the binding.
 pub(crate) fn notebook_frame() -> egui::Frame {
-    egui::Frame::new()
+    super::Pixel::new(super::Kind::Paper)
         .fill(palette().parchment)
+        .flat()
+        .frame()
         .inner_margin(egui::Margin {
             left: MARGIN as i8 + 8,
             right: 10,
