@@ -5,6 +5,7 @@
 //! their mood, from a heart to a thundercloud. Presentation only: nothing here touches the
 //! simulation.
 
+use super::frame::{self, Kind, Pixel};
 use super::ministry::{self, ICON};
 use super::mood::{MOOD, mood, mood_tip, paint_mood};
 use crate::assets;
@@ -197,26 +198,10 @@ pub(crate) fn cabinet_room(
     // Tails from each bubble down to its speaker's head, drawn over the
     // bubble's border so the two read as one shape.
     for ((x, line), bubble) in spoken.iter().zip(&bubbles) {
-        let stroke = Stroke::new(2.0, line.color);
         let base = x.clamp(bubble.left() + 14.0, bubble.right() - 14.0);
-        let (left, right) = (
-            pos2(base - 7.0, bubble.bottom()),
-            pos2(base + 7.0, bubble.bottom()),
-        );
         let tip = pos2(*x, heads_top - 4.0);
-        p.add(Shape::convex_polygon(
-            vec![
-                pos2(base - 6.0, bubble.bottom() - 2.0),
-                pos2(base + 6.0, bubble.bottom() - 2.0),
-                right,
-                tip,
-                left,
-            ],
-            palette().bubble,
-            Stroke::NONE,
-        ));
-        p.line_segment([left, tip], stroke);
-        p.line_segment([right, tip], stroke);
+        let fill = palette().bubble;
+        frame::tail(&p, pos2(base, bubble.bottom()), tip, 7.0, fill, line.color);
     }
 
     // The panelled wall behind it all.
@@ -273,10 +258,9 @@ fn bubble(ui: &mut egui::Ui, at: egui::Pos2, bw: f32, line: &Line, visible: bool
         builder = builder.invisible();
     }
     let mut child = ui.new_child(builder);
-    egui::Frame::new()
-        .fill(palette().bubble)
-        .stroke(Stroke::new(2.0, line.color))
-        .inner_margin(egui::Margin::symmetric(PAD, 8))
+    Pixel::new(Kind::Bubble)
+        .outline(line.color)
+        .margin(egui::Margin::symmetric(PAD - frame::EDGE as i8, 6))
         .show(&mut child, |ui| {
             ui.set_width(bw - 2.0 * f32::from(PAD) - 4.0);
             ui.label(RichText::new(&line.header).color(line.color).strong());

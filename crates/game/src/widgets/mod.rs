@@ -3,6 +3,7 @@
 mod breaking;
 mod cabinet;
 mod dilemma;
+pub(crate) mod frame;
 mod gauges;
 mod hemicycle;
 mod log;
@@ -18,6 +19,7 @@ mod street;
 mod swingometer;
 
 pub(crate) use dilemma::{Decision, dilemma_card, select_option};
+pub(crate) use frame::{Kind, Pixel, plaque};
 pub(crate) use hemicycle::{fix_seat_progress, set_reduced_motion};
 pub(crate) use log::{log_panel, notebook_frame};
 pub(crate) use meters::meters_panel;
@@ -263,12 +265,12 @@ pub(crate) fn card_sized(
 ) {
     let width = ui.available_width().min(max_width);
     ui.vertical_centered(|ui| {
-        egui::Frame::new()
+        let m = margin as i8 - frame::EDGE as i8;
+        Pixel::new(Kind::Panel)
             .fill(palette().card)
-            .inner_margin(margin)
-            .corner_radius(10.0)
+            .margin(m)
             .show(ui, |ui| {
-                ui.set_width((width - 2.0 * margin).max(0.0));
+                ui.set_width((width - 2.0 * margin - 2.0 * frame::EDGE).max(0.0));
                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), add);
             });
     });

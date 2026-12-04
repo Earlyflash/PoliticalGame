@@ -7,6 +7,7 @@
 //! The people and their words come from `content/voices.toml`, picked
 //! deterministically by `sim::Game::street_voices`.
 
+use super::{Kind, Pixel};
 use crate::assets;
 use crate::style::palette;
 use crate::style::{Type, TypeExt};
@@ -65,16 +66,15 @@ fn quote_card(ui: &mut egui::Ui, game: &Game, v: &StreetVoice, lead: bool) {
         .meter(v.faction)
         .map_or(v.faction, |m| m.name.as_str());
     let l = v.line;
-    let card = egui::Frame::new()
+    let card = Pixel::new(Kind::Paper)
         .fill(palette().parchment)
-        .stroke(Stroke::new(if lead { 2.5 } else { 1.5 }, color))
-        .inner_margin(egui::Margin {
-            left: 14,
-            right: 12,
-            top: 10,
-            bottom: 10,
+        .outline(color)
+        .margin(egui::Margin {
+            left: 12,
+            right: 10,
+            top: 8,
+            bottom: 8,
         })
-        .corner_radius(3.0)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_top(|ui| {
@@ -115,13 +115,8 @@ fn quote_card(ui: &mut egui::Ui, game: &Game, v: &StreetVoice, lead: bool) {
     // A thick mood bar down the left edge.
     let r = card.response.rect;
     ui.painter().rect_filled(
-        Rect::from_min_size(r.min, Vec2::new(5.0, r.height())),
-        egui::CornerRadius {
-            nw: 3,
-            sw: 3,
-            ne: 0,
-            se: 0,
-        },
+        Rect::from_min_size(r.min, Vec2::new(if lead { 6.0 } else { 5.0 }, r.height())),
+        0.0,
         color,
     );
 }

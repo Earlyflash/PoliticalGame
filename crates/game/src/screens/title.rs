@@ -8,6 +8,7 @@ use crate::LeaderApp;
 use crate::save::SaveSlot;
 use crate::style::palette;
 use crate::style::{Type, pixel_font};
+use crate::widgets::{Kind, Pixel, plaque};
 use eframe::egui::{self, Align2, Color32, FontId, Key, RichText, Sense, Vec2, pos2, vec2};
 use sim::Difficulty;
 use std::time::Duration;
@@ -138,16 +139,9 @@ impl LeaderApp {
                     let top = screen.top() + screen.height() * 0.38;
                     let panel = egui::Rect::from_min_size(pos2(left, top), vec2(width, 10.0));
                     ui.scope_builder(egui::UiBuilder::new().max_rect(panel), |ui| {
-                        egui::Frame::new()
+                        Pixel::new(Kind::Panel)
                             .fill(Color32::from_rgba_unmultiplied(20, 15, 38, 215))
-                            .stroke(egui::Stroke::new(2.0, fade(GOLD, 0.35)))
-                            .inner_margin(16.0)
-                            .shadow(egui::Shadow {
-                                offset: [6, 6],
-                                blur: 0,
-                                spread: 0,
-                                color: Color32::from_rgba_unmultiplied(0, 0, 0, 120),
-                            })
+                            .margin(12)
                             .show(ui, |ui| {
                                 ui.set_width(width - 32.0);
                                 for (n, item) in items.iter().enumerate() {
@@ -276,11 +270,7 @@ impl LeaderApp {
                 ui.scope_builder(egui::UiBuilder::new().max_rect(panel), |ui| {
                     panel_frame().show(ui, |ui| {
                         ui.set_width(width - 40.0);
-                        ui.label(
-                            RichText::new("CHOOSE YOUR START")
-                                .font(Type::Heading.font())
-                                .color(GOLD),
-                        );
+                        plaque(ui, "CHOOSE YOUR START");
                         ui.label(
                             RichText::new(
                                 "How hard should your first term be? This sets the Calder you inherit: \
@@ -329,17 +319,10 @@ impl LeaderApp {
     }
 }
 
-fn panel_frame() -> egui::Frame {
-    egui::Frame::new()
+fn panel_frame() -> Pixel {
+    Pixel::new(Kind::Panel)
         .fill(Color32::from_rgba_unmultiplied(20, 15, 38, 230))
-        .stroke(egui::Stroke::new(2.0, fade(GOLD, 0.35)))
-        .inner_margin(20.0)
-        .shadow(egui::Shadow {
-            offset: [6, 6],
-            blur: 0,
-            spread: 0,
-            color: Color32::from_rgba_unmultiplied(0, 0, 0, 120),
-        })
+        .margin(16)
 }
 
 /// One starting scenario: its name, a difficulty badge ("Hard" with three
