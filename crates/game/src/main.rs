@@ -88,6 +88,9 @@ struct Args {
     /// Show this much of election night's seat count (0 to 1) instead of
     /// animating it. `--screenshot` defaults to the full count.
     seats: Option<f32>,
+    /// Go on from an election turn's paper to election night (with
+    /// `--autoplay` and `--report`), for screenshots.
+    election_night: bool,
     /// Play the cabinet-room prototype instead of the game.
     cabinet_room: bool,
     /// Fast-forward the cabinet-room scene by this many seconds.
@@ -120,6 +123,7 @@ impl Args {
                     a.colours = it.next().and_then(|v| style::Colours::parse(&v));
                 }
                 "--reduced-motion" => a.reduced_motion = true,
+                "--election-night" => a.election_night = true,
                 "--phone" => a.phone = true,
                 "--tray" => a.tray = true,
                 "--sleep" => a.sleep = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
@@ -212,6 +216,8 @@ enum Screen {
     Playing,
     /// Showing the consequences of the last choice.
     Report(Box<TurnReport>),
+    /// Election night, full screen, after the term's last paper (#171).
+    Election,
     Over,
     Error(String),
 }
@@ -297,6 +303,12 @@ impl LeaderApp {
             }
             app.autoplay();
             app.autosave();
+        }
+        if app.args.election_night
+            && let Screen::Report(r) = &app.screen
+            && r.election.as_ref().is_some_and(|e| e.count.is_some())
+        {
+            app.screen = Screen::Election;
         }
         let seats = app.args.seats.or(app.args.screenshot.as_ref().map(|_| 1.0));
         if let Some(p) = seats {

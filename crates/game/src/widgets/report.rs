@@ -37,7 +37,11 @@ pub(crate) fn report_card(
         masthead(ui, game, r);
         lead_story(ui, game, r, hidden);
         morning_papers(ui, r);
-        if let Some(el) = &r.election {
+        if let Some(el) = &r.election
+            && el.count.is_none()
+        {
+            // Old saves only: everything else gets election night after
+            // the paper, full screen.
             ui.add_space(12.0);
             election_inset(ui, game, el);
         }
@@ -45,7 +49,9 @@ pub(crate) fn report_card(
         follow_ups(ui, game, r, hidden);
         cabinet_column(ui, game, portraits, r, hidden);
         ui.add_space(18.0);
-        let label = if r.ending.is_some() {
+        let label = if r.election.as_ref().is_some_and(|e| e.count.is_some()) {
+            "To election night (Enter)"
+        } else if r.ending.is_some() {
             "The verdict (Enter)"
         } else {
             "Continue (Enter)"
@@ -544,8 +550,8 @@ fn cabinet_column(
     }
 }
 
-/// Election night as a television graphic set into the page: the result
-/// and the chamber, on the game's dark card so the seat colours read.
+/// The election's headline set into the page, for saves from before seat
+/// counts (`super::election_night` shows the rest, full screen).
 fn election_inset(ui: &mut egui::Ui, game: &Game, el: &sim::game::ElectionResult) {
     let content = &game.content;
     super::Pixel::new(super::Kind::Panel)
@@ -568,16 +574,6 @@ fn election_inset(ui: &mut egui::Ui, game: &Game, el: &sim::game::ElectionResult
                 .ty(Type::Heading)
                 .color(color),
             );
-            if let Some(count) = &el.count {
-                ui.add_space(10.0);
-                super::results_map::election_night(ui, game, el, count);
-                ui.add_space(10.0);
-                super::hemicycle::seat_chart(ui, game, el, count);
-                ui.add_space(6.0);
-                for line in count.explain(content) {
-                    ui.label(RichText::new(line).ty(Type::Body));
-                }
-            }
         });
 }
 
