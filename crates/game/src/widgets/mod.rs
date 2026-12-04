@@ -3,6 +3,7 @@
 mod breaking;
 mod cabinet;
 mod dilemma;
+mod election_night;
 pub(crate) mod frame;
 mod gauges;
 mod hemicycle;
@@ -19,6 +20,7 @@ mod street;
 mod swingometer;
 
 pub(crate) use dilemma::{Decision, dilemma_card, select_option};
+pub(crate) use election_night::election_night;
 pub(crate) use frame::{Kind, Pixel, plaque};
 pub(crate) use hemicycle::{fix_seat_progress, set_reduced_motion};
 pub(crate) use log::{log_panel, notebook_frame};

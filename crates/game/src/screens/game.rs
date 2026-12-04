@@ -6,9 +6,9 @@ use crate::keys::Keys;
 use crate::style::{ACCENT, palette};
 use crate::style::{Type, TypeExt};
 use crate::widgets::{
-    CARD_WIDTH, DILEMMA_WIDTH, Decision, Outlook, View, YOUR_MARK, dilemma_card, log_panel,
-    meters_panel, notebook_frame, polls_section, press_section, report_card, swingometer,
-    vote_word,
+    CARD_WIDTH, DILEMMA_WIDTH, Decision, Outlook, View, YOUR_MARK, dilemma_card, election_night,
+    log_panel, meters_panel, notebook_frame, polls_section, press_section, report_card,
+    swingometer, vote_word,
 };
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, RichText};
@@ -19,6 +19,23 @@ impl LeaderApp {
         let Some(game) = self.game.as_mut() else {
             return;
         };
+        if matches!(self.screen, Screen::Election) {
+            let over = game.is_over();
+            let el = game.state.elections.last().cloned();
+            let mut on = el.is_none();
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE.fill(palette().night).inner_margin(24))
+                .show(ui, |ui| {
+                    if let Some(el) = &el {
+                        on = election_night(ui, game, el, keys.confirm, over);
+                    }
+                });
+            if on {
+                self.screen = if over { Screen::Over } else { Screen::Playing };
+                self.autosave();
+            }
+            return;
+        }
         let content = Arc::clone(&game.content);
         let cfg = &content.world.game;
 
@@ -199,8 +216,11 @@ impl LeaderApp {
                             view.hidden_stats,
                             view.still || view.reduced_motion,
                         );
+                        let night = report.election.as_ref().is_some_and(|e| e.count.is_some());
                         if card || keys.confirm {
-                            next = Some(if game.is_over() {
+                            next = Some(if night {
+                                Screen::Election
+                            } else if game.is_over() {
                                 Screen::Over
                             } else {
                                 Screen::Playing
