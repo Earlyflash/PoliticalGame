@@ -390,6 +390,55 @@ pub struct ElectionConfig {
     /// The results map as rows of characters: each region's `key` marks its
     /// cells and `.` is sea or abroad. Every row is the same length.
     pub map: Vec<String>,
+    /// Forming a government after a hung parliament: the player picks the
+    /// deal. None = the sim picks the biggest willing partners, as before.
+    pub forming: Option<FormingConfig>,
+}
+
+/// `[election.forming]`: what a hung parliament offers the player (see
+/// [`crate::game::Game::form_government`]).
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct FormingConfig {
+    /// A party whose voters approve of you up to this many points below its
+    /// `partner_min` can still be courted, at a higher price.
+    pub court_margin: f32,
+    /// A courted party's deal costs this many times its usual price.
+    pub court_factor: f32,
+    /// Set when you court a party whose voters never wanted the deal.
+    pub court_flags: Vec<String>,
+    /// Governing alone without a majority; offered when you are the
+    /// largest party.
+    pub minority: Deal,
+    /// Log line when you refuse every deal and go into opposition.
+    pub refuse_text: String,
+}
+
+impl Default for FormingConfig {
+    fn default() -> Self {
+        Self {
+            court_margin: 0.0,
+            court_factor: 2.0,
+            court_flags: Vec::new(),
+            minority: Deal::default(),
+            refuse_text: String::new(),
+        }
+    }
+}
+
+/// The price of a way into government: what you give up and why.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Deal {
+    /// What they want, in a line, shown before you agree.
+    pub ask: String,
+    /// What happens when you agree, shown after.
+    pub text: String,
+    /// Paid the moment you agree.
+    pub effects: Effects,
+    /// meter id -> why it moved, one per effect.
+    pub why: Reasons,
+    pub set_flags: Vec<String>,
 }
 
 impl Default for ElectionConfig {
@@ -404,6 +453,7 @@ impl Default for ElectionConfig {
             honeymoon_text: String::new(),
             regions: Vec::new(),
             map: Vec::new(),
+            forming: None,
         }
     }
 }
@@ -436,6 +486,9 @@ pub struct PartyDef {
     /// by `appeal`) is at least this. None = never.
     #[serde(default)]
     pub partner_min: Option<f32>,
+    /// Its price for joining your government (see `[election.forming]`).
+    #[serde(default)]
+    pub deal: Option<Deal>,
 }
 
 /// Opinion polls: a noisy, paid-for look at faction approval and the vote.

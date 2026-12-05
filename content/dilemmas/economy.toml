@@ -28,6 +28,9 @@ text = "The union leaders you invited to the budget table are in the room. They 
 [[dilemma.callbacks]]
 requires = { flags = ["durmark_standoff"] }
 text = "The frozen front with Durmark is eating the defence budget alive. Every option on the table starts with a hole."
+[[dilemma.callbacks]]
+requires = { flags = ["minority_government"] }
+text = "You govern without a majority, so this budget has to pass with votes from the other benches. The whips have a list of what each of them wants."
 
 [[dilemma.options]]
 label = "Raise taxes on the wealthy"
@@ -74,6 +77,10 @@ text = "Every ministry has fat. Most of it is in maintenance budgets nobody look
 advisor = "health"
 stance = "against"
 text = "'Deferred maintenance' is how hospital roofs fall in. And bridges."
+[[dilemma.options.callbacks]]
+requires = { flags = ["minority_government"] }
+text = "With no majority of your own, the cuts pass only after the opposition carves out its own districts' schools. The savings shrink and everyone notices who was spared."
+effects = { treasury = -3, stability = -2 }
 
 [[dilemma.options]]
 label = "Borrow and invest"

@@ -339,7 +339,13 @@ pub(crate) fn election_night(
 /// What the result means, in words, under the verdict.
 fn explain(ui: &mut egui::Ui, game: &Game, count: &Count) {
     ui.add_space(8.0);
-    for line in count.explain(&game.content) {
+    let mut lines = count.explain(&game.content);
+    // A hung parliament: who could join you is the next screen's business.
+    if game.forming_government().is_some_and(|c| c == count) {
+        lines.truncate(1);
+        lines.push("No party has a majority. Next, you choose how to govern.".into());
+    }
+    for line in lines {
         ui.label(RichText::new(line).ty(Type::Body));
     }
 }
@@ -512,7 +518,13 @@ fn verdict(game: &Game, count: &Count) -> (String, Color32) {
         .map(|p| p.name.as_str())
         .collect();
     let party = &game.content.world.election.party;
-    if !count.won {
+    // Waiting for you to form a government: no verdict yet.
+    if game.forming_government().is_some_and(|c| c == count) {
+        (
+            format!("HUNG PARLIAMENT: {party} must make a deal"),
+            palette().gold,
+        )
+    } else if !count.won {
         (format!("DEFEATED: {party} falls short"), palette().bad)
     } else if names.is_empty() {
         (
@@ -554,6 +566,7 @@ mod tests {
             votes: 0.0,
             seats,
             willing: false,
+            mood: 0.0,
         };
         let count = Count {
             parties: vec![party(sim::election::YOUR_PARTY, 80), party("b", 71)],
@@ -575,6 +588,7 @@ mod tests {
             breakdown: Default::default(),
             count: Some(count.clone()),
             regions: vec![region(20.0, 70.0), region(80.0, 45.0)],
+            hung: false,
         };
         let steps: Vec<Step> = [0, 1]
             .into_iter()

@@ -2,6 +2,7 @@
 
 mod breaking;
 mod cabinet;
+mod coalition;
 mod dilemma;
 mod election_night;
 pub(crate) mod frame;
@@ -19,6 +20,7 @@ mod run_chart;
 mod street;
 mod swingometer;
 
+pub(crate) use coalition::coalition_card;
 pub(crate) use dilemma::{Decision, dilemma_card, select_option};
 pub(crate) use election_night::election_night;
 pub(crate) use frame::{Kind, Pixel, plaque};
