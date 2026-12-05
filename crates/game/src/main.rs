@@ -307,6 +307,7 @@ impl LeaderApp {
             style::set_body_font(&cc.egui_ctx, settings.font);
         }
         style::set_line_spacing(settings.line_spacing);
+        keys::set_bindings(&cc.egui_ctx, settings.keys);
         let mut app = Self::load(args.clone());
         app.args = args;
         let s = &settings;

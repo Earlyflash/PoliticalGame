@@ -5,6 +5,7 @@
 //! The game autosaves after every decision, so "Save game" is reassurance
 //! rather than a necessity.
 
+use crate::keys::{self, Action};
 use crate::style::{Palette, palette};
 use crate::style::{Type, TypeExt};
 use crate::widgets::{Kind, Pixel, plaque};
@@ -108,7 +109,9 @@ impl LeaderApp {
     /// the menu draws on top.
     pub(crate) fn pause_menu(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+        // While the Keys tab waits for a key, Escape cancels that instead.
+        let waiting = self.options.listening.is_some();
+        if !waiting && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             if !self.pause.open {
                 // The phone and in-tray windows are the inner layer: close
                 // them first.
@@ -137,14 +140,15 @@ impl LeaderApp {
         let list = items(self.pause.page);
         self.pause.focus = self.pause.focus.min(list.len() - 1);
         let mut chosen = None;
+        let keys = keys::bindings(&ctx);
         ctx.input(|i| {
-            if i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::S) {
+            if keys.pressed(i, Action::Down) {
                 self.pause.focus = (self.pause.focus + 1) % list.len();
             }
-            if i.key_pressed(Key::ArrowUp) || i.key_pressed(Key::W) {
+            if keys.pressed(i, Action::Up) {
                 self.pause.focus = (self.pause.focus + list.len() - 1) % list.len();
             }
-            if i.key_pressed(Key::Enter) || i.key_pressed(Key::Space) {
+            if keys.pressed(i, Action::Confirm) {
                 chosen = Some(list[self.pause.focus]);
             }
         });
