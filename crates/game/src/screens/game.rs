@@ -2,6 +2,7 @@
 
 use super::game_over::game_over_card;
 use super::office_scene;
+use crate::daylight;
 use crate::keys::Keys;
 use crate::style::{ACCENT, palette};
 use crate::style::{Type, TypeExt};
@@ -215,6 +216,12 @@ impl LeaderApp {
                 Screen::Playing => DILEMMA_WIDTH,
                 _ => CARD_WIDTH,
             };
+            // The hour this turn is played at lights the office (#213).
+            let report = match &self.screen {
+                Screen::Report(r) => Some(r.as_ref()),
+                _ => None,
+            };
+            daylight::set(daylight::Light::of(game, report));
             // The classic layout has no office, so no phone to pick up.
             if !view.classic {
                 let desk =
