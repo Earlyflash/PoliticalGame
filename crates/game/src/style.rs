@@ -276,22 +276,117 @@ const BODY_FONT: &[u8] = include_bytes!("../assets/fonts/AtkinsonHyperlegible-Re
 
 /// The name of the pixel font's family in egui.
 const PIXEL: &str = "pixel";
+/// The family for running text ([`Type::Lead`] and smaller): the body font,
+/// or the player's reading font in front of it (#63). Chrome drawn with
+/// egui's plain text styles (top bar, tick boxes) stays on the body font, so
+/// a wide reading font can't push it out of its fixed layout.
+const READING: &str = "reading";
 
-/// The font for running text. Hook for #63, which adds a dyslexia-friendly
-/// choice to the options screen: add a variant and its bytes here, and pass
-/// the player's choice to [`fonts`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+/// The dyslexia-friendly body font (OpenDyslexic, OFL), offered on the
+/// Access tab (#63). Weighted, wider letterforms that resist flipping.
+const DYSLEXIC_FONT: &[u8] = include_bytes!("../assets/fonts/OpenDyslexic-Regular.otf");
+
+/// The font for running text, chosen on the Access tab (#63). Titles,
+/// buttons and nameplates keep the pixel font whatever is picked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub(crate) enum BodyFont {
     #[default]
     Readable,
+    Dyslexic,
 }
 
 impl BodyFont {
+    pub(crate) const ALL: [BodyFont; 2] = [BodyFont::Readable, BodyFont::Dyslexic];
+
     fn bytes(self) -> &'static [u8] {
         match self {
             BodyFont::Readable => BODY_FONT,
+            BodyFont::Dyslexic => DYSLEXIC_FONT,
         }
     }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            BodyFont::Readable => "Hyperlegible",
+            BodyFont::Dyslexic => "OpenDyslexic",
+        }
+    }
+
+    /// Parse a `--font` value: the setting's file name or its label.
+    pub(crate) fn parse(s: &str) -> Option<BodyFont> {
+        match s.to_ascii_lowercase().as_str() {
+            "readable" | "hyperlegible" | "default" => Some(BodyFont::Readable),
+            "dyslexic" | "opendyslexic" => Some(BodyFont::Dyslexic),
+            _ => None,
+        }
+    }
+}
+
+/// Extra space between wrapped lines of running text (#63).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum LineSpacing {
+    #[default]
+    Normal,
+    Relaxed,
+    Wide,
+}
+
+impl LineSpacing {
+    pub(crate) const ALL: [LineSpacing; 3] =
+        [LineSpacing::Normal, LineSpacing::Relaxed, LineSpacing::Wide];
+
+    /// Line height as a multiple of the font size, or `None` for the
+    /// font's own spacing.
+    pub(crate) fn factor(self) -> Option<f32> {
+        match self {
+            LineSpacing::Normal => None,
+            LineSpacing::Relaxed => Some(1.5),
+            LineSpacing::Wide => Some(1.8),
+        }
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            LineSpacing::Normal => "Normal",
+            LineSpacing::Relaxed => "Relaxed",
+            LineSpacing::Wide => "Wide",
+        }
+    }
+
+    pub(crate) fn parse(s: &str) -> Option<LineSpacing> {
+        LineSpacing::ALL
+            .into_iter()
+            .find(|l| l.label().eq_ignore_ascii_case(s))
+    }
+
+    fn index(self) -> u8 {
+        match self {
+            LineSpacing::Normal => 0,
+            LineSpacing::Relaxed => 1,
+            LineSpacing::Wide => 2,
+        }
+    }
+}
+
+/// The line spacing in force, read by [`TypeExt::ty`] while laying out
+/// text. Process-wide for the same reason as the palette.
+static LINE_SPACING: AtomicU8 = AtomicU8::new(0);
+
+/// Switch the line spacing for running text.
+pub(crate) fn set_line_spacing(spacing: LineSpacing) {
+    LINE_SPACING.store(spacing.index(), Ordering::Relaxed);
+}
+
+/// The line spacing in use.
+pub(crate) fn line_spacing() -> LineSpacing {
+    LineSpacing::ALL[LINE_SPACING.load(Ordering::Relaxed) as usize % LineSpacing::ALL.len()]
+}
+
+/// Switch the reading font. egui rebuilds its font atlas on the next frame.
+pub(crate) fn set_body_font(ctx: &egui::Context, body: BodyFont) {
+    ctx.set_fonts(fonts(body));
 }
 
 /// egui's fonts with ours in front. The body font becomes the proportional
@@ -301,7 +396,7 @@ pub(crate) fn fonts(body: BodyFont) -> egui::FontDefinitions {
     let mut f = egui::FontDefinitions::default();
     f.font_data.insert(
         "body".into(),
-        Arc::new(egui::FontData::from_static(body.bytes())),
+        Arc::new(egui::FontData::from_static(BODY_FONT)),
     );
     f.font_data.insert(
         PIXEL.into(),
@@ -314,9 +409,21 @@ pub(crate) fn fonts(body: BodyFont) -> egui::FontDefinitions {
         .unwrap_or_default();
     let mut body_family = vec!["body".to_string()];
     body_family.extend(fallback.iter().cloned());
+    // The reading family: the player's choice, then the body font for any
+    // glyph it lacks.
+    let mut reading_family = body_family.clone();
+    if body != BodyFont::Readable {
+        f.font_data.insert(
+            READING.into(),
+            Arc::new(egui::FontData::from_static(body.bytes())),
+        );
+        reading_family.insert(0, READING.to_string());
+    }
     let mut pixel_family = vec![PIXEL.to_string(), "body".to_string()];
     pixel_family.extend(fallback);
     f.families.insert(FontFamily::Proportional, body_family);
+    f.families
+        .insert(FontFamily::Name(READING.into()), reading_family);
     f.families
         .insert(FontFamily::Name(PIXEL.into()), pixel_family);
     f
@@ -375,12 +482,36 @@ impl Type {
         if self.is_pixel() {
             FontFamily::Name(PIXEL.into())
         } else {
-            FontFamily::Proportional
+            FontFamily::Name(READING.into())
         }
     }
 
     pub(crate) fn font(self) -> FontId {
         FontId::new(self.size(), self.family())
+    }
+
+    /// This size on the body font whatever the reading font, for chrome
+    /// laid out to a fixed width (the top bar, nameplates).
+    pub(crate) fn chrome(self) -> FontId {
+        if self.is_pixel() {
+            self.font()
+        } else {
+            FontId::proportional(self.size())
+        }
+    }
+
+    /// The line height for this size under the player's line spacing, or
+    /// `None` for the font's own. Pixel text is never respaced: it is
+    /// short and drawn to fit its art.
+    pub(crate) fn line_height(self) -> Option<f32> {
+        self.line_height_with(line_spacing())
+    }
+
+    fn line_height_with(self, spacing: LineSpacing) -> Option<f32> {
+        if self.is_pixel() {
+            return None;
+        }
+        spacing.factor().map(|f| (self.size() * f).round())
     }
 }
 
@@ -393,11 +524,21 @@ pub(crate) fn pixel_font(size: f32) -> FontId {
 /// Shorthand: `RichText::new(s).ty(Type::Body)`.
 pub(crate) trait TypeExt {
     fn ty(self, t: Type) -> Self;
+    /// Like [`TypeExt::ty`] but on [`Type::chrome`]: never the reading font.
+    fn chrome(self, t: Type) -> Self;
 }
 
 impl TypeExt for RichText {
     fn ty(self, t: Type) -> Self {
-        self.font(t.font())
+        let text = self.font(t.font());
+        match t.line_height() {
+            Some(h) => text.line_height(Some(h)),
+            None => text,
+        }
+    }
+
+    fn chrome(self, t: Type) -> Self {
+        self.font(t.chrome())
     }
 }
 
@@ -407,9 +548,9 @@ fn text_styles() -> std::collections::BTreeMap<egui::TextStyle, FontId> {
     use egui::TextStyle;
     [
         (TextStyle::Heading, Type::Heading.font()),
-        (TextStyle::Body, Type::Body.font()),
+        (TextStyle::Body, FontId::proportional(Type::Body.size())),
         (TextStyle::Button, Type::Label.font()),
-        (TextStyle::Small, Type::Caption.font()),
+        (TextStyle::Small, FontId::proportional(Type::Caption.size())),
         // Kept for genuine numbers in tables only.
         (TextStyle::Monospace, FontId::monospace(Type::Small.size())),
     ]
@@ -596,10 +737,42 @@ mod tests {
         assert_eq!(pixel[0], PIXEL);
         assert!(f.font_data.contains_key("body"));
         assert!(f.font_data.contains_key(PIXEL));
-        // Both are real TrueType files.
+        let reading = &f.families[&FontFamily::Name(READING.into())];
+        assert_eq!(reading, prop, "the default reading font is the body font");
+        let f = fonts(BodyFont::Dyslexic);
+        let reading = &f.families[&FontFamily::Name(READING.into())];
+        assert_eq!(reading[..2], [READING.to_string(), "body".to_string()]);
+        assert_eq!(f.families[&FontFamily::Proportional][0], "body");
+        // Both are real TrueType files; OpenDyslexic is OpenType (CFF).
         for bytes in [PIXEL_FONT, BODY_FONT] {
             assert_eq!(&bytes[..4], &[0, 1, 0, 0]);
         }
+        assert_eq!(&DYSLEXIC_FONT[..4], b"OTTO");
+    }
+
+    #[test]
+    fn every_body_font_loads_and_lays_out_text() {
+        for body in BodyFont::ALL {
+            let mut f = egui::epaint::text::Fonts::new(Default::default(), fonts(body));
+            let galley = f.with_pixels_per_point(1.0).layout_no_wrap(
+                "The cabinet sits.".into(),
+                Type::Body.font(),
+                Color32::WHITE,
+            );
+            assert!(galley.size().x > 50.0, "{body:?} drew no glyphs");
+            assert_eq!(BodyFont::parse(body.label()), Some(body));
+        }
+    }
+
+    #[test]
+    fn line_spacing_respaces_running_text_but_not_pixel_text() {
+        for spacing in LineSpacing::ALL {
+            assert_eq!(LineSpacing::parse(spacing.label()), Some(spacing));
+        }
+        let wide = LineSpacing::Wide;
+        assert_eq!(Type::Body.line_height_with(wide), Some(29.0));
+        assert_eq!(Type::Heading.line_height_with(wide), None);
+        assert_eq!(Type::Body.line_height_with(LineSpacing::Normal), None);
     }
 
     #[test]
