@@ -51,7 +51,7 @@ in_turns = 4
 chance = 0.35
 requires = { not_flags = ["donor_exposed"] }
 text = "A campaign group lines up the register beside the planning calendar and publishes both. The dates sit uncomfortably close."
-effects = { press = -3, progressives = -2 }
+effects = { press = -3, workers = -1 }
 set_flags = ["donor_exposed"]
 
 [[dilemma.options]]
@@ -83,7 +83,7 @@ in_turns = 5
 chance = 0.6
 requires = { not_flags = ["donor_exposed"] }
 text = "A waiter at the Calder Forum keeps a list. Two hundred new members joined in one week, and every one of them works for Osric Venn. The papers have it by Sunday."
-effects = { press = -6, progressives = -3, stability = -2 }
+effects = { press = -6, workers = -2, stability = -2 }
 set_flags = ["donor_exposed"]
 
 [[dilemma.options]]
