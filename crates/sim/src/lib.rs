@@ -3,6 +3,7 @@
 //! front-end via godot-rust) drives the same [`Game`].
 
 pub mod balance;
+pub mod calendar;
 pub mod content;
 pub mod election;
 pub mod forming;
@@ -21,7 +22,7 @@ pub use content::{Choice, Content, ContentError, Difficulty, Dilemma, MeterDef, 
 pub use forming::{Government, Offer};
 pub use game::{
     Ending, Game, GameError, Poll, PollError, PollReading, QuarterChange, ReshuffleError, Sacking,
-    Snapshot, TurnReport,
+    Snapshot, TurnReport, Upcoming,
 };
 pub use replay::{Action, REPLAY_FORMAT, Replay, ReplayError, Step};
 pub use save::{SAVE_FORMAT, SaveError, SaveGame};

@@ -8,8 +8,8 @@ use crate::style::{ACCENT, palette};
 use crate::style::{Type, TypeExt};
 use crate::widgets::{
     CARD_WIDTH, DILEMMA_WIDTH, Decision, Outlook, View, YOUR_MARK, calendar, coalition_card,
-    date_label, dilemma_card, election_night, log_panel, meters_panel, month_at, notebook_frame,
-    polls_section, press_section, red_box, report_card, reshuffle_section, swingometer, vote_word,
+    dilemma_card, election_night, log_panel, meters_panel, notebook_frame, polls_section,
+    press_section, red_box, report_card, reshuffle_section, swingometer, vote_word,
 };
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, RichText};
@@ -157,7 +157,7 @@ impl LeaderApp {
                         "Term {} of {} · {}",
                         game.term().min(cfg.terms),
                         cfg.terms,
-                        date_label(month_at(game.state.turn))
+                        game.date_label()
                     ))
                     .chrome(Type::Body),
                 )

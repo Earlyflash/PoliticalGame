@@ -181,13 +181,13 @@ fn plot(ui: &mut egui::Ui, game: &Game, shown: &[&Series]) {
         );
         t += tpt;
     }
-    // Quarter labels: the first of each term.
+    // Date labels: the start of each term.
     let mut t = 0;
     while t < n && !(game.is_over() && t + 1 == n) {
         painter.text(
             Pos2::new(x_of(t), area.bottom() + 4.0),
             egui::Align2::CENTER_TOP,
-            format!("T{} Q1", t / tpt + 1),
+            crate::widgets::when(game, t as u32),
             small.clone(),
             palette().muted,
         );
@@ -265,7 +265,11 @@ fn plot(ui: &mut egui::Ui, game: &Game, shown: &[&Series]) {
         let when = if game.is_over() && i == n - 1 {
             "At the end".to_string()
         } else {
-            format!("Term {} quarter {}", i / tpt + 1, i % tpt + 1)
+            format!(
+                "Term {}, {}",
+                i / tpt + 1,
+                sim::calendar::date_label(game.month_at(i as u32))
+            )
         };
         resp.on_hover_ui_at_pointer(|ui| {
             ui.label(RichText::new(when).strong());

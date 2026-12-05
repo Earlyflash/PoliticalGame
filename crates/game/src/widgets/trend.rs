@@ -130,13 +130,13 @@ pub(crate) fn tip(game: &Game, m: &MeterDef, hidden: bool) -> String {
     };
     let mut lines = vec![if hidden {
         format!(
-            "{} since last quarter: {}",
+            "{} since your last decision: {}",
             m.name,
             mark(m, q.delta, true).0
         )
     } else {
         format!(
-            "{} since last quarter: {:+} (now {})",
+            "{} since your last decision: {:+} (now {})",
             m.name,
             q.delta,
             game.value(&m.id)
