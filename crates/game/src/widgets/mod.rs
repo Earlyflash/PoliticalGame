@@ -20,6 +20,7 @@ mod results_map;
 mod run_chart;
 mod street;
 mod swingometer;
+mod trend;
 
 pub(crate) use calendar::{calendar, date_label, fix_calendar_time, month_at};
 pub(crate) use coalition::coalition_card;

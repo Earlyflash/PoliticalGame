@@ -18,7 +18,9 @@ pub mod voices;
 
 pub use content::{Choice, Content, ContentError, Difficulty, Dilemma, MeterDef, Scenario};
 pub use forming::{Government, Offer};
-pub use game::{Ending, Game, GameError, Poll, PollError, PollReading, Snapshot, TurnReport};
+pub use game::{
+    Ending, Game, GameError, Poll, PollError, PollReading, QuarterChange, Snapshot, TurnReport,
+};
 pub use replay::{Action, REPLAY_FORMAT, Replay, ReplayError, Step};
 pub use save::{SAVE_FORMAT, SaveError, SaveGame};
 
