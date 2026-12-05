@@ -19,6 +19,7 @@ mod results_map;
 mod run_chart;
 mod street;
 mod swingometer;
+mod trend;
 
 pub(crate) use coalition::coalition_card;
 pub(crate) use dilemma::{Decision, dilemma_card, select_option};

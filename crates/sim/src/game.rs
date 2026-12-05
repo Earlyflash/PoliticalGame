@@ -74,6 +74,23 @@ pub struct Snapshot {
     /// Ministers who had resigned by then.
     #[serde(default)]
     pub resignations: u32,
+    /// How long the log was then, so the entries between two snapshots are
+    /// what moved the meters in between. 0 in saves made before it existed.
+    #[serde(default)]
+    pub log_len: usize,
+}
+
+/// How a meter moved over the last quarter (see [`Game::last_quarter`]).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct QuarterChange {
+    /// The net change since the start of the previous turn.
+    pub delta: i32,
+    /// The logged events that moved it: (what happened, by how much), oldest
+    /// first.
+    pub moves: Vec<(String, i32)>,
+    /// The part of `delta` no logged event explains: the steady drift, or
+    /// clamping at the ends of the scale.
+    pub unexplained: i32,
 }
 
 /// A past decision, as the player would recognise it.
@@ -405,7 +422,60 @@ impl Game {
             values: self.state.values.clone(),
             vote: self.projected_election(0.0).yours().votes,
             resignations: self.state.resigned.len() as u32,
+            log_len: self.state.log.len(),
         }
+    }
+
+    /// A meter's value at the start of each of the last `n` turns, ending
+    /// with its value now (oldest first). Shorter early in the game.
+    pub fn recent_values(&self, meter: &str, n: usize) -> Vec<i32> {
+        let mut v: Vec<i32> = self
+            .state
+            .trend
+            .iter()
+            .filter_map(|s| s.values.get(meter).copied())
+            .collect();
+        // While a turn is in play its snapshot is the current state; once
+        // the game is over the last snapshot is the final state too.
+        if v.is_empty() {
+            v.push(self.value(meter));
+        }
+        let skip = v.len().saturating_sub(n);
+        v.split_off(skip)
+    }
+
+    /// How `meter` moved between the start of the previous turn and the
+    /// start of this one, and which logged events moved it. `None` on the
+    /// first turn.
+    pub fn last_quarter(&self, meter: &str) -> Option<QuarterChange> {
+        let trend = &self.state.trend;
+        let n = trend.len();
+        if n < 2 {
+            return None;
+        }
+        let now = &trend[n - 1];
+        // Quiet turns with no dilemma are filled with copies of the state
+        // that followed them; look past those to the last real turn start.
+        let before = trend[..n - 1]
+            .iter()
+            .rev()
+            .find(|s| s.log_len != now.log_len || s.values != now.values)
+            .unwrap_or(&trend[n - 2]);
+        let delta = now.values.get(meter)? - before.values.get(meter)?;
+        let range = before.log_len.min(now.log_len)..now.log_len.min(self.state.log.len());
+        let moves: Vec<(String, i32)> = self.state.log[range]
+            .iter()
+            .filter_map(|e| {
+                let d = e.changes.get(meter).copied().unwrap_or(0);
+                (d != 0).then(|| (e.text.clone(), d))
+            })
+            .collect();
+        let explained: i32 = moves.iter().map(|(_, d)| d).sum();
+        Some(QuarterChange {
+            delta,
+            moves,
+            unexplained: delta - explained,
+        })
     }
 
     /// Bring `trend` up to the current turn, and once the game is over make
