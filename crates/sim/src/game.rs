@@ -240,6 +240,53 @@ impl std::fmt::Display for PollError {
 
 impl std::error::Error for PollError {}
 
+/// Why a reshuffle can't happen right now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReshuffleError {
+    GameOver,
+    /// Reshuffles are switched off (`cabinet.reshuffles_per_term = 0`).
+    Off,
+    /// Only between decisions, with a dilemma on the desk.
+    NotNow,
+    /// This term's reshuffles are used up.
+    UsedThisTerm,
+    UnknownMinister,
+    /// The seat is empty.
+    Vacant,
+    /// Nobody is lined up to take the seat.
+    NoReplacement,
+    /// Paying would push a meter over its fail line.
+    CannotAfford,
+}
+
+impl std::fmt::Display for ReshuffleError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ReshuffleError::GameOver => write!(f, "the game is over"),
+            ReshuffleError::Off => write!(f, "reshuffles are switched off"),
+            ReshuffleError::NotNow => write!(f, "not while a decision is being made"),
+            ReshuffleError::UsedThisTerm => write!(f, "you have already reshuffled this term"),
+            ReshuffleError::UnknownMinister => write!(f, "no such minister"),
+            ReshuffleError::Vacant => write!(f, "the seat is empty"),
+            ReshuffleError::NoReplacement => write!(f, "nobody is lined up to replace them"),
+            ReshuffleError::CannotAfford => write!(f, "can't afford the fallout"),
+        }
+    }
+}
+
+impl std::error::Error for ReshuffleError {}
+
+/// A minister sacked in a reshuffle.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Sacking {
+    pub turn: u32,
+    /// The seat (advisor id).
+    pub advisor: String,
+    /// Which holder of the seat went: 0 = the original minister.
+    pub holder: u32,
+    pub name: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GameError {
     GameOver,
@@ -316,6 +363,9 @@ pub struct GameState {
     /// advisor id -> successors appointed to that seat so far.
     #[serde(default)]
     pub appointed: BTreeMap<String, u32>,
+    /// Ministers sacked in reshuffles, oldest first.
+    #[serde(default)]
+    pub sacked: Vec<Sacking>,
     /// Every player action, in order, for replays (see [`crate::replay`]).
     /// Empty in saves made before replays existed.
     #[serde(default)]
@@ -397,6 +447,7 @@ impl Game {
                 high_quarters: BTreeMap::new(),
                 agendas,
                 appointed: BTreeMap::new(),
+                sacked: Vec::new(),
                 actions: Vec::new(),
                 trend: Vec::new(),
                 deferred: BTreeSet::new(),
@@ -507,8 +558,14 @@ impl Game {
     }
 
     pub fn in_cabinet(&self, advisor: &str) -> bool {
-        let gone = self.state.resigned.iter().filter(|r| *r == advisor).count() as u32;
-        gone <= self.state.appointed.get(advisor).copied().unwrap_or(0)
+        let gone = self.state.resigned.iter().filter(|r| *r == advisor).count()
+            + self
+                .state
+                .sacked
+                .iter()
+                .filter(|s| s.advisor == advisor)
+                .count();
+        gone as u32 <= self.state.appointed.get(advisor).copied().unwrap_or(0)
     }
 
     /// The successor holding `advisor`'s seat, if one has been appointed.
@@ -551,6 +608,14 @@ impl Game {
             .iter()
             .map(|id| {
                 let nth = seen.entry(id).or_default();
+                while self
+                    .state
+                    .sacked
+                    .iter()
+                    .any(|s| &s.advisor == id && s.holder == *nth)
+                {
+                    *nth += 1;
+                }
                 let name = match (self.holder_def(id, *nth), self.content.advisor(id)) {
                     (Some(s), _) => s.name.clone(),
                     (None, Some(a)) => a.name.clone(),
@@ -1406,22 +1471,9 @@ impl Game {
         let Some(def) = content.advisor(advisor) else {
             return;
         };
-        let n = self.state.appointed.get(advisor).copied().unwrap_or(0);
-        let Some(next) = def.successors.get(n as usize) else {
+        let Some(next) = self.install_successor(advisor) else {
             return;
         };
-        self.state.appointed.insert(advisor.to_string(), n + 1);
-        self.state.confidence.insert(
-            advisor.to_string(),
-            next.confidence.unwrap_or(def.confidence),
-        );
-        self.state.low_quarters.remove(advisor);
-        self.state.high_quarters.remove(advisor);
-        self.state.flags.remove(&format!("loyal_{advisor}"));
-        self.state.flags.remove(&format!("disloyal_{advisor}"));
-        self.state
-            .agendas
-            .insert(advisor.to_string(), next.agenda.unwrap_or(Agenda::Loyalist));
         let entry = LogEntry {
             turn: self.state.turn,
             text: format!(
@@ -1441,6 +1493,129 @@ impl Game {
             bio: next.bio.trim().to_string(),
             replaces,
         });
+    }
+
+    /// Seat the next successor in `advisor`'s seat with a fresh
+    /// relationship: their own starting confidence, no loyalty or
+    /// disloyalty streak and no `loyal_`/`disloyal_` flag. `None` if nobody
+    /// is left in line.
+    fn install_successor(&mut self, advisor: &str) -> Option<SuccessorDef> {
+        let def = self.content.advisor(advisor)?;
+        let n = self.state.appointed.get(advisor).copied().unwrap_or(0);
+        let next = def.successors.get(n as usize)?.clone();
+        let confidence = next.confidence.unwrap_or(def.confidence);
+        self.state.appointed.insert(advisor.to_string(), n + 1);
+        self.state
+            .confidence
+            .insert(advisor.to_string(), confidence);
+        self.state.low_quarters.remove(advisor);
+        self.state.high_quarters.remove(advisor);
+        self.state.flags.remove(&format!("loyal_{advisor}"));
+        self.state.flags.remove(&format!("disloyal_{advisor}"));
+        self.state
+            .agendas
+            .insert(advisor.to_string(), next.agenda.unwrap_or(Agenda::Loyalist));
+        Some(next)
+    }
+
+    /// Reshuffles you may still make this term.
+    pub fn reshuffles_left(&self) -> u32 {
+        let per_term = self.content.world.cabinet.reshuffles_per_term;
+        let tpt = self.content.world.game.turns_per_term.max(1);
+        let term = self.state.turn / tpt;
+        let used = self
+            .state
+            .sacked
+            .iter()
+            .filter(|s| s.turn / tpt == term)
+            .count() as u32;
+        per_term.saturating_sub(used)
+    }
+
+    /// Whether the minister in `advisor`'s seat can be sacked right now,
+    /// and if not, why.
+    pub fn can_reshuffle(&self, advisor: &str) -> Result<(), ReshuffleError> {
+        let cab = &self.content.world.cabinet;
+        if self.is_over() {
+            return Err(ReshuffleError::GameOver);
+        }
+        if cab.reshuffles_per_term == 0 {
+            return Err(ReshuffleError::Off);
+        }
+        if self.state.forming || self.state.current.is_none() {
+            return Err(ReshuffleError::NotNow);
+        }
+        if self.reshuffles_left() == 0 {
+            return Err(ReshuffleError::UsedThisTerm);
+        }
+        let def = self
+            .content
+            .advisor(advisor)
+            .ok_or(ReshuffleError::UnknownMinister)?;
+        if !self.in_cabinet(advisor) {
+            return Err(ReshuffleError::Vacant);
+        }
+        let n = self.state.appointed.get(advisor).copied().unwrap_or(0);
+        if def.successors.get(n as usize).is_none() {
+            return Err(ReshuffleError::NoReplacement);
+        }
+        for (id, delta) in &cab.reshuffle_effects {
+            let Some(m) = self.content.meter(id) else {
+                continue;
+            };
+            let after = (self.value(id) + delta).clamp(m.min, m.max);
+            if m.fail_below.is_some_and(|f| after <= f) || m.fail_above.is_some_and(|f| after >= f)
+            {
+                return Err(ReshuffleError::CannotAfford);
+            }
+        }
+        Ok(())
+    }
+
+    /// Sack the minister in `advisor`'s seat and bring in the next in line.
+    /// Takes no turn. Costs `cabinet.reshuffle_effects`, sets
+    /// `sacked_<advisor>` for content to read, and does not count as a
+    /// resignation. The newcomer starts a fresh relationship.
+    pub fn reshuffle(&mut self, advisor: &str) -> Result<Appointment, ReshuffleError> {
+        self.can_reshuffle(advisor)?;
+        let content = Arc::clone(&self.content);
+        let def = content
+            .advisor(advisor)
+            .ok_or(ReshuffleError::UnknownMinister)?;
+        let name = self.minister_name(advisor).to_string();
+        let holder = self.state.appointed.get(advisor).copied().unwrap_or(0);
+        let changes = self.apply(&content.world.cabinet.reshuffle_effects);
+        self.state.sacked.push(Sacking {
+            turn: self.state.turn,
+            advisor: advisor.to_string(),
+            holder,
+            name: name.clone(),
+        });
+        self.state.flags.insert(format!("sacked_{advisor}"));
+        let next = self
+            .install_successor(advisor)
+            .ok_or(ReshuffleError::NoReplacement)?;
+        self.state.log.push(LogEntry {
+            turn: self.state.turn,
+            text: format!(
+                "Reshuffle: you sack {name} as {}. {} takes the seat. {}",
+                def.role,
+                next.name,
+                next.bio.trim()
+            ),
+            changes,
+            origin: None,
+        });
+        self.state.actions.push(Action::Reshuffle {
+            advisor: advisor.to_string(),
+        });
+        Ok(Appointment {
+            advisor: advisor.to_string(),
+            name: next.name.clone(),
+            role: def.role.clone(),
+            bio: next.bio.trim().to_string(),
+            replaces: name,
+        })
     }
 
     pub(crate) fn advance(&mut self, report: &mut TurnReport) {

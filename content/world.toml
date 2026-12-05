@@ -171,6 +171,11 @@ loyal_after = 3
 # brief honestly. Revealed only when the game ends.
 agendas = { loyalist = 4, careerist = 2, plotter = 1 }
 max_plotters = 1
+# Once a term you may sack a sitting minister between decisions; the next
+# successor in line takes the seat with a fresh relationship. Sacking sets
+# sacked_<id> (content reads it) and does not count as a resignation.
+reshuffles_per_term = 1
+reshuffle_effects = { press = -4, stability = -2 }
 collapse_text = "A third minister walks out, and this time the others follow. By evening the coalition partners have withdrawn support; by morning Parliament has passed a motion of no confidence. Your government is over."
 
 # Every option carries a hidden lean (-3 left .. +3 right). This models a
@@ -442,6 +447,10 @@ disloyal_text = "Ines Moravec has stopped defending your economic plans in cabin
 name = "Hal Rennick"
 bio = "A former deputy governor of the central bank who has never stood for election and says so proudly."
 
+[[advisors.successors]]   # next in line after that
+name = "Odile Varga"
+bio = "A provincial treasurer who halved her region's debt and closed a hospital wing to do it."
+
 [[advisors]]
 id = "interior"
 name = "Tomas Brand"
@@ -453,6 +462,10 @@ disloyal_text = "Tomas Brand has gone quiet in cabinet. His department's briefin
 [[advisors.successors]]   # takes the seat if they resign
 name = "Sabine Kroll"
 bio = "A career police commissioner, promoted from the ranks, with a reputation for reading every file herself."
+
+[[advisors.successors]]   # next in line after that
+name = "Kasimir Dahl"
+bio = "A retired army logistics colonel who believes most problems are supply problems."
 
 [[advisors]]
 id = "labour"
@@ -466,6 +479,10 @@ disloyal_text = "Petra Halloran has started skipping your Monday meetings to spe
 name = "Dario Mendes"
 bio = "A shipyard union negotiator who once kept a strike going for nine weeks and still talks about it."
 
+[[advisors.successors]]   # next in line after that
+name = "Yana Brecht"
+bio = "A care-home owner turned employers' negotiator, who has sat on both sides of the table and trusts neither."
+
 [[advisors]]
 id = "foreign"
 name = "Mira Castell"
@@ -475,6 +492,10 @@ resign_text = "Mira Castell resigns, citing 'irreconcilable differences on Calde
 [[advisors.successors]]   # takes the seat if they resign
 name = "Lucan Ferrer"
 bio = "An ambassador recalled from the northern capitals, fluent in four languages and patient in all of them."
+
+[[advisors.successors]]   # next in line after that
+name = "Celia Marr"
+bio = "A trade envoy who measures every alliance in export orders."
 
 [[advisors]]
 id = "health"
@@ -487,6 +508,10 @@ disloyal_text = "Dr. Oskar Lind has started answering health questions with 'you
 name = "Greta Sorell"
 bio = "A hospital trust manager who balanced the books at the cost of two closed wards, and defends both."
 
+[[advisors.successors]]   # next in line after that
+name = "Dr. Faris Holm"
+bio = "A public-health professor who wants fewer hospital beds and more prevention, and says so on the radio."
+
 [[advisors]]
 id = "agriculture"
 name = "Jonas Wilk"
@@ -497,6 +522,10 @@ resign_text = "Jonas Wilk leaves the cabinet and drives home to the provinces. B
 [[advisors.successors]]   # takes the seat if they resign
 name = "Bram Oduya"
 bio = "A dairy farmer turned regional councillor, who still milks before cabinet on Mondays."
+
+[[advisors.successors]]   # next in line after that
+name = "Ilse Moor"
+bio = "Head of the farmers' co-operative bank, who knows which farms are one bad harvest from foreclosure."
 
 [[advisors]]
 id = "justice"
@@ -509,6 +538,10 @@ loyal_text = "Amara Vos has started defending you in cabinet before anyone else 
 name = "Teodor Lisk"
 bio = "A defence barrister who made his name freeing the wrongly convicted, and wants the courts left alone."
 
+[[advisors.successors]]   # next in line after that
+name = "Rosalind Achter"
+bio = "A former chief prosecutor with the highest conviction rate in Calder, and the most appeals."
+
 [[advisors]]
 id = "chief_of_staff"
 name = "Aldo Fenn"
@@ -519,3 +552,7 @@ disloyal_text = "Aldo Fenn still runs your diary, but your office has noticed wh
 [[advisors.successors]]   # takes the seat if they resign
 name = "Nell Arvane"
 bio = "Your old campaign manager, loyal, tireless, and owed more favours than anyone in the building."
+
+[[advisors.successors]]   # next in line after that
+name = "Piet Sandor"
+bio = "A civil servant who has run four leaders' offices in thirty years and outlasted all of them."
