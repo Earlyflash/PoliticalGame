@@ -40,6 +40,16 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             "turns_per_term and terms must be > 0".into(),
         );
     }
+    let [lo, hi] = cfg.month_gap;
+    if lo == 0 || lo > cfg.months_per_turn || cfg.months_per_turn > hi {
+        err(
+            "world.game".into(),
+            format!(
+                "month_gap [{lo}, {hi}] must satisfy 1 <= min <= months_per_turn ({}) <= max",
+                cfg.months_per_turn
+            ),
+        );
+    }
 
     // Elections: parties must point at real factions and be able to win seats.
     let el = &c.world.election;
@@ -783,8 +793,11 @@ pub fn validate(c: &Content) -> Vec<Issue> {
                 all_delayed.extend(cb.delayed.iter());
             }
             for dl in &all_delayed {
-                if dl.in_turns == 0 {
-                    err(oloc.clone(), "delayed.in_turns must be >= 1".into());
+                if (dl.in_turns == 0) == (dl.in_months == 0) {
+                    err(
+                        oloc.clone(),
+                        "delayed needs exactly one of in_turns or in_months (>= 1)".into(),
+                    );
                 }
                 if !(dl.chance > 0.0 && dl.chance <= 1.0) {
                     err(oloc.clone(), "delayed.chance must be in (0, 1]".into());
@@ -804,6 +817,9 @@ pub fn validate(c: &Content) -> Vec<Issue> {
                         );
                     }
                 }
+            }
+            if o.followup_in_months > 0 && o.followup.is_none() {
+                err(oloc.clone(), "followup_in_months without a followup".into());
             }
             if let Some(f) = &o.followup {
                 if c.dilemma(f).is_none() {

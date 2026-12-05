@@ -4,9 +4,9 @@
 //! a countdown to it. Time passing, and the vote getting closer, made
 //! visible.
 //!
-//! The clock is still quarters, so each turn is three months here; when
-//! months become the game clock (#98), [`month_at`] reads them from the
-//! game instead and the pages flip through however many months passed.
+//! The clock counts months (#98): each turn moves it on a seeded random
+//! gap, so the pages flip through however many months passed. Months
+//! with an announced event (`in_months`) carry a pin on the term strip.
 //!
 //! It plays for a few seconds and moves on by itself; a click, Enter or
 //! Space moves on at once. Reduced motion skips the flipping and shows the
@@ -17,23 +17,7 @@ use crate::style::{palette, pixel_font};
 use eframe::egui::{self, Align2, Color32, Painter, Pos2, Rect, Sense, vec2};
 use sim::Game;
 
-/// Months a turn covers while the game clock counts quarters.
-pub(crate) const MONTHS_PER_TURN: u32 = 3;
-
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
+use sim::calendar::MONTHS;
 const DAYS: [u32; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 /// Seconds on the old page before the first flip.
@@ -47,15 +31,8 @@ const HOLD: f64 = 2.6;
 const W: f32 = 250.0;
 const H: f32 = 210.0;
 
-/// Months since the game began (0 = January, Year 1) at `turn`.
-pub(crate) fn month_at(turn: u32) -> u32 {
-    turn * MONTHS_PER_TURN
-}
-
-/// "April, Year 2" for a month counted from the start of the game.
-pub(crate) fn date_label(month: u32) -> String {
-    format!("{}, Year {}", MONTHS[(month % 12) as usize], month / 12 + 1)
-}
+#[cfg(test)]
+use sim::calendar::date_label;
 
 fn days_in(month: u32) -> u32 {
     DAYS[(month % 12) as usize]
@@ -73,7 +50,7 @@ fn first_weekday(month: u32) -> u32 {
 fn term_months(game: &Game, turn: u32) -> (u32, u32) {
     let tpt = game.content.world.game.turns_per_term.max(1);
     let start = (turn / tpt) * tpt;
-    (month_at(start), month_at(start + tpt))
+    (game.month_at(start), game.month_at(start + tpt))
 }
 
 /// Months from `month` to the end of the term `turn` is in, when the
@@ -148,7 +125,7 @@ pub(crate) fn calendar(
     calm: bool,
 ) -> bool {
     let to = game.state.turn.max(from);
-    let (m0, m1) = (month_at(from), month_at(to));
+    let (m0, m1) = (game.month_at(from), game.month_at(to));
     let flips = m1 - m0;
     let total = length(flips);
     let t = show_time(ui.ctx(), from, total, calm);
@@ -350,6 +327,7 @@ fn term_strip(c: &Art, game: &Game, to: u32, shown: u32) {
             pal.muted,
         );
     }
+    let pinned: Vec<u32> = game.upcoming().iter().map(|u| u.month).collect();
     let first_year = start / 12;
     for m in start..end {
         let row = (m / 12 - first_year) as f32;
@@ -384,6 +362,11 @@ fn term_strip(c: &Art, game: &Game, to: u32, shown: u32) {
                 c.rect(x + 11.0 - k as f32, y + k as f32, 1.0, 1.0, pal.ink);
             }
         }
+        if m > shown && pinned.contains(&m) {
+            // Something announced lands this month: a pin in the corner.
+            c.rect(x + 7.0, y + 1.0, 4.0, 4.0, pal.outline);
+            c.rect(x + 8.0, y + 2.0, 2.0, 2.0, pal.gold);
+        }
         if election {
             // A ballot paper with its cross, and the word beside the row.
             c.rect(x + 3.0, y + 2.0, 6.0, 8.0, pal.parchment);
@@ -403,8 +386,6 @@ mod tests {
 
     #[test]
     fn months_and_dates() {
-        assert_eq!(month_at(0), 0);
-        assert_eq!(month_at(5), 15);
         assert_eq!(date_label(0), "January, Year 1");
         assert_eq!(date_label(15), "April, Year 2");
         assert_eq!(date_label(35), "December, Year 3");
@@ -443,10 +424,12 @@ mod tests {
         let content = std::sync::Arc::new(sim::Content::load_dir(dir).expect("loads"));
         let tpt = content.world.game.turns_per_term;
         let game = Game::new(content, 1);
-        let left = |turn| months_to_election(&game, turn, month_at(turn));
-        assert_eq!(left(0), tpt * MONTHS_PER_TURN);
-        assert_eq!(left(tpt - 1), MONTHS_PER_TURN);
+        let per = game.content.world.game.months_per_turn;
+        let left = |turn| months_to_election(&game, turn, game.month_at(turn));
+        assert_eq!(left(0), tpt * per);
+        let last = left(tpt - 1);
+        assert!(last >= 1 && last <= game.content.world.game.month_gap[1]);
         // The second term counts down afresh.
-        assert_eq!(left(tpt), tpt * MONTHS_PER_TURN);
+        assert_eq!(left(tpt), tpt * per);
     }
 }

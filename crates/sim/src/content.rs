@@ -26,13 +26,28 @@ pub struct GameConfig {
     /// Max random swing (+/-) applied to the vote on election day.
     #[serde(default = "default_election_noise")]
     pub election_noise: f32,
+    /// Months a turn moves the clock on, on average (see
+    /// [`crate::calendar`]). A term lasts `turns_per_term` times this.
+    #[serde(default = "default_months_per_turn")]
+    pub months_per_turn: u32,
+    /// Fewest and most months one turn can move the clock on. Equal
+    /// values give evenly spaced turns.
+    #[serde(default = "default_month_gap")]
+    pub month_gap: [u32; 2],
+}
+
+fn default_months_per_turn() -> u32 {
+    3
+}
+fn default_month_gap() -> [u32; 2] {
+    [1, 5]
 }
 
 fn default_leader_title() -> String {
     "President".into()
 }
 fn default_turn_label() -> String {
-    "Quarter".into()
+    "Turn".into()
 }
 fn default_election_noise() -> f32 {
     3.0
@@ -611,7 +626,13 @@ impl Requirements {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Delayed {
+    /// Turns until it lands. Give this or `in_months`, not both.
+    #[serde(default)]
     pub in_turns: u32,
+    /// Months until it lands, on the first turn on or after that month
+    /// ("the bridge opens in six months"). The game shows it coming.
+    #[serde(default)]
+    pub in_months: u32,
     #[serde(default)]
     pub text: String,
     #[serde(default)]
@@ -683,6 +704,10 @@ pub struct Choice {
     pub followup: Option<String>,
     #[serde(default = "one")]
     pub followup_in: u32,
+    /// Months until the followup lands, instead of `followup_in` turns
+    /// (0 = use `followup_in`).
+    #[serde(default)]
+    pub followup_in_months: u32,
     /// Option is hidden unless these hold.
     #[serde(default)]
     pub requires: Requirements,
