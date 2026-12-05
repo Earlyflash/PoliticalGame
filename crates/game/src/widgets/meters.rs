@@ -1,5 +1,6 @@
 //! Left panel: nation stats, faction approval, cabinet confidence.
 
+use super::danger::{danger_note, danger_outline};
 use super::gauges::{GAUGE, gauge};
 use super::trend::trend_row;
 use super::{Band, in_danger, meter_bar, meter_tip, section, short_role};
@@ -24,15 +25,20 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, classic
         section(ui, "THE NATION");
         if classic {
             for m in &content.world.stats {
-                meter_bar(
-                    ui,
-                    &m.name,
-                    game.value(&m.id),
-                    m.max,
-                    m.fail_below,
-                    &meter_tip(m, ""),
-                    hidden.then(|| Band::of(m, game.value(&m.id), &STAT_BANDS)),
-                );
+                let bar = ui.vertical(|ui| {
+                    meter_bar(
+                        ui,
+                        &m.name,
+                        game.value(&m.id),
+                        m.max,
+                        m.fail_below,
+                        &meter_tip(m, ""),
+                        hidden.then(|| Band::of(m, game.value(&m.id), &STAT_BANDS)),
+                    );
+                });
+                if game.in_danger(&m.id) {
+                    danger_outline(ui, bar.response.rect);
+                }
                 trend_row(ui, game, m, hidden, ui.available_width());
                 ui.add_space(2.0);
             }
@@ -47,15 +53,18 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, classic
                     }
                     for m in row {
                         let v = game.value(&m.id);
-                        gauge(
+                        let dial = gauge(
                             ui,
                             &m.name,
                             v,
                             m.max,
                             m.fail_below,
                             hidden.then(|| Band::of(m, v, &STAT_BANDS)),
-                        )
-                        .on_hover_text(meter_tip(m, ""));
+                        );
+                        if game.in_danger(&m.id) {
+                            danger_outline(ui, dial.rect);
+                        }
+                        dial.on_hover_text(meter_tip(m, ""));
                     }
                 });
                 // Where each dial is heading, under it.
@@ -71,11 +80,19 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, classic
                 ui.add_space(2.0);
             }
         }
+        // A minister warns about each meter one bad decision from the line.
+        let danger = game.meters_in_danger();
+        if !danger.is_empty() {
+            ui.add_space(4.0);
+            for m in danger {
+                danger_note(ui, game, m);
+            }
+        }
         ui.add_space(8.0);
         let total: f32 = content.world.factions.iter().map(|f| f.weight).sum();
         let faction = |ui: &mut egui::Ui, f: &sim::MeterDef| {
             let share = f.weight / total * 100.0;
-            meter_bar(
+            let bar = ui.vertical(|ui| meter_bar(
                 ui,
                 &format!("{}  ({share:.0}% of voters)", f.name),
                 game.value(&f.id),
@@ -88,7 +105,10 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, classic
                     ),
                 ),
                 hidden.then(|| Band::of(f, game.value(&f.id), &FACTION_BANDS)),
-            );
+            ));
+            if game.in_danger(&f.id) {
+                danger_outline(ui, bar.response.rect);
+            }
             trend_row(ui, game, f, hidden, ui.available_width());
             ui.add_space(2.0);
         };
@@ -99,7 +119,7 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, classic
         });
         if !open {
             for f in &content.world.factions {
-                if in_danger(game.value(&f.id), f.fail_below) {
+                if in_danger(game.value(&f.id), f.fail_below) || game.in_danger(&f.id) {
                     faction(ui, f);
                 }
             }

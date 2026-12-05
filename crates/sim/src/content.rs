@@ -73,7 +73,18 @@ pub struct MeterDef {
     /// meter's kind ([`STAT_BANDS`] or [`FACTION_BANDS`]).
     #[serde(default)]
     pub bands: Vec<String>,
+    /// The minister (advisor id) who warns you when this meter is one hit
+    /// from its fail line (see [`Content::danger_margin`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub danger_advisor: Option<String>,
+    /// What they say. Empty: the desk shows a plain warning.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub danger_text: String,
 }
+
+/// The danger margin for a meter with a fail line that no option ever
+/// pushes toward it (see [`Content::danger_margin`]).
+pub const DEFAULT_DANGER_MARGIN: i32 = 5;
 
 /// Default band words for national stats, worst first.
 pub const STAT_BANDS: [&str; 4] = ["collapsing", "strained", "steady", "healthy"];
@@ -1083,6 +1094,42 @@ impl Content {
 
     pub fn meters(&self) -> impl Iterator<Item = &MeterDef> {
         self.world.stats.iter().chain(self.world.factions.iter())
+    }
+
+    /// How close to its fail line a meter has to be before one typical
+    /// bad decision could cross it: the upper quartile of the hits the
+    /// content's options deal it (immediate effects and callbacks), plus a
+    /// quarter's drift when that drift runs toward the line. `None` for a
+    /// meter without a fail line. Pure arithmetic over the content, so the
+    /// warning is the same on every machine.
+    pub fn danger_margin(&self, m: &MeterDef) -> Option<i32> {
+        let toward = match (m.fail_below, m.fail_above) {
+            (Some(_), _) => -1,
+            (None, Some(_)) => 1,
+            (None, None) => return None,
+        };
+        let mut hits: Vec<i32> = self
+            .dilemmas
+            .iter()
+            .flat_map(|d| &d.options)
+            .flat_map(|c| {
+                std::iter::once(&c.effects).chain(c.callbacks.iter().map(|cb| &cb.effects))
+            })
+            .filter_map(|e| e.get(&m.id))
+            .filter(|v| v.signum() == toward)
+            .map(|v| v.abs())
+            .collect();
+        hits.sort_unstable();
+        let typical = match hits.len() {
+            0 => DEFAULT_DANGER_MARGIN,
+            n => hits[(n * 3 / 4).min(n - 1)],
+        };
+        let drift = if m.per_turn.signum() == toward && m.drift_every <= 1 {
+            m.per_turn.abs()
+        } else {
+            0
+        };
+        Some(typical.max(1) + drift)
     }
 
     pub fn advisor(&self, id: &str) -> Option<&AdvisorDef> {

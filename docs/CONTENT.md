@@ -30,6 +30,12 @@ fail_text = "Shown on game over"
 bands = ["collapsing", "strained", "steady", "healthy"]  # optional: words for the
                                 # hidden-stats view, worst first (2-6, distinct).
                                 # Split evenly from the fail line (or min) to max.
+danger_advisor = "finance"      # optional, needs a fail line: the minister who
+danger_text = "Not one more hit." # warns you when the meter is one typical bad
+                                # decision from its fail line. The margin is derived:
+                                # the upper quartile of the hits options deal this
+                                # meter, plus a quarter's drift toward the line.
+                                # The desk also marks options that would cross it.
 
 [[factions]]                    # same fields as stats, plus:
 weight = 3.0                    # share of the electorate
