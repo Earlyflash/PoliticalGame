@@ -6,9 +6,9 @@ use crate::keys::Keys;
 use crate::style::{ACCENT, palette};
 use crate::style::{Type, TypeExt};
 use crate::widgets::{
-    CARD_WIDTH, DILEMMA_WIDTH, Decision, Outlook, View, YOUR_MARK, coalition_card, dilemma_card,
-    election_night, log_panel, meters_panel, notebook_frame, polls_section, press_section,
-    report_card, swingometer, vote_word,
+    CARD_WIDTH, DILEMMA_WIDTH, Decision, Outlook, View, YOUR_MARK, calendar, coalition_card,
+    date_label, dilemma_card, election_night, log_panel, meters_panel, month_at, notebook_frame,
+    polls_section, press_section, report_card, swingometer, vote_word,
 };
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, RichText};
@@ -19,6 +19,20 @@ impl LeaderApp {
         let Some(game) = self.game.as_mut() else {
             return;
         };
+        if let Screen::Calendar(from) = self.screen {
+            let still = self.view.still;
+            let calm = self.view.reduced_motion;
+            let mut on = false;
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE.fill(palette().night))
+                .show(ui, |ui| {
+                    on = calendar(ui, game, from, keys.confirm, still, calm);
+                });
+            if on {
+                self.screen = Screen::Playing;
+            }
+            return;
+        }
         if matches!(self.screen, Screen::Election) {
             let over = game.is_over();
             let el = game.state.elections.last().cloned();
@@ -31,7 +45,11 @@ impl LeaderApp {
                     }
                 });
             if on {
-                self.screen = if over { Screen::Over } else { Screen::Playing };
+                self.screen = if over {
+                    Screen::Over
+                } else {
+                    after_turn(self.shown_turn, game)
+                };
                 self.autosave();
             }
             return;
@@ -135,15 +153,19 @@ impl LeaderApp {
                 ui.separator();
                 ui.label(
                     RichText::new(format!(
-                        "Term {} of {} · {} {} of {}",
+                        "Term {} of {} · {}",
                         game.term().min(cfg.terms),
                         cfg.terms,
-                        cfg.turn_label,
-                        game.turn_in_term(),
-                        cfg.turns_per_term
+                        date_label(month_at(game.state.turn))
                     ))
                     .chrome(Type::Body),
-                );
+                )
+                .on_hover_text(format!(
+                    "{} {} of {} in this term",
+                    cfg.turn_label,
+                    game.turn_in_term(),
+                    cfg.turns_per_term
+                ));
                 if !narrow {
                     ui.with_layout(rtl, &mut right);
                 }
@@ -182,6 +204,7 @@ impl LeaderApp {
         }
 
         let portraits = &mut self.portraits;
+        let shown_turn = &mut self.shown_turn;
         let mut next: Option<Screen> = None;
         let mut phone = egui::Rect::NOTHING;
         let mut tray = egui::Rect::NOTHING;
@@ -209,6 +232,7 @@ impl LeaderApp {
                         }
                     }
                     Screen::Playing => {
+                        *shown_turn = game.state.turn;
                         let decided =
                             dilemma_card(ui, game, portraits, view, keys).map(|d| match d {
                                 Decision::Choose(i) => game.choose(i),
@@ -235,7 +259,7 @@ impl LeaderApp {
                             } else if game.is_over() {
                                 Screen::Over
                             } else {
-                                Screen::Playing
+                                after_turn(*shown_turn, game)
                             });
                         }
                     }
@@ -360,6 +384,16 @@ fn in_tray_section(ui: &mut egui::Ui, game: &sim::Game) {
             ui.label(RichText::new(&d.title).strong());
             ui.label(RichText::new(format!("({when})")).weak());
         });
+    }
+}
+
+/// Where the game goes once a turn's paper has been read: the calendar
+/// when the clock has moved since the last dilemma, else straight on.
+fn after_turn(shown: u32, game: &sim::Game) -> Screen {
+    if game.state.turn > shown {
+        Screen::Calendar(shown)
+    } else {
+        Screen::Playing
     }
 }
 
