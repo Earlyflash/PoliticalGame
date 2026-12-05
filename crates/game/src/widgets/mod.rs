@@ -2,38 +2,54 @@
 
 mod breaking;
 mod cabinet;
+mod calendar;
+mod coalition;
+mod danger;
 mod dilemma;
+mod election_night;
+pub(crate) mod frame;
 mod gauges;
 mod hemicycle;
 mod log;
 mod meters;
 mod ministry;
+mod mood;
 mod polls;
 mod press_office;
+mod red_box;
 mod report;
+mod reshuffle;
 mod results_map;
 mod run_chart;
 mod street;
 mod swingometer;
+mod trend;
 
+pub(crate) use calendar::{calendar, fix_calendar_time};
+pub(crate) use coalition::coalition_card;
 pub(crate) use dilemma::{Decision, dilemma_card, select_option};
-pub(crate) use hemicycle::fix_seat_progress;
+pub(crate) use election_night::election_night;
+pub(crate) use frame::{Kind, Pixel, plaque};
+pub(crate) use hemicycle::{fix_seat_progress, set_reduced_motion};
 pub(crate) use log::{log_panel, notebook_frame};
 pub(crate) use meters::meters_panel;
 pub(crate) use polls::polls_section;
 pub(crate) use press_office::press_section;
+pub(crate) use red_box::{fix_red_box_time, red_box};
 pub(crate) use report::report_card;
+pub(crate) use reshuffle::reshuffle_section;
 pub(crate) use run_chart::run_chart;
 pub(crate) use swingometer::{Outlook, swingometer};
 
-use crate::style::{ACCENT, BAD, CARD, GOOD, MUTED};
+use crate::style::{ACCENT, palette};
+use crate::style::{Type, TypeExt};
 use eframe::egui::{self, RichText, Vec2};
 use sim::MeterDef;
 use sim::content::{Effects, MeterRef, band_index};
 use sim::{Content, Game};
 
 pub(crate) fn section(ui: &mut egui::Ui, title: &str) {
-    ui.label(RichText::new(title).color(MUTED).strong());
+    ui.label(RichText::new(title).color(palette().muted).strong());
     ui.add_space(4.0);
 }
 
@@ -67,6 +83,9 @@ pub(crate) struct View {
     pub paused: bool,
     /// Skip arrival animations (set for `--screenshot`).
     pub still: bool,
+    /// The player asked for reduced motion (#63): no spinning papers,
+    /// fades or seat count, and a still title scene.
+    pub reduced_motion: bool,
 }
 
 /// A meter reduced to a word: which of `count` bands it is in (0 = worst).
@@ -124,9 +143,9 @@ fn meter_reading(
     match band {
         Some(b) => {
             let color = if b.index == 0 {
-                BAD
+                palette().bad
             } else if b.index + 1 == b.count {
-                GOOD
+                palette().good
             } else {
                 ACCENT
             };
@@ -136,9 +155,9 @@ fn meter_reading(
         None => {
             let danger = in_danger(value, fail);
             let color = if danger {
-                BAD
+                palette().bad
             } else if value >= 60 {
-                GOOD
+                palette().good
             } else {
                 ACCENT
             };
@@ -169,9 +188,14 @@ pub(crate) fn meter_bar(
     ui.add_space(3.0);
 }
 
+/// "Mar Y2": the month a turn fell in, short.
 pub(crate) fn when(game: &Game, turn: u32) -> String {
-    let tpt = game.content.world.game.turns_per_term;
-    format!("T{} Q{}", turn / tpt + 1, turn % tpt + 1)
+    let m = game.month_at(turn);
+    format!(
+        "{} Y{}",
+        &sim::calendar::MONTHS[(m % 12) as usize][..3],
+        m / 12 + 1
+    )
 }
 
 /// The name of whoever holds `id`'s seat now (a successor after a
@@ -258,12 +282,12 @@ pub(crate) fn card_sized(
 ) {
     let width = ui.available_width().min(max_width);
     ui.vertical_centered(|ui| {
-        egui::Frame::new()
-            .fill(CARD)
-            .inner_margin(margin)
-            .corner_radius(10.0)
+        let m = margin as i8 - frame::EDGE as i8;
+        Pixel::new(Kind::Panel)
+            .fill(palette().card)
+            .margin(m)
             .show(ui, |ui| {
-                ui.set_width((width - 2.0 * margin).max(0.0));
+                ui.set_width((width - 2.0 * margin - 2.0 * frame::EDGE).max(0.0));
                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), add);
             });
     });
@@ -272,6 +296,6 @@ pub(crate) fn card_sized(
 pub(crate) fn big_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
     ui.add_sized(
         Vec2::new(260.0, 44.0),
-        egui::Button::new(RichText::new(text).size(18.0)),
+        egui::Button::new(RichText::new(text).ty(Type::Label)),
     )
 }

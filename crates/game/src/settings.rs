@@ -6,6 +6,8 @@
 //! nor write the file unless `LEADER_SAVE_DIR` points them somewhere
 //! harmless, so a player's settings never change a screenshot.
 
+use crate::keys::Bindings;
+use crate::style::{BodyFont, Colours, LineSpacing};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -73,6 +75,14 @@ pub(crate) struct Settings {
     pub timers: bool,
     /// The first-game guide has been finished or skipped.
     pub guide_seen: bool,
+    /// Accessibility (#63): the colour palette, and less animation.
+    pub colours: Colours,
+    pub reduced_motion: bool,
+    /// Accessibility (#63): the font for running text, and its line spacing.
+    pub font: BodyFont,
+    pub line_spacing: LineSpacing,
+    /// Accessibility (#63): the player's keys, as a `[keys]` table.
+    pub keys: Bindings,
 }
 
 impl Default for Settings {
@@ -93,6 +103,11 @@ impl Default for Settings {
             classic: false,
             timers: true,
             guide_seen: false,
+            colours: Colours::Standard,
+            reduced_motion: false,
+            font: BodyFont::Readable,
+            line_spacing: LineSpacing::Normal,
+            keys: Bindings::default(),
         }
     }
 }
@@ -185,6 +200,14 @@ mod tests {
             estimates: true,
             timers: false,
             guide_seen: true,
+            colours: Colours::HighContrast,
+            reduced_motion: true,
+            font: BodyFont::Dyslexic,
+            line_spacing: LineSpacing::Wide,
+            keys: Bindings {
+                defer: eframe::egui::Key::Q,
+                ..Bindings::default()
+            },
             ..Settings::default()
         };
         assert_eq!(Settings::from_toml(&s.to_toml()).unwrap(), s);
@@ -198,7 +221,22 @@ mod tests {
         assert_eq!(s.ui_scale, 175);
         assert_eq!(s.master, 100);
         assert!(s.hidden_stats);
+        assert_eq!(s.colours, Colours::Standard);
+        assert!(!s.reduced_motion);
+        assert_eq!(s.font, BodyFont::Readable);
+        assert_eq!(s.line_spacing, LineSpacing::Normal);
         assert!(Settings::from_toml("window = \"sideways\"").is_err());
+        let s = Settings::from_toml("colours = \"colourblind\"\nreduced_motion = true\n").unwrap();
+        assert_eq!(s.colours, Colours::Colourblind);
+        assert!(s.reduced_motion);
+        let s = Settings::from_toml("font = \"dyslexic\"\nline_spacing = \"relaxed\"\n").unwrap();
+        assert_eq!(s.font, BodyFont::Dyslexic);
+        assert_eq!(s.line_spacing, LineSpacing::Relaxed);
+        assert_eq!(s.keys, Bindings::default());
+        let s = Settings::from_toml("[keys]\nconfirm = \"F\"\n").unwrap();
+        assert_eq!(s.keys.confirm, eframe::egui::Key::F);
+        assert_eq!(s.keys.up, eframe::egui::Key::W);
+        assert!(Settings::from_toml("[keys]\nup = \"Banana\"\n").is_err());
     }
 
     #[test]

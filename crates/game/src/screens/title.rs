@@ -5,8 +5,11 @@
 
 use super::title_scene::{self, EMBER, GOLD, NIGHT, PARCHMENT, PLUM};
 use crate::LeaderApp;
+use crate::keys::{self, Action};
 use crate::save::SaveSlot;
-use crate::style::{BAD, GOOD, MUTED};
+use crate::style::palette;
+use crate::style::{Type, pixel_font};
+use crate::widgets::{Kind, Pixel, plaque};
 use eframe::egui::{self, Align2, Color32, FontId, Key, RichText, Sense, Vec2, pos2, vec2};
 use sim::Difficulty;
 use std::time::Duration;
@@ -31,15 +34,15 @@ impl LeaderApp {
             return;
         };
         let shot = self.args.screenshot.is_some();
-        let now = if shot {
-            SHOT_TIME
-        } else {
-            ui.input(|i| i.time)
-        };
+        // Reduced motion holds the scene still and drops the menu's fade.
+        let calm = self.view.reduced_motion;
+        let clock = ui.input(|i| i.time);
+        let now = if shot { SHOT_TIME } else { clock };
+        let scene_time = if shot || calm { SHOT_TIME } else { clock };
         if shot && !self.args.splash && self.title.menu_at.is_none() {
             self.title.menu_at = Some(f64::NEG_INFINITY);
         }
-        if !shot {
+        if !shot && !calm {
             ui.ctx().request_repaint_after(Duration::from_millis(33));
         }
 
@@ -56,7 +59,13 @@ impl LeaderApp {
         let menu = self
             .title
             .menu_at
-            .map(|at| ((now - at) / FADE).clamp(0.0, 1.0) as f32)
+            .map(|at| {
+                if calm {
+                    1.0
+                } else {
+                    ((now - at) / FADE).clamp(0.0, 1.0) as f32
+                }
+            })
             .unwrap_or(0.0);
         // Ignore the key that opened the menu.
         let menu_live = self.title.menu_at.is_some_and(|at| at < now);
@@ -74,7 +83,7 @@ impl LeaderApp {
         self.title.focus = self.title.focus.min(items.len() - 1);
 
         if self.title.choosing {
-            self.start_screen(ui, &c, now, shot);
+            self.start_screen(ui, &c, scene_time, shot);
             return;
         }
 
@@ -82,14 +91,15 @@ impl LeaderApp {
         let mut store = false;
         let menu_live = menu_live && !self.title.options && !self.title.how_to_play;
         if menu_live {
+            let keys = keys::bindings(ui.ctx());
             ui.input(|i| {
-                if i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::S) {
+                if keys.pressed(i, Action::Down) {
                     self.title.focus = (self.title.focus + 1) % items.len();
                 }
-                if i.key_pressed(Key::ArrowUp) || i.key_pressed(Key::W) {
+                if keys.pressed(i, Action::Up) {
                     self.title.focus = (self.title.focus + items.len() - 1) % items.len();
                 }
-                if i.key_pressed(Key::Enter) || i.key_pressed(Key::Space) {
+                if keys.pressed(i, Action::Confirm) {
                     chosen = Some(items[self.title.focus]);
                 }
             });
@@ -99,8 +109,8 @@ impl LeaderApp {
             .frame(egui::Frame::NONE)
             .show(ui, |ui| {
                 let screen = ui.max_rect();
-                let t = now as f32;
-                let look = if shot {
+                let t = scene_time as f32;
+                let look = if shot || calm {
                     Vec2::ZERO
                 } else {
                     ui.input(|i| i.pointer.hover_pos())
@@ -119,7 +129,7 @@ impl LeaderApp {
                 let a = (1.0 - menu) * pulse;
                 if a > 0.01 {
                     let pos = pos2(screen.center().x, screen.top() + screen.height() * 0.9);
-                    let font = FontId::monospace(24.0);
+                    let font = Type::Heading.font();
                     shadowed(painter, pos, "PRESS ANY KEY", font, fade(GOLD, a), a);
                 }
 
@@ -131,16 +141,9 @@ impl LeaderApp {
                     let top = screen.top() + screen.height() * 0.38;
                     let panel = egui::Rect::from_min_size(pos2(left, top), vec2(width, 10.0));
                     ui.scope_builder(egui::UiBuilder::new().max_rect(panel), |ui| {
-                        egui::Frame::new()
+                        Pixel::new(Kind::Panel)
                             .fill(Color32::from_rgba_unmultiplied(20, 15, 38, 215))
-                            .stroke(egui::Stroke::new(2.0, fade(GOLD, 0.35)))
-                            .inner_margin(16.0)
-                            .shadow(egui::Shadow {
-                                offset: [6, 6],
-                                blur: 0,
-                                spread: 0,
-                                color: Color32::from_rgba_unmultiplied(0, 0, 0, 120),
-                            })
+                            .margin(12)
                             .show(ui, |ui| {
                                 ui.set_width(width - 32.0);
                                 for (n, item) in items.iter().enumerate() {
@@ -165,7 +168,7 @@ impl LeaderApp {
                                     if let (MenuItem::Continue, SaveSlot::Ready(summary)) =
                                         (item, &self.save_slot)
                                     {
-                                        ui.label(RichText::new(summary).small().color(MUTED));
+                                        ui.label(RichText::new(summary).small().color(palette().muted));
                                     }
                                     ui.add_space(4.0);
                                 }
@@ -180,7 +183,7 @@ impl LeaderApp {
                                 }
                                 if let SaveSlot::Unusable(why) = &self.save_slot {
                                     ui.add_space(8.0);
-                                    ui.label(RichText::new(why).color(BAD));
+                                    ui.label(RichText::new(why).color(palette().bad));
                                 }
                             });
                     });
@@ -190,7 +193,7 @@ impl LeaderApp {
                     screen.right_bottom() + vec2(-12.0, -10.0),
                     Align2::RIGHT_BOTTOM,
                     format!("{} dilemmas loaded · prototype build", c.dilemmas.len()),
-                    FontId::proportional(12.0),
+                    Type::Caption.font(),
                     fade(PARCHMENT, 0.55),
                 );
             });
@@ -200,7 +203,8 @@ impl LeaderApp {
         }
         if self.title.options {
             let ctx = ui.ctx().clone();
-            let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
+            let escape = self.options.listening.is_none()
+                && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
             if self.options_window(&ctx) || escape {
                 self.title.options = false;
                 self.title.focus = items.len() - 2;
@@ -242,14 +246,15 @@ impl LeaderApp {
             .unwrap_or(0);
 
         let (mut begin, mut back) = (false, false);
+        let keys = keys::bindings(ui.ctx());
         ui.input(|i| {
-            if i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::S) {
+            if keys.pressed(i, Action::Down) {
                 at = (at + 1) % shown.len();
             }
-            if i.key_pressed(Key::ArrowUp) || i.key_pressed(Key::W) {
+            if keys.pressed(i, Action::Up) {
                 at = (at + shown.len() - 1) % shown.len();
             }
-            begin |= i.key_pressed(Key::Enter) || i.key_pressed(Key::Space);
+            begin |= keys.pressed(i, Action::Confirm);
             back |= i.key_pressed(Key::Escape) || i.key_pressed(Key::Backspace);
         });
 
@@ -269,11 +274,7 @@ impl LeaderApp {
                 ui.scope_builder(egui::UiBuilder::new().max_rect(panel), |ui| {
                     panel_frame().show(ui, |ui| {
                         ui.set_width(width - 40.0);
-                        ui.label(
-                            RichText::new("CHOOSE YOUR START")
-                                .font(FontId::proportional(26.0))
-                                .color(GOLD),
-                        );
+                        plaque(ui, "CHOOSE YOUR START");
                         ui.label(
                             RichText::new(
                                 "How hard should your first term be? This sets the Calder you inherit: \
@@ -303,7 +304,7 @@ impl LeaderApp {
                         ui.label(
                             RichText::new("Up/down to choose, Enter to begin, Esc to go back")
                                 .small()
-                                .color(MUTED),
+                                .color(palette().muted),
                         );
                     });
                 });
@@ -322,17 +323,10 @@ impl LeaderApp {
     }
 }
 
-fn panel_frame() -> egui::Frame {
-    egui::Frame::new()
+fn panel_frame() -> Pixel {
+    Pixel::new(Kind::Panel)
         .fill(Color32::from_rgba_unmultiplied(20, 15, 38, 230))
-        .stroke(egui::Stroke::new(2.0, fade(GOLD, 0.35)))
-        .inner_margin(20.0)
-        .shadow(egui::Shadow {
-            offset: [6, 6],
-            blur: 0,
-            spread: 0,
-            color: Color32::from_rgba_unmultiplied(0, 0, 0, 120),
-        })
+        .margin(16)
 }
 
 /// One starting scenario: its name, a difficulty badge ("Hard" with three
@@ -342,7 +336,7 @@ fn start_card(ui: &mut egui::Ui, sc: &sim::Scenario, focused: bool, t: f32) -> e
     let pad = 14.0;
     let desc = ui.painter().layout(
         sc.description.clone(),
-        FontId::proportional(14.0),
+        Type::Small.font(),
         PARCHMENT,
         width - 2.0 * pad - 26.0,
     );
@@ -378,15 +372,15 @@ fn start_card(ui: &mut egui::Ui, sc: &sim::Scenario, focused: bool, t: f32) -> e
         pos2(x, rect.top() + pad),
         Align2::LEFT_TOP,
         &sc.name,
-        FontId::proportional(19.0),
+        Type::Label.font(),
         if focused { GOLD } else { PARCHMENT },
     );
 
     // Badge: "HARD ■■■", right-aligned on the name's line.
     let (pips, col) = match sc.difficulty {
-        Difficulty::Easy => (1, GOOD),
+        Difficulty::Easy => (1, palette().good),
         Difficulty::Normal => (2, GOLD),
-        Difficulty::Hard => (3, BAD),
+        Difficulty::Hard => (3, palette().bad),
     };
     let right = rect.right() - pad;
     let mid = rect.top() + pad + 11.0;
@@ -408,7 +402,7 @@ fn start_card(ui: &mut egui::Ui, sc: &sim::Scenario, focused: bool, t: f32) -> e
         pos2(right - 46.0, mid),
         Align2::RIGHT_CENTER,
         sc.difficulty.label().to_uppercase(),
-        FontId::monospace(14.0),
+        Type::Label.font(),
         col,
     );
 
@@ -425,7 +419,7 @@ fn logo(painter: &egui::Painter, screen: egui::Rect, t: f32, title: &str, countr
         screen.center().x,
         screen.top() + screen.height() * 0.055 + bob,
     );
-    let font = FontId::proportional(size);
+    let font = pixel_font(size);
     let text = title.to_uppercase();
     let stroke = (size / 16.0).round().max(2.0);
     let draw = |offset: Vec2, col: Color32| {
@@ -516,7 +510,7 @@ fn menu_button(ui: &mut egui::Ui, text: &str, width: f32, focused: bool, t: f32)
         pos2(rect.left() + 30.0, rect.center().y),
         Align2::LEFT_CENTER,
         text,
-        FontId::proportional(18.0),
+        Type::Label.font(),
         ink,
     );
     resp

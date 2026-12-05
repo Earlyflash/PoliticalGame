@@ -10,10 +10,15 @@ rejected, so typos fail loudly. Run `polsim validate` after every edit.
 title = "The Weight of Office"
 country = "the Republic of Calder"
 leader_title = "President"      # default "President"
-turn_label = "Quarter"          # default "Quarter"
+turn_label = "Turn"             # default "Turn"
 turns_per_term = 12
 terms = 2
 election_noise = 3.0            # +/- random swing on election day
+months_per_turn = 3             # the clock counts months; average gap (default 3)
+month_gap = [1, 5]              # fewest/most months one turn moves on (default [1, 5]);
+                                # min <= months_per_turn <= max. A term's gaps always
+                                # sum to turns_per_term * months_per_turn, so elections
+                                # fall on fixed months. Gaps are seeded per term.
 
 [[stats]]                       # national meters
 id = "treasury"                 # snake_case, unique across everything
@@ -30,6 +35,12 @@ fail_text = "Shown on game over"
 bands = ["collapsing", "strained", "steady", "healthy"]  # optional: words for the
                                 # hidden-stats view, worst first (2-6, distinct).
                                 # Split evenly from the fail line (or min) to max.
+danger_advisor = "finance"      # optional, needs a fail line: the minister who
+danger_text = "Not one more hit." # warns you when the meter is one typical bad
+                                # decision from its fail line. The margin is derived:
+                                # the upper quartile of the hits options deal this
+                                # meter, plus a quarter's drift toward the line.
+                                # The desk also marks options that would cross it.
 
 [[factions]]                    # same fields as stats, plus:
 weight = 3.0                    # share of the electorate
@@ -66,6 +77,35 @@ with `honeymoon_text`. After such a win the sim sets flag `coalition` and
 `partner_<party id>` for each partner when you govern with partners, and
 clears them when you govern alone; `content/dilemmas/coalition.toml` reads
 them.
+
+**Forming a government.** With `[election.forming]` set, a hung parliament
+(you short of a majority alone, in any term but the last) stops after
+election night and the player chooses (`Game::form_government`): partners
+whose seats with yours make a majority, each paying its `deal`; a minority
+government if you are the largest party; or opposition, which ends the game
+as a lost election. Without the table the sim picks the biggest willing
+partners, as before. The balance bots always take that old choice.
+
+```toml
+[election.forming]
+court_margin = 6.0        # a party this many points short of partner_min can still be courted...
+court_factor = 2.0        # ...but its deal's losses cost this many times as much
+court_flags = ["coalition_courted"]   # set when you court one
+refuse_text = "Log line when you go into opposition."
+[election.forming.minority]           # a Deal: governing alone without a majority
+ask = "Shown before you choose."
+text = "Shown after."
+effects = { stability = -4 }
+why = { stability = "Every effect needs a why." }
+set_flags = ["minority_government"]
+
+[election.parties.deal]   # on each [[election.parties]] with partner_min
+ask = "A public-sector pay rise in the first budget."
+text = "Outcome when you sign."
+effects = { treasury = -2, workers = 3 }
+why = { treasury = "...", workers = "..." }
+```
+`minority.set_flags` and `court_flags` are cleared at the next election.
 
 Election night's results map comes from `[[election.regions]]` and
 `[election] map`:
@@ -113,6 +153,10 @@ loyal_above = 70      # at or above this for loyal_after quarters in a row:
 loyal_after = 3       #   the sim sets flag loyal_<id> (0 = off)
 agendas = { loyalist = 4, careerist = 2, plotter = 1 }  # hidden agenda weights
 max_plotters = 1      # extra plotter draws become loyalists
+reshuffles_per_term = 1  # sack a minister between decisions, once a term (0 = off):
+                         #   the next successor takes the seat, the sim sets
+                         #   sacked_<id>, and it is not a resignation
+reshuffle_effects = { press = -4, stability = -2 }  # its cost (never positive)
 
 [politics]            # DESIGN EXPERIMENT: press bias against left governments
 press_bias_left = 0.75   # press lost per point of average left lean; 0 = off
@@ -236,6 +280,45 @@ balance bots always choose. The validator wants `seconds` in 5..=120, a
 `default_option` that exists and has no `requires`, non-empty `text`, and
 `deferrable = false`. Players can turn countdowns off in Options.
 
+## Campaign promises (`campaign`, `promise`, `breaks`)
+
+A dilemma with `campaign = true` is a campaign card: it is drawn only in
+the last quarter of a term (the one before each election), and ahead of
+everything else, so a followup due that quarter waits one more. It must set
+`deferrable = false`; make it `once = false` to come back every term.
+
+An option on a campaign card can make a promise. The sim sets its `flag`.
+Any option anywhere with `breaks = ["<flag>"]`, picked while the promise
+stands, pays `effects` once (each with a `why`, never positive), logs
+`text` "because of" the campaign choice, and clears the flag. Standing
+promises are listed with the re-election chance (`Game::promises`), and
+bots count a break's cost when weighing an option.
+
+```toml
+[[dilemma]]
+id = "manifesto_pledge"
+campaign = true
+once = false
+cooldown = 4
+deferrable = false
+
+[[dilemma.options]]
+label = "Pledge: no new taxes"
+effects = { business = 4 }
+[dilemma.options.promise]
+flag = "promise_no_tax"           # unique snake_case; counts as set
+name = "No new taxes"             # listed by the vote projection
+text = "You promised no new taxes."  # shown when it is broken
+effects = { business = -6, press = -4 }
+why = { business = "...", press = "..." }
+
+# elsewhere, on the option that breaks it (counts as reading the flag):
+breaks = ["promise_no_tax"]
+```
+
+The validator wants promises only on campaign cards, a name and text, a
+cost with a `why` per meter, and every `breaks` entry to name a promise.
+
 ## `world.toml` — sleep on it
 
 Any dilemma can be put off ("Sleep on it") unless it sets
@@ -320,6 +403,7 @@ clear_flags = []
 confidence = { finance = -10 }  # direct hit to a minister (e.g. blaming them)
 followup = "port_strike_return" # queue another dilemma...
 followup_in = 4                 # ...this many turns later (default 1)
+followup_in_months = 0          # or: on the first turn this many months later (0 = off)
 requires = { ... }              # option hidden unless met
 [dilemma.options.why]           # REQUIRED: a reason for every effect
 treasury = "The state guarantees wages while cranes sit idle."
@@ -329,7 +413,9 @@ advisor = "finance"
 stance = "against"              # "for" | "against"
 text = "Pay this and every union will be at my door by spring."
 [[dilemma.options.delayed]]     # unintended consequences
-in_turns = 5
+in_turns = 5                    # or in_months = 6: lands on the first turn at least
+                                # six months on, and is shown coming (Chronicle and a
+                                # pin on the calendar). Exactly one of the two.
 chance = 0.7                    # may not happen at all (default 1.0)
 requires = { max = { economy = 40 } }  # checked when due, not when chosen
 text = "Shown with 'because of: <this decision>'"

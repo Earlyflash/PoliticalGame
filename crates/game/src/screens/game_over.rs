@@ -1,7 +1,8 @@
 //! The game-over card: how your time in office ended.
 
-use crate::style::{ACCENT, MUTED};
-use crate::widgets::{big_button, card, run_chart, section, when};
+use crate::style::{ACCENT, palette};
+use crate::style::{Type, TypeExt};
+use crate::widgets::{big_button, card, changes_row_in, run_chart, section, when};
 use eframe::egui::{self, RichText};
 use sim::{Ending, Game};
 
@@ -49,17 +50,17 @@ pub(crate) fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
             }
             None => ("…".into(), String::new()),
         };
-        ui.label(RichText::new(title).size(32.0).color(ACCENT));
+        ui.label(RichText::new(title).ty(Type::Title).color(ACCENT));
         ui.add_space(10.0);
-        ui.label(RichText::new(body).size(17.0));
+        ui.label(RichText::new(body).ty(Type::Body));
         ui.add_space(16.0);
         ui.label(
             RichText::new(format!(
-                "Quarters served: {} · Remembered as: {}",
-                game.state.turn,
+                "Months served: {} · Remembered as: {}",
+                game.month(),
                 game.lean_label()
             ))
-            .color(MUTED),
+            .color(palette().muted),
         );
         for el in &game.state.elections {
             ui.label(
@@ -69,7 +70,7 @@ pub(crate) fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
                     el.share,
                     if el.won { "✔" } else { "✘" }
                 ))
-                .color(MUTED),
+                .color(palette().muted),
             );
         }
         history_books(ui, game);
@@ -78,21 +79,9 @@ pub(crate) fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
             section(ui, "YOUR TIME IN OFFICE");
             run_chart(ui, game);
         }
-        ui.add_space(14.0);
-        section(ui, "THE DECISIONS THAT DEFINED YOU");
-        for o in &game.state.history {
-            ui.label(
-                RichText::new(format!(
-                    "{}  {} — {}",
-                    when(game, o.turn),
-                    o.title,
-                    o.choice
-                ))
-                .small(),
-            );
-        }
+        legacy_recap(ui, game);
         ui.add_space(20.0);
-        if big_button(ui, "Return to title").clicked() {
+        if big_button(ui, "Return to title (Enter)").clicked() {
             back = true;
         }
     });
@@ -122,10 +111,112 @@ fn history_books(ui: &mut egui::Ui, game: &Game) {
         return;
     };
     ui.add_space(6.0);
-    ui.label(RichText::new(&a.byline).italics().color(MUTED));
+    ui.label(RichText::new(&a.byline).italics().color(palette().muted));
     ui.add_space(4.0);
     for p in &a.paragraphs {
-        ui.label(RichText::new(p).size(15.0));
+        ui.label(RichText::new(p).ty(Type::Small));
         ui.add_space(4.0);
+    }
+}
+
+/// The legacy recap: the decisions that moved the country most and what
+/// came of them, the press's slant, the walk-outs and the roads not taken.
+fn legacy_recap(ui: &mut egui::Ui, game: &Game) {
+    let r = sim::recap::recap(game);
+    let pal = palette();
+    let inks = (pal.good, pal.bad);
+    ui.add_space(14.0);
+    section(ui, "THE DECISIONS THAT DEFINED YOU");
+    for d in &r.defining {
+        let o = &d.origin;
+        ui.label(
+            RichText::new(format!(
+                "{}  {} — {}",
+                when(game, o.turn),
+                o.title,
+                o.choice
+            ))
+            .ty(Type::Body),
+        );
+        ui.indent(("defining", o.turn, &o.dilemma), |ui| {
+            changes_row_in(ui, &game.content, &d.immediate, false, inks);
+            for (turn, text, fx) in &d.echoes {
+                ui.label(
+                    RichText::new(format!("{}  because of it: {text}", when(game, *turn)))
+                        .small()
+                        .color(pal.echo),
+                );
+                changes_row_in(ui, &game.content, fx, false, inks);
+            }
+        });
+        ui.add_space(4.0);
+    }
+
+    ui.add_space(10.0);
+    section(ui, "YOUR POLITICS");
+    ui.label(
+        RichText::new(format!(
+            "You governed {}.",
+            game.lean_label().to_lowercase()
+        ))
+        .ty(Type::Small),
+    );
+    if let Some(p) = r.press {
+        let q = if p.quarters == 1 {
+            "quarter"
+        } else {
+            "quarters"
+        };
+        ui.label(
+            RichText::new(format!(
+                "The papers held your lean against you in {} {q}, costing {} Press.",
+                p.quarters, -p.total
+            ))
+            .ty(Type::Small),
+        );
+    }
+
+    if !r.resignations.is_empty() {
+        ui.add_space(10.0);
+        section(ui, "WHO WALKED OUT");
+        for w in &r.resignations {
+            let text = match &w.over {
+                Some(o) => format!("{} resigned over {} ({}).", w.name, o.title, o.choice),
+                None => format!("{} resigned.", w.name),
+            };
+            ui.label(RichText::new(text).ty(Type::Small));
+        }
+    }
+
+    if r.unseen > 0 {
+        ui.add_space(10.0);
+        section(ui, "ROADS NOT TAKEN");
+        let mut line = format!(
+            "{} of {} dilemmas never reached your desk this time.",
+            r.unseen, r.total
+        );
+        if let Some(t) = &r.missed_example {
+            line.push_str(&format!(" You never faced \"{t}\"."));
+        }
+        ui.label(RichText::new(line).ty(Type::Small).color(pal.muted));
+    }
+
+    if game.state.history.len() > r.defining.len() {
+        ui.add_space(6.0);
+        egui::CollapsingHeader::new(format!("Every decision ({})", game.state.history.len()))
+            .id_salt("every_decision")
+            .show(ui, |ui| {
+                for o in &game.state.history {
+                    ui.label(
+                        RichText::new(format!(
+                            "{}  {} — {}",
+                            when(game, o.turn),
+                            o.title,
+                            o.choice
+                        ))
+                        .small(),
+                    );
+                }
+            });
     }
 }

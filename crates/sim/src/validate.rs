@@ -40,6 +40,16 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             "turns_per_term and terms must be > 0".into(),
         );
     }
+    let [lo, hi] = cfg.month_gap;
+    if lo == 0 || lo > cfg.months_per_turn || cfg.months_per_turn > hi {
+        err(
+            "world.game".into(),
+            format!(
+                "month_gap [{lo}, {hi}] must satisfy 1 <= min <= months_per_turn ({}) <= max",
+                cfg.months_per_turn
+            ),
+        );
+    }
 
     // Elections: parties must point at real factions and be able to win seats.
     let el = &c.world.election;
@@ -88,7 +98,30 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             }
         }
         if p.partner_min.is_some_and(|m| !(0.0..=100.0).contains(&m)) {
-            err(loc, "partner_min must be 0-100".into());
+            err(loc.clone(), "partner_min must be 0-100".into());
+        }
+        if let Some(d) = &p.deal {
+            check_deal(c, &loc, d, &mut err);
+        } else if el.forming.is_some() && p.partner_min.is_some() {
+            err(
+                loc,
+                "a party that can partner you needs a `deal` when [election.forming] is set".into(),
+            );
+        }
+    }
+    if let Some(f) = &el.forming {
+        let loc = "world.election.forming".to_string();
+        if f.court_margin < 0.0 {
+            err(loc.clone(), "court_margin can't be negative".into());
+        }
+        if f.court_factor < 1.0 {
+            err(loc.clone(), "court_factor must be >= 1".into());
+        }
+        if !f.minority.ask.trim().is_empty() || !f.minority.effects.is_empty() {
+            check_deal(c, &format!("{loc}.minority"), &f.minority, &mut err);
+        }
+        if f.refuse_text.trim().is_empty() {
+            err(loc, "refuse_text is required".into());
         }
     }
 
@@ -219,8 +252,49 @@ pub fn validate(c: &Content) -> Vec<Issue> {
                 "fail line set but fail_text is empty".into(),
             );
         }
+        let warns = m.danger_advisor.is_some() || !m.danger_text.trim().is_empty();
+        if warns && m.fail_below.is_none() && m.fail_above.is_none() {
+            err(
+                format!("meter '{}'", m.id),
+                "danger_advisor/danger_text need a fail line".into(),
+            );
+        }
+        if let Some(a) = &m.danger_advisor {
+            if c.advisor(a).is_none() {
+                err(
+                    format!("meter '{}'", m.id),
+                    format!("danger_advisor '{a}' is not an advisor"),
+                );
+            }
+            if m.danger_text.trim().is_empty() {
+                err(
+                    format!("meter '{}'", m.id),
+                    "danger_advisor set but danger_text is empty".into(),
+                );
+            }
+        }
     }
     let cab = &c.world.cabinet;
+    for (k, v) in &cab.reshuffle_effects {
+        if c.meter(k).is_none() {
+            err(
+                "world.cabinet".into(),
+                format!("reshuffle effect on unknown meter '{k}'"),
+            );
+        }
+        if *v > 0 {
+            err(
+                "world.cabinet".into(),
+                format!("reshuffle effect on '{k}' is positive; a reshuffle only costs"),
+            );
+        }
+    }
+    if cab.reshuffles_per_term > 0 && !c.world.advisors.iter().any(|a| !a.successors.is_empty()) {
+        err(
+            "world.cabinet".into(),
+            "reshuffles_per_term is set but no minister has a successor to bring in".into(),
+        );
+    }
     for k in cab.resignation_effects.keys() {
         if c.meter(k).is_none() {
             err(
@@ -424,6 +498,9 @@ pub fn validate(c: &Content) -> Vec<Issue> {
     let mut read: BTreeSet<String> = BTreeSet::new();
     for a in &c.world.advisors {
         settable.insert(format!("resigned_{}", a.id));
+        if cab.reshuffles_per_term > 0 && !a.successors.is_empty() {
+            settable.insert(format!("sacked_{}", a.id));
+        }
         if cab.disloyal_after > 0 {
             settable.insert(format!("disloyal_{}", a.id));
         }
@@ -448,6 +525,16 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             settable.insert(format!("partner_{}", p.id));
         }
     }
+    // Set when you form a government after a hung parliament.
+    if let Some(f) = &c.world.election.forming {
+        settable.extend(f.court_flags.iter().cloned());
+        settable.extend(f.minority.set_flags.iter().cloned());
+    }
+    for p in &c.world.election.parties {
+        if let Some(d) = &p.deal {
+            settable.extend(d.set_flags.iter().cloned());
+        }
+    }
     let mut note_reads = |r: &Requirements| {
         read.extend(r.flags.iter().cloned());
         read.extend(r.not_flags.iter().cloned());
@@ -459,6 +546,7 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         for o in &d.options {
             note_reads(&o.requires);
             settable.extend(o.set_flags.iter().cloned());
+            settable.extend(o.promise.iter().map(|p| p.flag.clone()));
             for dl in &o.delayed {
                 note_reads(&dl.requires);
                 settable.extend(dl.set_flags.iter().cloned());
@@ -480,6 +568,12 @@ pub fn validate(c: &Content) -> Vec<Issue> {
     for m in &c.world.newsroom.moves {
         settable.extend(m.set_flags.iter().cloned());
     }
+    read.extend(
+        c.dilemmas
+            .iter()
+            .flat_map(|d| d.options.iter())
+            .flat_map(|o| o.breaks.iter().cloned()),
+    );
     check_scenarios(c, &read, &mut err);
     let settable_ref: BTreeSet<&str> = settable.iter().map(String::as_str).collect();
     let settable = settable_ref;
@@ -510,7 +604,7 @@ pub fn validate(c: &Content) -> Vec<Issue> {
     // Decisions nothing ever remembers.
     for f in &settable {
         // The sim sets these for every minister; content needn't read all.
-        let sim_set = ["resigned_", "disloyal_", "loyal_", "partner_"];
+        let sim_set = ["resigned_", "sacked_", "disloyal_", "loyal_", "partner_"];
         if !read.contains(*f) && !sim_set.iter().any(|p| f.starts_with(p)) {
             warn(
                 format!("flag '{f}'"),
@@ -519,6 +613,7 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         }
     }
 
+    let mut promise_flags: BTreeSet<&str> = BTreeSet::new();
     for d in &c.dilemmas {
         let loc = format!("dilemma '{}' ({})", d.id, d.source.display());
         if d.title.trim().is_empty() || d.text.trim().is_empty() {
@@ -545,6 +640,12 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             warn(
                 loc.clone(),
                 "repeatable dilemma with cooldown 0 may repeat constantly".into(),
+            );
+        }
+        if d.campaign && (d.deferrable || d.followup_only) {
+            err(
+                loc.clone(),
+                "campaign cards must set deferrable = false and not be followup_only".into(),
             );
         }
         if d.followup_only && !referenced.contains(d.id.as_str()) {
@@ -692,8 +793,11 @@ pub fn validate(c: &Content) -> Vec<Issue> {
                 all_delayed.extend(cb.delayed.iter());
             }
             for dl in &all_delayed {
-                if dl.in_turns == 0 {
-                    err(oloc.clone(), "delayed.in_turns must be >= 1".into());
+                if (dl.in_turns == 0) == (dl.in_months == 0) {
+                    err(
+                        oloc.clone(),
+                        "delayed needs exactly one of in_turns or in_months (>= 1)".into(),
+                    );
                 }
                 if !(dl.chance > 0.0 && dl.chance <= 1.0) {
                     err(oloc.clone(), "delayed.chance must be in (0, 1]".into());
@@ -714,6 +818,9 @@ pub fn validate(c: &Content) -> Vec<Issue> {
                     }
                 }
             }
+            if o.followup_in_months > 0 && o.followup.is_none() {
+                err(oloc.clone(), "followup_in_months without a followup".into());
+            }
             if let Some(f) = &o.followup {
                 if c.dilemma(f).is_none() {
                     err(oloc.clone(), format!("followup to unknown dilemma '{f}'"));
@@ -722,6 +829,54 @@ pub fn validate(c: &Content) -> Vec<Issue> {
                 }
             }
             check_reqs(c, &o.requires, &settable, &oloc, &mut err);
+            if let Some(p) = &o.promise {
+                if !d.campaign {
+                    err(
+                        oloc.clone(),
+                        "promises are made on campaign cards only".into(),
+                    );
+                }
+                if !is_ident(&p.flag) || !promise_flags.insert(p.flag.as_str()) {
+                    err(
+                        oloc.clone(),
+                        format!("promise flag '{}' must be unique snake_case", p.flag),
+                    );
+                }
+                if p.text.trim().is_empty() {
+                    err(
+                        oloc.clone(),
+                        "promise needs text for when it is broken".into(),
+                    );
+                }
+                if p.effects.values().all(|v| *v >= 0) {
+                    err(
+                        oloc.clone(),
+                        "breaking a promise must cost something".into(),
+                    );
+                }
+                for (k, v) in &p.effects {
+                    if c.meter(k).is_none() {
+                        err(oloc.clone(), format!("promise cost on unknown meter '{k}'"));
+                    }
+                    if *v > 0 {
+                        err(
+                            oloc.clone(),
+                            format!("promise cost on '{k}' must not be positive"),
+                        );
+                    }
+                    if p.why.get(k).is_none_or(|w| w.trim().is_empty()) {
+                        err(oloc.clone(), format!("promise cost on '{k}' has no why"));
+                    }
+                }
+            }
+            for f in &o.breaks {
+                if c.promise(f).is_none() {
+                    err(
+                        oloc.clone(),
+                        format!("breaks '{f}', which no campaign option promises"),
+                    );
+                }
+            }
 
             // No free lunches: some cost must exist, now, later or via the past.
             let has_cost = o.effects.values().any(|v| *v < 0)
@@ -773,6 +928,8 @@ pub fn pareto_dominated(c: &Content, d: &crate::content::Dilemma) -> Vec<(usize,
             && o.followup.is_none()
             && o.requires.is_empty()
             && o.callbacks.is_empty()
+            && o.promise.is_none()
+            && o.breaks.is_empty()
     };
     let mut out = Vec::new();
     for (i, a) in d.options.iter().enumerate() {
@@ -916,6 +1073,40 @@ fn check_history(
             "history".into(),
             "needs an unconditional verdict as a fallback".into(),
         );
+    }
+}
+
+/// A way into government (a party's deal, or minority rule): it says what
+/// it costs, every effect is on a real meter and has a why.
+fn check_deal(
+    c: &Content,
+    loc: &str,
+    d: &crate::content::Deal,
+    err: &mut impl FnMut(String, String),
+) {
+    if d.ask.trim().is_empty() || d.text.trim().is_empty() {
+        err(loc.to_string(), "a deal needs an `ask` and a `text`".into());
+    }
+    if d.effects.is_empty() {
+        err(loc.to_string(), "a deal needs a price (`effects`)".into());
+    }
+    for k in d.effects.keys() {
+        if c.meter(k).is_none() {
+            err(
+                loc.to_string(),
+                format!("deal effect on unknown meter '{k}'"),
+            );
+        } else if d.why.get(k).is_none_or(|w| w.trim().is_empty()) {
+            err(loc.to_string(), format!("deal effect on '{k}' has no why"));
+        }
+    }
+    for k in d.why.keys() {
+        if !d.effects.contains_key(k) {
+            err(
+                loc.to_string(),
+                format!("`why` for '{k}' but no effect on it"),
+            );
+        }
     }
 }
 
