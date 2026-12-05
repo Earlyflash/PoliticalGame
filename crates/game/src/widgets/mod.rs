@@ -2,6 +2,7 @@
 
 mod breaking;
 mod cabinet;
+mod calendar;
 mod coalition;
 mod dilemma;
 mod election_night;
@@ -20,6 +21,7 @@ mod run_chart;
 mod street;
 mod swingometer;
 
+pub(crate) use calendar::{calendar, date_label, fix_calendar_time, month_at};
 pub(crate) use coalition::coalition_card;
 pub(crate) use dilemma::{Decision, dilemma_card, select_option};
 pub(crate) use election_night::election_night;

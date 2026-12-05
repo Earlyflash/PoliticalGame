@@ -95,6 +95,9 @@ struct Args {
     /// Go on from an election turn's paper to election night (with
     /// `--autoplay` and `--report`), for screenshots.
     election_night: bool,
+    /// After autoplay, show the calendar between the last two turns held
+    /// at this many seconds (`--calendar [S]`), for screenshots.
+    calendar: Option<f32>,
     /// Play the cabinet-room prototype instead of the game.
     cabinet_room: bool,
     /// Fast-forward the cabinet-room scene by this many seconds.
@@ -154,6 +157,13 @@ impl Args {
                 "--how-to-play" => a.how_to_play = true,
                 "--replay" => a.replay = it.next().map(Into::into),
                 "--scenario" => a.scenario = it.next(),
+                "--calendar" => {
+                    let t = it.peek().and_then(|t| t.parse().ok());
+                    if t.is_some() {
+                        it.next();
+                    }
+                    a.calendar = Some(t.unwrap_or(f32::MAX));
+                }
                 "--seats" => a.seats = it.next().and_then(|v| v.parse().ok()),
                 "--choose-start" => a.choose_start = true,
                 "--cabinet-room" => a.cabinet_room = true,
@@ -161,7 +171,7 @@ impl Args {
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--tray] [--sleep N] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--guide [N]] [--how-to-play] [--replay FILE] [--seats F] [--cabinet-room [--scene-time S]] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--tray] [--sleep N] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--guide [N]] [--how-to-play] [--replay FILE] [--seats F] [--calendar [S]] [--cabinet-room [--scene-time S]] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -226,6 +236,9 @@ enum Screen {
     Report(Box<TurnReport>),
     /// Election night, full screen, after the term's last paper (#171).
     Election,
+    /// The calendar between turns (#104), flipping on from the month of
+    /// turn `from` to the current one.
+    Calendar(u32),
     Over,
     Error(String),
 }
@@ -234,6 +247,9 @@ struct LeaderApp {
     content: Option<Arc<Content>>,
     game: Option<Game>,
     screen: Screen,
+    /// The turn whose dilemma was last on screen: the calendar flips on
+    /// from it once the clock has moved.
+    shown_turn: u32,
     save_slot: SaveSlot,
     seed: u64,
     view: View,
@@ -327,6 +343,13 @@ impl LeaderApp {
             && r.election.as_ref().is_some_and(|e| e.count.is_some())
         {
             app.screen = Screen::Election;
+        }
+        if let (Some(t), Some(game)) = (app.args.calendar, &app.game)
+            && game.state.turn > 0
+            && !game.is_over()
+        {
+            app.screen = Screen::Calendar(game.state.turn - 1);
+            widgets::fix_calendar_time(&cc.egui_ctx, t);
         }
         let seats = app.args.seats.or(app.args.screenshot.as_ref().map(|_| 1.0));
         if let Some(p) = seats {
@@ -426,6 +449,7 @@ impl LeaderApp {
                 content: Some(Arc::new(c)),
                 game: None,
                 screen: Screen::Title,
+                shown_turn: 0,
                 save_slot: SaveSlot::Empty,
                 seed: seed_from_time(),
                 view: View::default(),
@@ -446,6 +470,7 @@ impl LeaderApp {
                 content: None,
                 game: None,
                 screen: Screen::Error(e),
+                shown_turn: 0,
                 save_slot: SaveSlot::Empty,
                 seed: 0,
                 view: View::default(),
