@@ -1,11 +1,17 @@
 //! Keyboard play on the game screen, so a whole run works without a mouse
 //! (Steam Deck's keyboard emulation included).
 //!
-//! `1`–`5` pick an option, the arrow keys (or `W`/`S`) move between them,
+//! `1`–`9` pick an option, the arrow keys (or `W`/`S`) move between them,
 //! `Enter` or `Space` decides or continues, `Z` sleeps on it, and `Esc`
 //! opens the pause menu (handled there).
+//!
+//! The letter keys are the player's to change (#63): `W`, `S`, `Space` and
+//! `Z` are only defaults, kept in [`Bindings`] in the settings. The arrows,
+//! `Enter`, the number keys and `Esc` always work, so no binding can lock a
+//! player out of the menus.
 
-use eframe::egui::{self, Key, Modifiers};
+use eframe::egui::{self, InputState, Key, Modifiers};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 const NUMBERS: [Key; 9] = [
     Key::Num1,
@@ -19,6 +25,151 @@ const NUMBERS: [Key; 9] = [
     Key::Num9,
 ];
 
+/// Something a key does, wherever the player is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Action {
+    Up,
+    Down,
+    Confirm,
+    Defer,
+}
+
+impl Action {
+    pub(crate) const ALL: [Action; 4] = [Action::Up, Action::Down, Action::Confirm, Action::Defer];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Action::Up => "Move up",
+            Action::Down => "Move down",
+            Action::Confirm => "Decide / continue",
+            Action::Defer => "Sleep on it",
+        }
+    }
+
+    /// The key that always does this, whatever the binding.
+    fn fixed(self) -> Option<Key> {
+        match self {
+            Action::Up => Some(Key::ArrowUp),
+            Action::Down => Some(Key::ArrowDown),
+            Action::Confirm => Some(Key::Enter),
+            Action::Defer => None,
+        }
+    }
+}
+
+/// The player's keys for each [`Action`], saved with the settings by key
+/// name (`up = "W"`).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Bindings {
+    #[serde(with = "key_name")]
+    pub up: Key,
+    #[serde(with = "key_name")]
+    pub down: Key,
+    #[serde(with = "key_name")]
+    pub confirm: Key,
+    #[serde(with = "key_name")]
+    pub defer: Key,
+}
+
+impl Default for Bindings {
+    fn default() -> Self {
+        Bindings {
+            up: Key::W,
+            down: Key::S,
+            confirm: Key::Space,
+            defer: Key::Z,
+        }
+    }
+}
+
+/// Keys that can't be bound, because they always do their own job.
+pub(crate) fn reserved(key: Key) -> bool {
+    NUMBERS.contains(&key)
+        || matches!(
+            key,
+            Key::Escape | Key::ArrowUp | Key::ArrowDown | Key::Enter | Key::Backspace
+        )
+}
+
+impl Bindings {
+    pub(crate) fn get(&self, action: Action) -> Key {
+        match action {
+            Action::Up => self.up,
+            Action::Down => self.down,
+            Action::Confirm => self.confirm,
+            Action::Defer => self.defer,
+        }
+    }
+
+    fn slot(&mut self, action: Action) -> &mut Key {
+        match action {
+            Action::Up => &mut self.up,
+            Action::Down => &mut self.down,
+            Action::Confirm => &mut self.confirm,
+            Action::Defer => &mut self.defer,
+        }
+    }
+
+    /// Bind `key` to `action`. A key already used by another action swaps
+    /// over, so one key never does two things. Returns false (and changes
+    /// nothing) for a reserved key.
+    pub(crate) fn bind(&mut self, action: Action, key: Key) -> bool {
+        if reserved(key) {
+            return false;
+        }
+        let old = self.get(action);
+        if let Some(other) = Action::ALL.into_iter().find(|&a| self.get(a) == key) {
+            *self.slot(other) = old;
+        }
+        *self.slot(action) = key;
+        true
+    }
+
+    /// Whether `action`'s fixed or bound key went down this frame.
+    pub(crate) fn pressed(&self, i: &InputState, action: Action) -> bool {
+        action.fixed().is_some_and(|k| i.key_pressed(k)) || i.key_pressed(self.get(action))
+    }
+
+    /// Like [`Bindings::pressed`], but consumes the key so a focused button
+    /// doesn't also fire. Both keys are consumed if both went down.
+    fn consume(&self, i: &mut InputState, action: Action) -> bool {
+        let fixed = action
+            .fixed()
+            .is_some_and(|k| i.consume_key(Modifiers::NONE, k));
+        fixed | i.consume_key(Modifiers::NONE, self.get(action))
+    }
+}
+
+/// The bindings in force, as set by [`set_bindings`].
+pub(crate) fn bindings(ctx: &egui::Context) -> Bindings {
+    ctx.data(|m| m.get_temp(bindings_id())).unwrap_or_default()
+}
+
+/// Put `b` in force for every screen.
+pub(crate) fn set_bindings(ctx: &egui::Context, b: Bindings) {
+    ctx.data_mut(|m| m.insert_temp(bindings_id(), b));
+}
+
+fn bindings_id() -> egui::Id {
+    egui::Id::unique("leader_key_bindings")
+}
+
+/// Keys are saved by their egui name ("W", "Space", "F5").
+mod key_name {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(key: &Key, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(key.name())
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Key, D::Error> {
+        let name = String::deserialize(d)?;
+        Key::from_name(&name)
+            .ok_or_else(|| serde::de::Error::custom(format!("unknown key {name:?}")))
+    }
+}
+
 /// The keys pressed this frame that the game screen acts on.
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub(crate) struct Keys {
@@ -26,9 +177,9 @@ pub(crate) struct Keys {
     pub number: Option<usize>,
     /// Up (-1) or down (+1) through the options.
     pub step: i32,
-    /// Enter or Space: decide, or continue past the paper.
+    /// Enter or the confirm key: decide, or continue past the paper.
     pub confirm: bool,
-    /// Z: sleep on it.
+    /// The sleep-on-it key.
     pub defer: bool,
 }
 
@@ -36,13 +187,16 @@ impl Keys {
     /// Read (and consume, so a focused button doesn't also fire) this
     /// frame's keys.
     pub(crate) fn read(ctx: &egui::Context) -> Self {
+        let b = bindings(ctx);
         ctx.input_mut(|i| {
-            let mut press = |k| i.consume_key(Modifiers::NONE, k);
-            let number = NUMBERS.iter().position(|&k| press(k)).map(|n| n + 1);
-            let up = press(Key::ArrowUp) | press(Key::W);
-            let down = press(Key::ArrowDown) | press(Key::S);
-            let confirm = press(Key::Enter) | press(Key::Space);
-            let defer = press(Key::Z);
+            let number = NUMBERS
+                .iter()
+                .position(|&k| i.consume_key(Modifiers::NONE, k))
+                .map(|n| n + 1);
+            let up = b.consume(i, Action::Up);
+            let down = b.consume(i, Action::Down);
+            let confirm = b.consume(i, Action::Confirm);
+            let defer = b.consume(i, Action::Defer);
             Keys {
                 number,
                 step: i32::from(down) - i32::from(up),
@@ -113,5 +267,27 @@ mod tests {
         assert_eq!(select(&opts, Some(0), step(-1)), Some(3));
         assert_eq!(select(&opts, Some(2), Keys::default()), Some(2));
         assert_eq!(select(&[], None, step(1)), None);
+    }
+
+    #[test]
+    fn binding_a_used_key_swaps_it() {
+        let mut b = Bindings::default();
+        assert!(b.bind(Action::Defer, Key::Q));
+        assert_eq!(b.defer, Key::Q);
+        // S was "down", so down takes up's old key.
+        assert!(b.bind(Action::Up, Key::S));
+        assert_eq!((b.up, b.down), (Key::S, Key::W));
+        // Rebinding to the same key changes nothing.
+        assert!(b.bind(Action::Up, Key::S));
+        assert_eq!((b.up, b.down), (Key::S, Key::W));
+    }
+
+    #[test]
+    fn reserved_keys_cannot_be_bound() {
+        let mut b = Bindings::default();
+        for k in [Key::Escape, Key::Enter, Key::ArrowUp, Key::Num3] {
+            assert!(!b.bind(Action::Confirm, k));
+        }
+        assert_eq!(b, Bindings::default());
     }
 }
