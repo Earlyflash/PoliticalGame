@@ -148,18 +148,18 @@ election-loss share (the tightest limit today).
 Each is one Idea issue and one PR. Steps 1 and 2 are sim; 3 and 5 depend on
 Paul's answers.
 
-1. **Groups and trait records in sim.** Schema (`stances`, wealth bands,
+1. **Groups and trait records in sim** (#229). Schema (`stances`, wealth bands,
    `[electorate]` with `k`), validator, group approval, type approval as the
    mean. No content uses traits yet, so balance must come out identical.
-2. **Elections count groups.** Per-group votes, `appeal_traits`, "who
+2. **Elections count groups** (#230). Per-group votes, `appeal_traits`, "who
    moved" in the election breakdown. Depends on 1.
-3. **Military as an institution.** Per open question 1. Depends on 1.
-4. **Trait effects in content.** One dilemma file per PR (`Part of`),
+3. **Military as an institution** (#231). Per open question 1. Depends on 1.
+4. **Trait effects in content** (#232). One dilemma file per PR (`Part of`),
    adding trait effects where a decision is about values, not one group.
    Depends on 2.
-5. **New types: farmers, young, retirees.** The rename plus retirees, with
+5. **New types: farmers, young, retirees** (#233). The rename plus retirees, with
    voices and party appeal. Per open question 2. Depends on 2.
-6. **See the electorate.** Polls by type, region and band; mood grid on
+6. **See the electorate** (#234). Polls by type, region and band; mood grid on
    State of the Nation; voices name their group. Depends on 2; pairs with
    #71.
 
