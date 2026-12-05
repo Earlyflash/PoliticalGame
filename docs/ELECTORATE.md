@@ -1,7 +1,7 @@
 # Design: a richer electorate (#74)
 
-Status: **proposal**. Open questions at the end are Paul's to decide; the
-build steps assume the recommended answers until he does.
+Status: **agreed**. Paul settled the two open questions on 5 Dec (see
+"Decisions" at the end).
 
 ## The problem
 
@@ -35,11 +35,11 @@ existing faction effects in `content/dilemmas` keep their meaning with no
 migration. Each type keeps `start`, `drift`, `bands`, `fail_below` and its
 minister link.
 
-Recommended end state (open question 2): workers, business owners, farmers,
+End state (decision 2): workers, business owners, farmers,
 students and young people, retirees. `rural` becomes `farmers` and
 `progressives` becomes `young` by a mechanical rename (the effects already
 fit those groups); `retirees` is new and reached mostly through traits.
-Military: see open question 1.
+Military is no longer a voter type (decision 1).
 
 ### Regions
 
@@ -145,31 +145,31 @@ election-loss share (the tightest limit today).
 
 ## Build steps
 
-Each is one Idea issue and one PR. Steps 1 and 2 are sim; 3 and 5 depend on
-Paul's answers.
+Each is one Idea issue and one PR. Steps 1 and 2 are sim.
 
 1. **Groups and trait records in sim** (#229). Schema (`stances`, wealth bands,
    `[electorate]` with `k`), validator, group approval, type approval as the
    mean. No content uses traits yet, so balance must come out identical.
 2. **Elections count groups** (#230). Per-group votes, `appeal_traits`, "who
    moved" in the election breakdown. Depends on 1.
-3. **Military as an institution** (#231). Per open question 1. Depends on 1.
+3. **Military as an institution** (#231). Keeps its meter, coup and minister;
+   loses its votes and party appeal. Depends on 1.
 4. **Trait effects in content** (#232). One dilemma file per PR (`Part of`),
    adding trait effects where a decision is about values, not one group.
    Depends on 2.
 5. **New types: farmers, young, retirees** (#233). The rename plus retirees, with
-   voices and party appeal. Per open question 2. Depends on 2.
+   voices and party appeal. Depends on 2.
 6. **See the electorate** (#234). Polls by type, region and band; mood grid on
    State of the Nation; voices name their group. Depends on 2; pairs with
    #71.
 
-## Open questions (Paul decides)
+## Decisions
 
-1. **Military: voter bloc or institution?** Recommended: an institution.
-   It keeps its meter, coup (`fail_below`) and minister, but has no votes;
-   its weight moves to the other types. The alternative is to keep a small
-   "service families" voter type alongside the institution.
-2. **Which types?** Recommended: workers, business owners, farmers, young,
-   retirees (rename two, add one). The alternative is to keep today's four
-   civilian factions and only add regions and wealth.
-3. Later, not now: should wealth bands shift with the economy?
+1. **Military is an institution only** (Paul, 5 Dec). It keeps its meter,
+   coup (`fail_below`) and minister, but has no votes; its weight moves to
+   the other types. No separate service-families voter type.
+2. **Types are workers, business owners, farmers, young people and
+   retirees** (Paul, 5 Dec): rename `rural` and `progressives`, add
+   `retirees`.
+
+Still open, for later: should wealth bands shift with the economy?
