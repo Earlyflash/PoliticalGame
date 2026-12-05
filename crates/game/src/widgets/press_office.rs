@@ -40,7 +40,7 @@ pub(crate) fn press_section(ui: &mut egui::Ui, game: &Game) -> Option<(String, S
             .map(|x| x.label.to_lowercase())
             .unwrap_or_default();
         ui.label(
-            RichText::new(format!("Done this quarter: {label}."))
+            RichText::new(format!("Done this turn: {label}."))
                 .small()
                 .color(palette().muted),
         );
