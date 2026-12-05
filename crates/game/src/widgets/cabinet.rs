@@ -9,6 +9,7 @@ use super::frame::{self, Kind, Pixel};
 use super::ministry::{self, ICON};
 use super::mood::{MOOD, mood, mood_tip, paint_mood};
 use crate::assets;
+use crate::daylight::{self, Light};
 use crate::portraits::{NATIVE, Portraits};
 use crate::style::palette;
 use crate::style::{Type, TypeExt};
@@ -222,6 +223,26 @@ pub(crate) fn cabinet_room(
             [pos2(x, wainscot.top() + 6.0), pos2(x, table_top)],
             Stroke::new(1.0, palette().outline),
         ));
+    }
+    // The hour's light over the wall (#213), and wall lamps lit between
+    // the seats once it is dark. Only the wall: the cards, names and
+    // bubbles in front keep their contrast.
+    let light = daylight::light();
+    if let Some(tint) = light.tint() {
+        wall.push(Shape::rect_filled(room, 6.0, tint));
+    }
+    if matches!(light, Light::Dusk | Light::Night) {
+        let glow = light.lamplight();
+        for i in 1..advisors.len() {
+            let at = pos2(origin.x + seat_w * i as f32, origin.y + 26.0);
+            wall.push(Shape::circle_filled(at, 22.0, glow));
+            wall.push(Shape::circle_filled(at, 12.0, glow));
+            wall.push(Shape::rect_filled(
+                Rect::from_center_size(at, vec2(6.0, 8.0)),
+                1.0,
+                palette().gold,
+            ));
+        }
     }
     ui.painter().set(backdrop, Shape::Vec(wall));
     ui.allocate_rect(room, egui::Sense::hover());
