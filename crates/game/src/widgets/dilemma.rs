@@ -263,7 +263,7 @@ fn sleep_on_it(ui: &mut egui::Ui, game: &Game) -> bool {
             })
             .collect();
         let hint = format!(
-            "Put this off for {} quarters. Being seen to dither costs {} now, \
+            "Put this off for {} turns. Being seen to dither costs {} now, \
              and when it comes back every option will hurt more. You can only \
              put it off once.",
             cfg.in_turns,

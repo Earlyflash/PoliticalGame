@@ -53,6 +53,19 @@ pub(crate) fn log_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, notebook: 
     } else {
         section(ui, "CHRONICLE");
     }
+    // Announced for a named month (`in_months`): the calendar pins them too.
+    for u in game.upcoming() {
+        ui.label(
+            RichText::new(format!(
+                "Expected {}: news of “{}”",
+                sim::calendar::date_label(u.month),
+                u.title
+            ))
+            .small()
+            .italics()
+            .color(when_color),
+        );
+    }
     egui::ScrollArea::vertical().show(ui, |ui| {
         for e in game.state.log.iter().rev() {
             ui.label(RichText::new(when(game, e.turn)).small().color(when_color));

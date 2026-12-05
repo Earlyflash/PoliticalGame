@@ -25,7 +25,7 @@ mod street;
 mod swingometer;
 mod trend;
 
-pub(crate) use calendar::{calendar, date_label, fix_calendar_time, month_at};
+pub(crate) use calendar::{calendar, fix_calendar_time};
 pub(crate) use coalition::coalition_card;
 pub(crate) use dilemma::{Decision, dilemma_card, select_option};
 pub(crate) use election_night::election_night;
@@ -188,9 +188,14 @@ pub(crate) fn meter_bar(
     ui.add_space(3.0);
 }
 
+/// "Mar Y2": the month a turn fell in, short.
 pub(crate) fn when(game: &Game, turn: u32) -> String {
-    let tpt = game.content.world.game.turns_per_term;
-    format!("T{} Q{}", turn / tpt + 1, turn % tpt + 1)
+    let m = game.month_at(turn);
+    format!(
+        "{} Y{}",
+        &sim::calendar::MONTHS[(m % 12) as usize][..3],
+        m / 12 + 1
+    )
 }
 
 /// The name of whoever holds `id`'s seat now (a successor after a

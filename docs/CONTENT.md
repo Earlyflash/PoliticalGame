@@ -10,10 +10,15 @@ rejected, so typos fail loudly. Run `polsim validate` after every edit.
 title = "The Weight of Office"
 country = "the Republic of Calder"
 leader_title = "President"      # default "President"
-turn_label = "Quarter"          # default "Quarter"
+turn_label = "Turn"             # default "Turn"
 turns_per_term = 12
 terms = 2
 election_noise = 3.0            # +/- random swing on election day
+months_per_turn = 3             # the clock counts months; average gap (default 3)
+month_gap = [1, 5]              # fewest/most months one turn moves on (default [1, 5]);
+                                # min <= months_per_turn <= max. A term's gaps always
+                                # sum to turns_per_term * months_per_turn, so elections
+                                # fall on fixed months. Gaps are seeded per term.
 
 [[stats]]                       # national meters
 id = "treasury"                 # snake_case, unique across everything
@@ -398,6 +403,7 @@ clear_flags = []
 confidence = { finance = -10 }  # direct hit to a minister (e.g. blaming them)
 followup = "port_strike_return" # queue another dilemma...
 followup_in = 4                 # ...this many turns later (default 1)
+followup_in_months = 0          # or: on the first turn this many months later (0 = off)
 requires = { ... }              # option hidden unless met
 [dilemma.options.why]           # REQUIRED: a reason for every effect
 treasury = "The state guarantees wages while cranes sit idle."
@@ -407,7 +413,9 @@ advisor = "finance"
 stance = "against"              # "for" | "against"
 text = "Pay this and every union will be at my door by spring."
 [[dilemma.options.delayed]]     # unintended consequences
-in_turns = 5
+in_turns = 5                    # or in_months = 6: lands on the first turn at least
+                                # six months on, and is shown coming (Chronicle and a
+                                # pin on the calendar). Exactly one of the two.
 chance = 0.7                    # may not happen at all (default 1.0)
 requires = { max = { economy = 40 } }  # checked when due, not when chosen
 text = "Shown with 'because of: <this decision>'"
