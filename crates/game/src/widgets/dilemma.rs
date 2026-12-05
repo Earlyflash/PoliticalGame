@@ -352,6 +352,7 @@ fn option_row(
                     }
                 });
             });
+            super::danger::sink_line(ui, game, c, palette().ink_bad);
             if view.estimates {
                 let ink = (palette().ink_good, palette().ink_bad);
                 changes_row_in(ui, content, &game.option_effects(c), view.hidden_stats, ink);

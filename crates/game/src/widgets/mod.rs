@@ -4,6 +4,7 @@ mod breaking;
 mod cabinet;
 mod calendar;
 mod coalition;
+mod danger;
 mod dilemma;
 mod election_night;
 pub(crate) mod frame;
