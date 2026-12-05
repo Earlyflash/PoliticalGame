@@ -40,6 +40,8 @@ struct Args {
     hidden_stats: Option<bool>,
     /// Commission this poll tier after autoplay (for screenshots).
     poll: Option<String>,
+    /// Sack this minister (advisor id) in a reshuffle after autoplay.
+    reshuffle: Option<String>,
     /// Resume the saved game straight away, skipping the title screen.
     resume: bool,
     /// With `--screenshot`, capture the splash instead of the main menu.
@@ -121,6 +123,7 @@ impl Args {
                 "--hidden-stats" => a.hidden_stats = Some(true),
                 "--show-stats" => a.hidden_stats = Some(false),
                 "--poll" => a.poll = it.next(),
+                "--reshuffle" => a.reshuffle = it.next(),
                 "--continue" => a.resume = true,
                 "--splash" => a.splash = true,
                 "--ui-scale" => a.ui_scale = it.next().and_then(|v| v.parse().ok()),
@@ -181,7 +184,7 @@ impl Args {
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--tray] [--sleep N] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--guide [N]] [--how-to-play] [--replay FILE] [--seats F] [--calendar [S]] [--red-box [S]] [--cabinet-room [--scene-time S]] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--reshuffle ID] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--tray] [--sleep N] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--guide [N]] [--how-to-play] [--replay FILE] [--seats F] [--calendar [S]] [--red-box [S]] [--cabinet-room [--scene-time S]] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -441,6 +444,11 @@ impl LeaderApp {
             && let Err(e) = game.commission_poll(tier)
         {
             eprintln!("--poll {tier}: {e}");
+        }
+        if let Some(id) = &self.args.reshuffle
+            && let Err(e) = game.reshuffle(id)
+        {
+            eprintln!("--reshuffle {id}: {e}");
         }
         if !self.args.stop_on_report {
             self.screen = if game.is_over() {

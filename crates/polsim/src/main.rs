@@ -648,6 +648,10 @@ fn cmd_replay(content: Arc<Content>, file: &std::path::Path, turns: Option<usize
                     fmt_fx(&content, &e.changes)
                 )
             }
+            Ok(sim::Step::Reshuffled(a)) => println!(
+                "{header} · reshuffle: {} out as {}, {} in",
+                a.replaces, a.role, a.name
+            ),
             Ok(sim::Step::Chose(report)) => {
                 decisions += 1;
                 let label = game

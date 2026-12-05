@@ -40,6 +40,8 @@ pub enum Action {
     Form {
         government: crate::forming::Government,
     },
+    /// Sacked the minister holding `advisor`'s seat in a reshuffle.
+    Reshuffle { advisor: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,6 +94,7 @@ pub enum Step {
     Chose(Box<crate::game::TurnReport>),
     Polled(Box<crate::game::Poll>),
     Pressed(Box<crate::game::LogEntry>),
+    Reshuffled(Box<crate::game::Appointment>),
 }
 
 impl Replay {
@@ -168,6 +171,10 @@ impl Replay {
                 .press_move(press_move, paper)
                 .map(|e| Step::Pressed(Box::new(e)))
                 .map_err(|e| diverged(format!("press `{press_move}` on `{paper}`: {e}"))),
+            Action::Reshuffle { advisor } => game
+                .reshuffle(advisor)
+                .map(|a| Step::Reshuffled(Box::new(a)))
+                .map_err(|e| diverged(format!("reshuffle `{advisor}`: {e}"))),
             Action::Form { government } => game
                 .form_government(government.clone())
                 .map(|r| Step::Chose(Box::new(r)))

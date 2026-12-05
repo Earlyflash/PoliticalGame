@@ -148,6 +148,10 @@ loyal_above = 70      # at or above this for loyal_after quarters in a row:
 loyal_after = 3       #   the sim sets flag loyal_<id> (0 = off)
 agendas = { loyalist = 4, careerist = 2, plotter = 1 }  # hidden agenda weights
 max_plotters = 1      # extra plotter draws become loyalists
+reshuffles_per_term = 1  # sack a minister between decisions, once a term (0 = off):
+                         #   the next successor takes the seat, the sim sets
+                         #   sacked_<id>, and it is not a resignation
+reshuffle_effects = { press = -4, stability = -2 }  # its cost (never positive)
 
 [politics]            # DESIGN EXPERIMENT: press bias against left governments
 press_bias_left = 0.75   # press lost per point of average left lean; 0 = off

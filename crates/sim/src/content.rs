@@ -251,6 +251,12 @@ pub struct CabinetConfig {
     pub agendas: BTreeMap<Agenda, u32>,
     /// At most this many plotters are drawn; extra draws become loyalists.
     pub max_plotters: u32,
+    /// Reshuffles allowed per term: sack a sitting minister and hand the
+    /// seat to its next successor. 0 switches reshuffles off. Sacking sets
+    /// `sacked_<id>` and does not count towards `max_resignations`.
+    pub reshuffles_per_term: u32,
+    /// Applied to meters each time you reshuffle (never positive).
+    pub reshuffle_effects: Effects,
 }
 
 impl Default for CabinetConfig {
@@ -270,6 +276,8 @@ impl Default for CabinetConfig {
             loyal_after: 0,
             agendas: BTreeMap::new(),
             max_plotters: 1,
+            reshuffles_per_term: 0,
+            reshuffle_effects: Effects::new(),
         }
     }
 }

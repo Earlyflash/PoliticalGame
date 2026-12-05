@@ -8,7 +8,7 @@ use crate::style::{Type, TypeExt};
 use crate::widgets::{
     CARD_WIDTH, DILEMMA_WIDTH, Decision, Outlook, View, YOUR_MARK, calendar, coalition_card,
     date_label, dilemma_card, election_night, log_panel, meters_panel, month_at, notebook_frame,
-    polls_section, press_section, red_box, report_card, swingometer, vote_word,
+    polls_section, press_section, red_box, report_card, reshuffle_section, swingometer, vote_word,
 };
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, RichText};
@@ -327,6 +327,7 @@ impl LeaderApp {
         let mut open = self.view.phone;
         let mut asked = None;
         let mut pressed = None;
+        let mut sacked = None;
         egui::Window::new("The phone")
             .open(&mut open)
             .collapsible(false)
@@ -340,6 +341,8 @@ impl LeaderApp {
                 if matches!(self.screen, Screen::Playing) {
                     ui.separator();
                     pressed = press_section(ui, game);
+                    ui.separator();
+                    sacked = reshuffle_section(ui, game);
                 }
             });
         self.view.phone = open;
@@ -362,7 +365,8 @@ impl LeaderApp {
         // Polls take no turn; save straight away so a reload can't reroll.
         let polled = asked.is_some_and(|tier| game.commission_poll(&tier).is_ok());
         let moved = pressed.is_some_and(|(m, p)| game.press_move(&m, &p).is_ok());
-        if (polled || moved) && next.is_none() {
+        let reshuffled = sacked.is_some_and(|id| game.reshuffle(&id).is_ok());
+        if (polled || moved || reshuffled) && next.is_none() {
             self.autosave();
         }
         if let Some(s) = next {

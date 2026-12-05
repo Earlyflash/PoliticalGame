@@ -96,6 +96,7 @@ pub fn run(content: Arc<Content>, policy: Policy, runs: u64, seed: u64) -> Balan
                 break;
             };
             let id = d.id.clone();
+            maybe_reshuffle(&mut game, policy, &mut bot);
             let opts = game.available_options();
             let pick = match policy {
                 Policy::Random => opts[bot.below(opts.len() as u64) as usize].0,
@@ -190,6 +191,50 @@ pub fn run(content: Arc<Content>, policy: Policy, runs: u64, seed: u64) -> Balan
         never_fired,
         dominant_options,
     }
+}
+
+/// Reshuffle night. A careful bot sacks the shakiest minister (turned
+/// disloyal, or close to resigning) so a walkout doesn't count towards
+/// collapse. The random floor sometimes sacks someone for no reason.
+fn maybe_reshuffle(game: &mut Game, policy: Policy, rng: &mut Rng) {
+    if game.reshuffles_left() == 0 {
+        return;
+    }
+    let ids: Vec<String> = game
+        .content
+        .world
+        .advisors
+        .iter()
+        .map(|a| a.id.clone())
+        .filter(|id| game.can_reshuffle(id).is_ok())
+        .collect();
+    if ids.is_empty() {
+        return;
+    }
+    let pick = match policy {
+        Policy::Random => {
+            if rng.below(12) != 0 {
+                return;
+            }
+            ids[rng.below(ids.len() as u64) as usize].clone()
+        }
+        Policy::Greedy | Policy::Populist => {
+            let shaky = game.content.world.cabinet.resign_below + 10;
+            let Some(id) = ids
+                .iter()
+                .filter(|id| {
+                    game.state.flags.contains(&format!("disloyal_{id}"))
+                        && game.confidence(id) <= shaky
+                })
+                .min_by_key(|id| game.confidence(id))
+            else {
+                return;
+            };
+            id.clone()
+        }
+    };
+    // Can't fail: `pick` passed can_reshuffle above.
+    let _ = game.reshuffle(&pick);
 }
 
 fn best_option(game: &Game, opts: &[(usize, &Choice)], policy: Policy, rng: &mut Rng) -> usize {

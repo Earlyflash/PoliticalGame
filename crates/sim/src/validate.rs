@@ -265,6 +265,26 @@ pub fn validate(c: &Content) -> Vec<Issue> {
         }
     }
     let cab = &c.world.cabinet;
+    for (k, v) in &cab.reshuffle_effects {
+        if c.meter(k).is_none() {
+            err(
+                "world.cabinet".into(),
+                format!("reshuffle effect on unknown meter '{k}'"),
+            );
+        }
+        if *v > 0 {
+            err(
+                "world.cabinet".into(),
+                format!("reshuffle effect on '{k}' is positive; a reshuffle only costs"),
+            );
+        }
+    }
+    if cab.reshuffles_per_term > 0 && !c.world.advisors.iter().any(|a| !a.successors.is_empty()) {
+        err(
+            "world.cabinet".into(),
+            "reshuffles_per_term is set but no minister has a successor to bring in".into(),
+        );
+    }
     for k in cab.resignation_effects.keys() {
         if c.meter(k).is_none() {
             err(
@@ -468,6 +488,9 @@ pub fn validate(c: &Content) -> Vec<Issue> {
     let mut read: BTreeSet<String> = BTreeSet::new();
     for a in &c.world.advisors {
         settable.insert(format!("resigned_{}", a.id));
+        if cab.reshuffles_per_term > 0 && !a.successors.is_empty() {
+            settable.insert(format!("sacked_{}", a.id));
+        }
         if cab.disloyal_after > 0 {
             settable.insert(format!("disloyal_{}", a.id));
         }
@@ -571,7 +594,7 @@ pub fn validate(c: &Content) -> Vec<Issue> {
     // Decisions nothing ever remembers.
     for f in &settable {
         // The sim sets these for every minister; content needn't read all.
-        let sim_set = ["resigned_", "disloyal_", "loyal_", "partner_"];
+        let sim_set = ["resigned_", "sacked_", "disloyal_", "loyal_", "partner_"];
         if !read.contains(*f) && !sim_set.iter().any(|p| f.starts_with(p)) {
             warn(
                 format!("flag '{f}'"),
