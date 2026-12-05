@@ -2,8 +2,8 @@
 //! sequence of choices, it always produces the same game. No I/O here.
 
 use crate::content::{
-    Advice, Agenda, Callback, Choice, Content, Delayed, Dilemma, Effects, MeterRef, PollTier,
-    PromiseDef, Requirements, Stance, SuccessorDef, UrgentDef,
+    Advice, Agenda, Callback, Choice, Content, Delayed, Dilemma, Effects, MeterDef, MeterRef,
+    PollTier, PromiseDef, Requirements, Stance, SuccessorDef, UrgentDef,
 };
 use crate::election::{self, Count, RegionResult};
 use crate::newsroom::PressError;
@@ -1019,6 +1019,51 @@ impl Game {
             f if f > 1.0 => Self::escalate(&c.effects, f),
             _ => c.effects.clone(),
         }
+    }
+
+    /// Whether meter `id` is one typical bad decision from its fail line:
+    /// within [`Content::danger_margin`] of it, but not yet over.
+    pub fn in_danger(&self, id: &str) -> bool {
+        let Some(m) = self.content.meter(id) else {
+            return false;
+        };
+        let Some(margin) = self.content.danger_margin(m) else {
+            return false;
+        };
+        let v = self.value(id);
+        let gap = match (m.fail_below, m.fail_above) {
+            (Some(f), _) => v - f,
+            (None, Some(f)) => f - v,
+            (None, None) => return false,
+        };
+        gap > 0 && gap <= margin
+    }
+
+    /// Every meter in danger (see [`Game::in_danger`]), stats then factions.
+    pub fn meters_in_danger(&self) -> Vec<&MeterDef> {
+        if self.is_over() {
+            return Vec::new();
+        }
+        self.content
+            .meters()
+            .filter(|m| self.in_danger(&m.id))
+            .collect()
+    }
+
+    /// Meters whose fail line this option's direct effects (as they would
+    /// land now) would cross, ending the game. Callbacks stay hidden.
+    pub fn would_sink(&self, c: &Choice) -> Vec<&MeterDef> {
+        let effects = self.option_effects(c);
+        self.content
+            .meters()
+            .filter(|m| {
+                let Some(delta) = effects.get(&m.id) else {
+                    return false;
+                };
+                let after = (self.value(&m.id) + delta).clamp(m.min, m.max);
+                m.fail_below.is_some_and(|f| after <= f) || m.fail_above.is_some_and(|f| after >= f)
+            })
+            .collect()
     }
 
     /// Whether "Sleep on it" is open for the pending dilemma: the world
