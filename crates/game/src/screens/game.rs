@@ -8,7 +8,7 @@ use crate::style::{Type, TypeExt};
 use crate::widgets::{
     CARD_WIDTH, DILEMMA_WIDTH, Decision, Outlook, View, YOUR_MARK, calendar, coalition_card,
     date_label, dilemma_card, election_night, log_panel, meters_panel, month_at, notebook_frame,
-    polls_section, press_section, report_card, swingometer, vote_word,
+    polls_section, press_section, red_box, report_card, swingometer, vote_word,
 };
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, RichText};
@@ -208,6 +208,7 @@ impl LeaderApp {
         let mut next: Option<Screen> = None;
         let mut phone = egui::Rect::NOTHING;
         let mut tray = egui::Rect::NOTHING;
+        let mut desk_top = f32::INFINITY;
         egui::CentralPanel::default().show(ui, |ui| {
             // The dilemma card is wider than the report and game-over cards.
             let card = match self.screen {
@@ -220,6 +221,7 @@ impl LeaderApp {
                     office_scene::draw(ui.painter(), ui.clip_rect(), card, game.in_tray().len());
                 phone = desk.phone;
                 tray = desk.tray;
+                desk_top = desk.top;
             }
             egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.add_space(10.0);
@@ -231,6 +233,18 @@ impl LeaderApp {
                             next = Some(Screen::Report(Box::new(report)));
                         }
                     }
+                    // Each new paper comes out of the red box first (#212).
+                    Screen::Playing
+                        if !view.classic
+                            && !red_box(
+                                ui,
+                                paper_id(game),
+                                DILEMMA_WIDTH,
+                                desk_top,
+                                keys != Keys::default() || any_key(ui.ctx()),
+                                view.still,
+                                view.reduced_motion,
+                            ) => {}
                     Screen::Playing => {
                         *shown_turn = game.state.turn;
                         let decided =
@@ -395,6 +409,21 @@ fn after_turn(shown: u32, game: &sim::Game) -> Screen {
     } else {
         Screen::Playing
     }
+}
+
+/// Names the paper on the desk, so the red box opens once for each.
+fn paper_id(game: &sim::Game) -> egui::Id {
+    let id = game.current_dilemma().map(|d| d.id.as_str()).unwrap_or("");
+    egui::Id::unique(("red_box", game.state.turn, id))
+}
+
+/// Any key but Esc (the pause menu) pressed this frame.
+fn any_key(ctx: &egui::Context) -> bool {
+    ctx.input(|i| {
+        i.events.iter().any(|e| {
+            matches!(e, egui::Event::Key { key, pressed: true, .. } if *key != egui::Key::Escape)
+        })
+    })
 }
 
 /// "quarter" or "quarters" from the content's turn label.

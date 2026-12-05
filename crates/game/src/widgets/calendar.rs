@@ -216,24 +216,24 @@ pub(crate) fn calendar(
 
 /// A painter in art pixels: `o` is the art's top-left, `s` points per art
 /// pixel.
-struct Art<'a> {
-    p: &'a Painter,
-    o: Pos2,
-    s: f32,
+pub(super) struct Art<'a> {
+    pub(super) p: &'a Painter,
+    pub(super) o: Pos2,
+    pub(super) s: f32,
 }
 
 impl Art<'_> {
-    fn at(&self, x: f32, y: f32) -> Pos2 {
+    pub(super) fn at(&self, x: f32, y: f32) -> Pos2 {
         self.o + vec2(x, y) * self.s
     }
-    fn rect(&self, x: f32, y: f32, w: f32, h: f32, c: Color32) {
+    pub(super) fn rect(&self, x: f32, y: f32, w: f32, h: f32, c: Color32) {
         self.p.rect_filled(
             Rect::from_min_size(self.at(x, y), vec2(w, h) * self.s),
             0.0,
             c,
         );
     }
-    fn text(&self, x: f32, y: f32, s: &str, size: f32, c: Color32) {
+    pub(super) fn text(&self, x: f32, y: f32, s: &str, size: f32, c: Color32) {
         self.p.text(
             self.at(x, y),
             Align2::CENTER_CENTER,

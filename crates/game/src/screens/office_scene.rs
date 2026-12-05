@@ -39,6 +39,8 @@ pub(crate) struct Desk {
     pub phone: Rect,
     /// The in-tray and whatever is stacked in it.
     pub tray: Rect,
+    /// Screen y of the desk's top edge, where things stand (the red box).
+    pub top: f32,
 }
 
 /// Draws the office into `rect` (the central panel). `card` is the width of
@@ -76,6 +78,7 @@ pub(crate) fn draw(painter: &Painter, rect: Rect, card: f32, waiting: usize) -> 
     Desk {
         phone: Rect::from_min_max(at(PHONE_X - 2.0, desk - 11.0), at(PHONE_X + 22.0, desk)),
         tray: Rect::from_min_max(at(tray_x, top), at(tray_x + 32.0, desk)),
+        top: at(0.0, desk).y,
     }
 }
 
