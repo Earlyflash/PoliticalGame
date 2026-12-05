@@ -167,7 +167,7 @@ pub(crate) fn cabinet_room(
             palette().manila_dark
         };
         let name = game.minister_name(&a.id);
-        let font = Type::Caption.font();
+        let font = Type::Caption.chrome();
         let fits = ui
             .fonts_mut(|f| f.layout_no_wrap(name.into(), font.clone(), ink))
             .size()
@@ -190,7 +190,7 @@ pub(crate) fn cabinet_room(
             pos2(x, text_top + 15.0),
             egui::Align2::CENTER_TOP,
             ministry::card_name(&a.role),
-            Type::Caption.font(),
+            Type::Caption.chrome(),
             palette().manila_dark,
         );
     }
