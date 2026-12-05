@@ -94,6 +94,9 @@ struct Args {
     /// Show this much of election night's seat count (0 to 1) instead of
     /// animating it. `--screenshot` defaults to the full count.
     seats: Option<f32>,
+    /// Autoplay through hung parliaments by signing the default deal, so
+    /// `--autoplay` can reach the game-over card.
+    form_default: bool,
     /// Go on from an election turn's paper to election night (with
     /// `--autoplay` and `--report`), for screenshots.
     election_night: bool,
@@ -177,6 +180,7 @@ impl Args {
                     }
                     a.red_box = Some(t.unwrap_or(0.0));
                 }
+                "--form-default" => a.form_default = true,
                 "--seats" => a.seats = it.next().and_then(|v| v.parse().ok()),
                 "--choose-start" => a.choose_start = true,
                 "--cabinet-room" => a.cabinet_room = true,
@@ -184,7 +188,7 @@ impl Args {
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--reshuffle ID] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--tray] [--sleep N] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--guide [N]] [--how-to-play] [--replay FILE] [--seats F] [--calendar [S]] [--red-box [S]] [--cabinet-room [--scene-time S]] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--reshuffle ID] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--tray] [--sleep N] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--guide [N]] [--how-to-play] [--replay FILE] [--seats F] [--form-default] [--calendar [S]] [--red-box [S]] [--cabinet-room [--scene-time S]] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -425,7 +429,14 @@ impl LeaderApp {
             }
             // A hung parliament is the player's call: stop there.
             if game.forming_government().is_some() {
-                break;
+                if !self.args.form_default {
+                    break;
+                }
+                let deal = game.default_government();
+                if game.form_government(deal).is_err() {
+                    break;
+                }
+                continue;
             }
             if sleeps > 0 && game.can_defer() {
                 sleeps -= 1;

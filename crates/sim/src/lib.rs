@@ -10,6 +10,7 @@ pub mod game;
 pub mod legacy;
 pub mod newsroom;
 pub mod press;
+pub mod recap;
 pub mod replay;
 pub mod rng;
 pub mod save;
