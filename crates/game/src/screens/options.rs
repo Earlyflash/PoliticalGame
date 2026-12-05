@@ -11,7 +11,7 @@
 
 use crate::LeaderApp;
 use crate::settings::{RESOLUTIONS, UI_SCALES, WindowMode, step};
-use crate::style::{Colours, Palette, palette, set_colours};
+use crate::style::{BodyFont, Colours, LineSpacing, Palette, palette, set_colours};
 use crate::style::{Type, TypeExt};
 use crate::widgets::{Kind, Pixel, plaque};
 use eframe::egui::{self, Align2, Color32, Key, Pos2, Rect, Sense, Vec2, pos2, vec2};
@@ -64,7 +64,14 @@ impl Tab {
                 Row::Classic,
                 Row::Timers,
             ],
-            Tab::Access => &[Row::Colours, Row::ReducedMotion, Row::UiScale, Row::Timers],
+            Tab::Access => &[
+                Row::Colours,
+                Row::Font,
+                Row::LineSpacing,
+                Row::ReducedMotion,
+                Row::UiScale,
+                Row::Timers,
+            ],
         }
     }
 
@@ -104,6 +111,8 @@ enum Row {
     Timers,
     Colours,
     ReducedMotion,
+    Font,
+    LineSpacing,
 }
 
 impl Row {
@@ -125,6 +134,8 @@ impl Row {
             Row::Timers => "Countdown timers",
             Row::Colours => "Colours",
             Row::ReducedMotion => "Reduced motion",
+            Row::Font => "Reading font",
+            Row::LineSpacing => "Line spacing",
         }
     }
 }
@@ -290,6 +301,8 @@ impl LeaderApp {
             Row::Timers => Value::Toggle(!v.no_timers),
             Row::Colours => Value::Choice(s.colours.label().into()),
             Row::ReducedMotion => Value::Toggle(v.reduced_motion),
+            Row::Font => Value::Choice(s.font.label().into()),
+            Row::LineSpacing => Value::Choice(s.line_spacing.label().into()),
         }
     }
 
@@ -341,6 +354,14 @@ impl LeaderApp {
             Row::ReducedMotion => {
                 self.view.reduced_motion = !self.view.reduced_motion;
                 crate::widgets::set_reduced_motion(ctx, self.view.reduced_motion);
+            }
+            Row::Font => {
+                s.font = cycle(&BodyFont::ALL, s.font, up, wrap);
+                crate::style::set_body_font(ctx, s.font);
+            }
+            Row::LineSpacing => {
+                s.line_spacing = cycle(&LineSpacing::ALL, s.line_spacing, up, wrap);
+                crate::style::set_line_spacing(s.line_spacing);
             }
         }
         self.store_settings();

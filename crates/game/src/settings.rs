@@ -6,7 +6,7 @@
 //! nor write the file unless `LEADER_SAVE_DIR` points them somewhere
 //! harmless, so a player's settings never change a screenshot.
 
-use crate::style::Colours;
+use crate::style::{BodyFont, Colours, LineSpacing};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -77,6 +77,9 @@ pub(crate) struct Settings {
     /// Accessibility (#63): the colour palette, and less animation.
     pub colours: Colours,
     pub reduced_motion: bool,
+    /// Accessibility (#63): the font for running text, and its line spacing.
+    pub font: BodyFont,
+    pub line_spacing: LineSpacing,
 }
 
 impl Default for Settings {
@@ -99,6 +102,8 @@ impl Default for Settings {
             guide_seen: false,
             colours: Colours::Standard,
             reduced_motion: false,
+            font: BodyFont::Readable,
+            line_spacing: LineSpacing::Normal,
         }
     }
 }
@@ -193,6 +198,8 @@ mod tests {
             guide_seen: true,
             colours: Colours::HighContrast,
             reduced_motion: true,
+            font: BodyFont::Dyslexic,
+            line_spacing: LineSpacing::Wide,
             ..Settings::default()
         };
         assert_eq!(Settings::from_toml(&s.to_toml()).unwrap(), s);
@@ -208,10 +215,15 @@ mod tests {
         assert!(s.hidden_stats);
         assert_eq!(s.colours, Colours::Standard);
         assert!(!s.reduced_motion);
+        assert_eq!(s.font, BodyFont::Readable);
+        assert_eq!(s.line_spacing, LineSpacing::Normal);
         assert!(Settings::from_toml("window = \"sideways\"").is_err());
         let s = Settings::from_toml("colours = \"colourblind\"\nreduced_motion = true\n").unwrap();
         assert_eq!(s.colours, Colours::Colourblind);
         assert!(s.reduced_motion);
+        let s = Settings::from_toml("font = \"dyslexic\"\nline_spacing = \"relaxed\"\n").unwrap();
+        assert_eq!(s.font, BodyFont::Dyslexic);
+        assert_eq!(s.line_spacing, LineSpacing::Relaxed);
     }
 
     #[test]

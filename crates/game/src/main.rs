@@ -61,6 +61,10 @@ struct Args {
     colours: Option<style::Colours>,
     /// Less animation for this run.
     reduced_motion: bool,
+    /// `--font dyslexic|readable`: the body font for this run.
+    font: Option<style::BodyFont>,
+    /// `--line-spacing normal|relaxed|wide` for this run.
+    line_spacing: Option<style::LineSpacing>,
     /// Start new games in this scenario (an id from content/scenarios).
     scenario: Option<String>,
     /// Open on the "Choose your start" screen (for screenshots).
@@ -123,6 +127,10 @@ impl Args {
                     a.colours = it.next().and_then(|v| style::Colours::parse(&v));
                 }
                 "--reduced-motion" => a.reduced_motion = true,
+                "--font" => a.font = it.next().and_then(|v| style::BodyFont::parse(&v)),
+                "--line-spacing" => {
+                    a.line_spacing = it.next().and_then(|v| style::LineSpacing::parse(&v));
+                }
                 "--election-night" => a.election_night = true,
                 "--phone" => a.phone = true,
                 "--tray" => a.tray = true,
@@ -263,6 +271,16 @@ impl LeaderApp {
         }
         settings.reduced_motion |= args.reduced_motion;
         style::set_colours(&cc.egui_ctx, settings.colours);
+        if let Some(f) = args.font {
+            settings.font = f;
+        }
+        if let Some(l) = args.line_spacing {
+            settings.line_spacing = l;
+        }
+        if settings.font != style::BodyFont::default() {
+            style::set_body_font(&cc.egui_ctx, settings.font);
+        }
+        style::set_line_spacing(settings.line_spacing);
         let mut app = Self::load(args.clone());
         app.args = args;
         let s = &settings;
