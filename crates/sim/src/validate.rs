@@ -242,6 +242,27 @@ pub fn validate(c: &Content) -> Vec<Issue> {
                 "fail line set but fail_text is empty".into(),
             );
         }
+        let warns = m.danger_advisor.is_some() || !m.danger_text.trim().is_empty();
+        if warns && m.fail_below.is_none() && m.fail_above.is_none() {
+            err(
+                format!("meter '{}'", m.id),
+                "danger_advisor/danger_text need a fail line".into(),
+            );
+        }
+        if let Some(a) = &m.danger_advisor {
+            if c.advisor(a).is_none() {
+                err(
+                    format!("meter '{}'", m.id),
+                    format!("danger_advisor '{a}' is not an advisor"),
+                );
+            }
+            if m.danger_text.trim().is_empty() {
+                err(
+                    format!("meter '{}'", m.id),
+                    "danger_advisor set but danger_text is empty".into(),
+                );
+            }
+        }
     }
     let cab = &c.world.cabinet;
     for k in cab.resignation_effects.keys() {

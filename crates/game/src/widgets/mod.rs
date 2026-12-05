@@ -2,7 +2,9 @@
 
 mod breaking;
 mod cabinet;
+mod calendar;
 mod coalition;
+mod danger;
 mod dilemma;
 mod election_night;
 pub(crate) mod frame;
@@ -14,6 +16,7 @@ mod ministry;
 mod mood;
 mod polls;
 mod press_office;
+mod red_box;
 mod report;
 mod results_map;
 mod run_chart;
@@ -21,6 +24,7 @@ mod street;
 mod swingometer;
 mod trend;
 
+pub(crate) use calendar::{calendar, date_label, fix_calendar_time, month_at};
 pub(crate) use coalition::coalition_card;
 pub(crate) use dilemma::{Decision, dilemma_card, select_option};
 pub(crate) use election_night::election_night;
@@ -30,6 +34,7 @@ pub(crate) use log::{log_panel, notebook_frame};
 pub(crate) use meters::meters_panel;
 pub(crate) use polls::polls_section;
 pub(crate) use press_office::press_section;
+pub(crate) use red_box::{fix_red_box_time, red_box};
 pub(crate) use report::report_card;
 pub(crate) use run_chart::run_chart;
 pub(crate) use swingometer::{Outlook, swingometer};
