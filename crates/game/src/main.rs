@@ -98,6 +98,9 @@ struct Args {
     /// After autoplay, show the calendar between the last two turns held
     /// at this many seconds (`--calendar [S]`), for screenshots.
     calendar: Option<f32>,
+    /// Hold the red box at this many seconds into its opening
+    /// (`--red-box [S]`, default 0: shut), for screenshots.
+    red_box: Option<f32>,
     /// Play the cabinet-room prototype instead of the game.
     cabinet_room: bool,
     /// Fast-forward the cabinet-room scene by this many seconds.
@@ -164,6 +167,13 @@ impl Args {
                     }
                     a.calendar = Some(t.unwrap_or(f32::MAX));
                 }
+                "--red-box" => {
+                    let t = it.peek().and_then(|t| t.parse().ok());
+                    if t.is_some() {
+                        it.next();
+                    }
+                    a.red_box = Some(t.unwrap_or(0.0));
+                }
                 "--seats" => a.seats = it.next().and_then(|v| v.parse().ok()),
                 "--choose-start" => a.choose_start = true,
                 "--cabinet-room" => a.cabinet_room = true,
@@ -171,7 +181,7 @@ impl Args {
                 "--screenshot" => a.screenshot = it.next().map(Into::into),
                 "--help" | "-h" => {
                     println!(
-                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--tray] [--sleep N] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--guide [N]] [--how-to-play] [--replay FILE] [--seats F] [--calendar [S]] [--cabinet-room [--scene-time S]] [--screenshot out.png]"
+                        "leader [--seed N] [--autoplay N] [--report] [--estimates] [--hidden-stats] [--poll TIER] [--continue] [--splash] [--ui-scale F] [--size WxH] [--select N] [--chronicle] [--classic] [--no-timers] [--phone] [--tray] [--sleep N] [--pause] [--pause-options] [--options [TAB]] [--scenario ID] [--choose-start] [--guide [N]] [--how-to-play] [--replay FILE] [--seats F] [--calendar [S]] [--red-box [S]] [--cabinet-room [--scene-time S]] [--screenshot out.png]"
                     );
                     println!(
                         "Hidden stats are on by default; --show-stats starts with exact numbers."
@@ -350,6 +360,9 @@ impl LeaderApp {
         {
             app.screen = Screen::Calendar(game.state.turn - 1);
             widgets::fix_calendar_time(&cc.egui_ctx, t);
+        }
+        if let Some(t) = app.args.red_box {
+            widgets::fix_red_box_time(&cc.egui_ctx, t);
         }
         let seats = app.args.seats.or(app.args.screenshot.as_ref().map(|_| 1.0));
         if let Some(p) = seats {
