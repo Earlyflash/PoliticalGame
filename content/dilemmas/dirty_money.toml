@@ -31,7 +31,7 @@ text = "The waterfront sits beside the docks you settled. The dockers' union has
 label = "Take it, declared and on the register"
 lean = 1
 outcome = "The donation goes on the public register with Venn's name beside it. Abel books the campaign's billboards the same afternoon. Venn sends a bottle of something old and a note: 'Looking forward to working together.'"
-effects = { business = 3, progressives = -2 }
+effects = { business = 3, progressives = -3 }
 set_flags = ["donor_money"]
 followup = "waterfront_vote"
 followup_in = 3
