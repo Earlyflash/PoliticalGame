@@ -47,12 +47,35 @@ map = [
   "...........SS...............",
 ]
 
+# A hung parliament (no party has a majority alone): you choose how to govern.
+# Partners name a price (`deal` on each party below). A party whose voters
+# are up to `court_margin` points short of its `partner_min` can still be
+# courted, but its losses cost `court_factor` times as much and set
+# `court_flags`. The largest party may govern alone as a minority, at
+# `minority`'s price. Refusing every deal ends the game in opposition.
+[election.forming]
+court_margin = 6.0
+court_factor = 2.0
+court_flags = ["coalition_courted"]
+refuse_text = "You refuse every deal on offer and lead your party into opposition. The other parties form a government by the weekend."
+[election.forming.minority]
+ask = "Govern alone without a majority, and win every vote one at a time."
+text = "You form a minority government. Every bill will need friends from the other benches, and the whips have already cancelled their holidays."
+effects = { stability = -4, press = -1 }
+why = { stability = "A government without a majority can fall on any vote.", press = "The papers start a countdown to the first defeat." }
+set_flags = ["minority_government"]
+
 [[election.parties]]
 id = "common_cause"
 name = "Common Cause"
 description = "The unions' party: wages, pensions and public services."
 appeal = { workers = 3.0, progressives = 1.0, rural = 0.5 }
 partner_min = 53.0
+[election.parties.deal]
+ask = "A public-sector pay rise in the first budget, and a say on every wage bill."
+text = "Common Cause signs on the steps of the union hall. Nurses and bus drivers get their rise; the treasury and the chambers of commerce get the bill."
+effects = { treasury = -2, workers = 3, business = -2 }
+why = { treasury = "The pay rise has to be paid for.", workers = "Public-sector staff get the rise their party promised them.", business = "Employers fear the rise will spread to private wages." }
 
 [[election.parties]]
 id = "enterprise"
@@ -60,6 +83,11 @@ name = "Enterprise Party"
 description = "Low taxes, light rules and a strong currency."
 appeal = { business = 3.0, military = 1.0, rural = 0.5 }
 partner_min = 53.0
+[election.parties.deal]
+ask = "A cut in business rates, and the finance ministry's deputy post."
+text = "The Enterprise Party signs over lunch at the chamber of commerce. The rates cut is paid for by trimming grants nobody campaigns for; the unions call it a coalition of the boardroom."
+effects = { business = 3, workers = -2, press = -1 }
+why = { business = "Every shopfront pays less in rates.", workers = "The unions see a government bought by business.", press = "The papers ask who chose the finance ministry's deputy: the voters or the chambers of commerce." }
 
 [[election.parties]]
 id = "country_league"
@@ -67,6 +95,11 @@ name = "Country League"
 description = "Farmers, small towns, church and flag."
 appeal = { rural = 3.0, military = 1.5, workers = 0.5 }
 partner_min = 51.0
+[election.parties.deal]
+ask = "Farm support written into law, and the rural bus fund doubled."
+text = "The Country League signs in a village hall in the Varn valley. The hill towns get their buses; the cities ask why their fares went up."
+effects = { treasury = -1, rural = 3, progressives = -2 }
+why = { treasury = "Farm support and buses cost money every year.", rural = "Farmers and small towns get what they voted for.", progressives = "Green groups see subsidies for the farms that pollute most." }
 
 [[election.parties]]
 id = "new_dawn"
@@ -74,6 +107,11 @@ name = "New Dawn"
 description = "Young, green and in a hurry."
 appeal = { progressives = 3.0, workers = 0.5 }
 partner_min = 51.0
+[election.parties.deal]
+ask = "A date for closing the last coal plant, and a seat for their leader at the cabinet table."
+text = "New Dawn signs at a solar farm, live on every phone in Calder. The coal towns watch the closure date scroll across the bottom of the screen."
+effects = { stability = -2, progressives = 3, rural = -2 }
+why = { stability = "A fourth voice at the cabinet table makes every decision slower.", progressives = "The young and the green finally get a date.", rural = "Coal towns hear their jobs given an end date." }
 
 # Where the voters live, for election night's results map. `voters` is how
 # many of each faction's voters live in the region, in the same units as the

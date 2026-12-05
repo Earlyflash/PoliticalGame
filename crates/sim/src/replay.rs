@@ -36,6 +36,10 @@ pub enum Action {
     Defer { dilemma: String },
     /// Made press move `action` towards `paper` (see [`crate::newsroom`]).
     Press { press_move: String, paper: String },
+    /// Formed a government after a hung parliament.
+    Form {
+        government: crate::forming::Government,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,6 +168,10 @@ impl Replay {
                 .press_move(press_move, paper)
                 .map(|e| Step::Pressed(Box::new(e)))
                 .map_err(|e| diverged(format!("press `{press_move}` on `{paper}`: {e}"))),
+            Action::Form { government } => game
+                .form_government(government.clone())
+                .map(|r| Step::Chose(Box::new(r)))
+                .map_err(|e: GameError| diverged(format!("form a government: {e}"))),
         }
     }
 
