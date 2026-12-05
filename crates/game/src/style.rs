@@ -243,6 +243,11 @@ pub(crate) fn set_colours(ctx: &egui::Context, colours: Colours) {
     ctx.set_visuals(visuals(palette()));
 }
 
+/// The player's colour setting (#63).
+pub(crate) fn colours() -> Colours {
+    Colours::ALL[COLOURS.load(Ordering::Relaxed) as usize % Colours::ALL.len()]
+}
+
 /// The palette in use: the player's colour setting (#63).
 pub(crate) fn palette() -> &'static Palette {
     let c = Colours::ALL[COLOURS.load(Ordering::Relaxed) as usize % Colours::ALL.len()];

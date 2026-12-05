@@ -1,6 +1,8 @@
 //! The pixel-art office behind the game screen: your desk along the bottom
 //! (telephone, reading lamp, in-tray), a panelled wall with a tall window
-//! onto the capital at night, and the Calder flag on its pole.
+//! onto the capital, and the Calder flag on its pole. The window's sky and
+//! a wash of light over the room follow the turn's time of day (#213; see
+//! [`crate::daylight`]).
 //!
 //! The scene is anchored to the panel's edges rather than scaled as one
 //! picture, so the window and flag sit in the margins either side of the
@@ -11,6 +13,7 @@
 
 use super::title_scene::{Canvas, h2, lerp};
 use crate::assets;
+use crate::daylight::{self, Light};
 use crate::style::palette;
 use eframe::egui::{Color32, Painter, Rect, Stroke, StrokeKind, vec2};
 
@@ -27,6 +30,7 @@ const BRASS: Color32 = Color32::from_rgb(200, 150, 60);
 const GLASS_TOP: Color32 = Color32::from_rgb(20, 15, 38);
 const GLASS_LOW: Color32 = Color32::from_rgb(58, 34, 80);
 const CITY: Color32 = Color32::from_rgb(30, 24, 48);
+const SUN: Color32 = Color32::from_rgb(255, 226, 150);
 const LAMP_GREEN: Color32 = Color32::from_rgb(46, 110, 70);
 const PAPER: Color32 = Color32::from_rgb(226, 218, 200);
 const PAPER_SHADE: Color32 = Color32::from_rgb(186, 176, 156);
@@ -67,13 +71,34 @@ pub(crate) fn draw(painter: &Painter, rect: Rect, card: f32, waiting: usize) -> 
     let (win_w, flag_w) = (34.0, 22.0);
     let win_x = (margin / 2.0 - win_w / 2.0).max(12.0);
     let flag_x = (w - margin / 2.0 - flag_w / 2.0).min(w - flag_w - 6.0);
-    window(&c, win_x, 18.0, win_w, desk - 70.0);
+    let light = daylight::light();
+    window(&c, win_x, 18.0, win_w, desk - 70.0, light);
     flag(&c, flag_x, 22.0, desk);
     desk_top(&c, w, desk, ht);
     lamp(&c, 8.0, desk);
     phone(&c, PHONE_X, desk);
     let tray_x = w - 46.0;
     let top = in_tray(&c, tray_x, desk, waiting);
+    // The hour's light over the whole room, then the lamp's pool on top
+    // of it, so after dark the desk is lit by the lamp alone.
+    if let Some(tint) = light.tint() {
+        c.rect(0.0, 0.0, w, ht, tint);
+    }
+    // A cone widening from the shade down to the desk, and a spill of
+    // light over the desk's edge.
+    let pool = light.lamplight();
+    let lamp_mid = 8.0 + 8.0;
+    for row in 0..14 {
+        let span = 16.0 + row as f32 * 2.0;
+        c.rect(
+            lamp_mid - span / 2.0,
+            desk - 14.0 + row as f32,
+            span,
+            1.0,
+            pool,
+        );
+    }
+    c.rect(lamp_mid - 22.0, desk, 44.0, 4.0, pool);
     let at = |x: f32, y: f32| c.origin + vec2(x, y) * s;
     Desk {
         phone: Rect::from_min_max(at(PHONE_X - 2.0, desk - 11.0), at(PHONE_X + 22.0, desk)),
@@ -153,10 +178,39 @@ fn wall(c: &Canvas, w: f32, desk: f32) {
     }
 }
 
-/// A tall sash window onto the capital at night, between red curtains.
-fn window(c: &Canvas, x: f32, y: f32, w: f32, ht: f32) {
+/// The window's sky at each hour: the top and bottom of the glass, the
+/// city's rooftops, and one in how many of its windows is lit.
+fn sky(light: Light) -> (Color32, Color32, Color32, u32) {
+    match light {
+        Light::Night => (GLASS_TOP, GLASS_LOW, CITY, 3),
+        Light::Dusk => (
+            Color32::from_rgb(58, 40, 96),
+            Color32::from_rgb(228, 120, 84),
+            Color32::from_rgb(42, 30, 58),
+            5,
+        ),
+        Light::Dawn => (
+            Color32::from_rgb(92, 112, 172),
+            Color32::from_rgb(248, 190, 150),
+            Color32::from_rgb(64, 58, 88),
+            9,
+        ),
+        Light::Day => (
+            Color32::from_rgb(108, 168, 220),
+            Color32::from_rgb(192, 222, 240),
+            Color32::from_rgb(86, 94, 120),
+            0,
+        ),
+    }
+}
+
+/// A tall sash window onto the capital between red curtains, its sky
+/// matching the time of day.
+fn window(c: &Canvas, x: f32, y: f32, w: f32, ht: f32, light: Light) {
     let ht = ht.max(40.0);
-    // Glass: a night sky in bands, stars, a moon and the city's lights.
+    let (glass_top, glass_low, city, lit) = sky(light);
+    // Glass: the sky in bands, then stars and a moon after dark or the
+    // sun by day, over the city.
     let bands = 6;
     for i in 0..bands {
         let k = i as f32 / (bands - 1) as f32;
@@ -166,13 +220,84 @@ fn window(c: &Canvas, x: f32, y: f32, w: f32, ht: f32) {
             top,
             w,
             ht / bands as f32 + 1.0,
-            lerp(GLASS_TOP, GLASS_LOW, k),
+            lerp(glass_top, glass_low, k),
         );
     }
+    match light {
+        Light::Night | Light::Dusk => stars_and_moon(c, x, y, w, ht, light, glass_top, glass_low),
+        Light::Dawn => sun(c, x + w * 0.7, y + ht - 32.0),
+        Light::Day => sun(c, x + w - 10.0, y + 6.0),
+    }
+    // Rooftops with lit windows, and the parliament dome.
+    let base = y + ht;
+    let mut bx = 0.0;
+    let mut i = 0;
+    while bx < w {
+        let bw = 4.0 + (h2(i, 3) % 5) as f32;
+        let bh = 6.0 + (h2(i, 5) % 12) as f32;
+        let bw = bw.min(w - bx);
+        c.rect(x + bx, base - bh, bw, bh, city);
+        for wy in (2..bh as u32 - 1).step_by(3) {
+            for wx in (1..bw as u32).step_by(2) {
+                if lit > 0 && h2(i * 31 + wx, wy).is_multiple_of(lit) {
+                    c.px(x + bx + wx as f32, base - bh + wy as f32, palette().gold);
+                }
+            }
+        }
+        bx += bw;
+        i += 1;
+    }
+    let dx = x + w * 0.35;
+    for (dy, span) in [(0.0, 2.0), (1.0, 4.0), (2.0, 8.0), (3.0, 10.0), (4.0, 10.0)] {
+        c.rect(dx - span / 2.0, base - 22.0 + dy, span, 1.0, city);
+    }
+    c.rect(dx - 6.0, base - 17.0, 12.0, 17.0, city);
+    c.rect(dx, base - 25.0, 1.0, 3.0, city);
+    c.px(dx, base - 26.0, palette().ember);
+    frame_and_curtains(c, x, y, w, ht);
+}
+
+/// A round sun, with a paler rim, centred on (`cx`, `cy`).
+fn sun(c: &Canvas, cx: f32, cy: f32) {
+    let rim = lerp(SUN, palette().parchment, 0.5);
+    for (dy, span) in [
+        (-3.0, 2.0),
+        (-2.0, 4.0),
+        (-1.0, 6.0),
+        (0.0, 6.0),
+        (1.0, 4.0),
+        (2.0, 2.0),
+    ] {
+        c.rect(cx - span / 2.0 - 1.0, cy + dy, span + 2.0, 1.0, rim);
+        c.rect(cx - span / 2.0, cy + dy, span, 1.0, SUN);
+    }
+}
+
+/// Stars and a crescent moon; at dusk only the brightest stars are out,
+/// high in the darkening sky.
+#[allow(clippy::too_many_arguments)]
+fn stars_and_moon(
+    c: &Canvas,
+    x: f32,
+    y: f32,
+    w: f32,
+    ht: f32,
+    light: Light,
+    glass_top: Color32,
+    glass_low: Color32,
+) {
+    let dusk = light == Light::Dusk;
+    let depth = if dusk { 4 } else { 2 };
     for i in 0..(w * ht / 40.0) as u32 {
         let r = h2(i, 7);
-        let (sx, sy) = ((r % w as u32) as f32, ((r >> 8) % (ht as u32 / 2)) as f32);
+        let (sx, sy) = (
+            (r % w as u32) as f32,
+            ((r >> 8) % (ht as u32 / depth)) as f32,
+        );
         let bright = (r >> 20).is_multiple_of(3);
+        if dusk && !bright {
+            continue;
+        }
         c.px(
             x + sx,
             y + sy,
@@ -200,35 +325,13 @@ fn window(c: &Canvas, x: f32, y: f32, w: f32, ht: f32) {
             my + dy,
             span,
             1.0,
-            lerp(GLASS_TOP, GLASS_LOW, 0.2),
+            lerp(glass_top, glass_low, 0.2),
         );
     }
-    // Rooftops with lit windows, and the parliament dome.
-    let base = y + ht;
-    let mut bx = 0.0;
-    let mut i = 0;
-    while bx < w {
-        let bw = 4.0 + (h2(i, 3) % 5) as f32;
-        let bh = 6.0 + (h2(i, 5) % 12) as f32;
-        let bw = bw.min(w - bx);
-        c.rect(x + bx, base - bh, bw, bh, CITY);
-        for wy in (2..bh as u32 - 1).step_by(3) {
-            for wx in (1..bw as u32).step_by(2) {
-                if h2(i * 31 + wx, wy).is_multiple_of(3) {
-                    c.px(x + bx + wx as f32, base - bh + wy as f32, palette().gold);
-                }
-            }
-        }
-        bx += bw;
-        i += 1;
-    }
-    let dx = x + w * 0.35;
-    for (dy, span) in [(0.0, 2.0), (1.0, 4.0), (2.0, 8.0), (3.0, 10.0), (4.0, 10.0)] {
-        c.rect(dx - span / 2.0, base - 22.0 + dy, span, 1.0, CITY);
-    }
-    c.rect(dx - 6.0, base - 17.0, 12.0, 17.0, CITY);
-    c.rect(dx, base - 25.0, 1.0, 3.0, CITY);
-    c.px(dx, base - 26.0, palette().ember);
+}
+
+/// The window's frame, glazing bars and sill, and the curtains.
+fn frame_and_curtains(c: &Canvas, x: f32, y: f32, w: f32, ht: f32) {
     // Frame, glazing bars and sill.
     let frame = palette().wood_dark;
     outline(c, x - 2.0, y - 2.0, w + 4.0, ht + 4.0, frame);
@@ -308,8 +411,6 @@ fn desk_top(c: &Canvas, w: f32, desk: f32, ht: f32) {
 
 /// A banker's lamp: brass stand, green shade and a pool of warm light.
 fn lamp(c: &Canvas, x: f32, desk: f32) {
-    let glow = Color32::from_rgba_unmultiplied(247, 196, 106, 18);
-    c.rect(x - 4.0, desk - 6.0, 26.0, 6.0, glow);
     c.rect(x, desk - 2.0, 14.0, 2.0, BRASS);
     c.rect(x + 6.0, desk - 14.0, 2.0, 12.0, BRASS);
     c.rect(x, desk - 19.0, 16.0, 5.0, LAMP_GREEN);
