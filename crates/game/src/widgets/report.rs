@@ -156,15 +156,14 @@ fn masthead(ui: &mut egui::Ui, game: &Game, r: &TurnReport) {
     ui.add_space(8.0);
 }
 
-/// "Term 1, Quarter 3 edition" for the quarter a decision was taken in.
+/// "March, Year 2 edition" for the month a decision was taken in.
 fn edition(game: &Game, turn: u32) -> String {
-    format!("{} edition", quarter(game, turn))
+    format!("{} edition", dated(game, turn))
 }
 
-/// "Term 1, Quarter 3".
-fn quarter(game: &Game, turn: u32) -> String {
-    let tpt = game.content.world.game.turns_per_term.max(1);
-    format!("Term {}, Quarter {}", turn / tpt + 1, turn % tpt + 1)
+/// "March, Year 2".
+fn dated(game: &Game, turn: u32) -> String {
+    sim::calendar::date_label(game.month_at(turn))
 }
 
 /// The decision this report is about, unless the dilemma was put off.
@@ -442,7 +441,7 @@ fn follow_ups(ui: &mut egui::Ui, game: &Game, r: &TurnReport, hidden: bool) {
             RichText::new(format!(
                 "Because of “{}”, the government's choice in {}.",
                 o.choice,
-                quarter(game, o.turn)
+                dated(game, o.turn)
             ))
             .ty(Type::Caption)
             .italics()

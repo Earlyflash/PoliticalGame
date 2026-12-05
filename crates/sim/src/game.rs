@@ -109,6 +109,15 @@ struct Scheduled {
     origin: Origin,
 }
 
+/// A consequence announced for a named month (see [`Game::upcoming`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Upcoming {
+    pub turn: u32,
+    pub month: u32,
+    /// Title of the dilemma whose decision set it in motion.
+    pub title: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LogEntry {
     pub turn: u32,
@@ -649,6 +658,52 @@ impl Game {
     }
 
     /// 1-based term number.
+    /// Months since the game began (0 = January, Year 1) at `turn`; see
+    /// [`crate::calendar`].
+    pub fn month_at(&self, turn: u32) -> u32 {
+        crate::calendar::month_at(&self.content.world.game, self.state.seed, turn)
+    }
+
+    /// The month it is now.
+    pub fn month(&self) -> u32 {
+        self.month_at(self.state.turn)
+    }
+
+    /// "March, Year 2" for the month it is now.
+    pub fn date_label(&self) -> String {
+        crate::calendar::date_label(self.month())
+    }
+
+    /// The month of this term's election.
+    pub fn election_month(&self) -> u32 {
+        let n = self.content.world.game.turns_per_term.max(1);
+        self.month_at((self.state.turn / n + 1) * n)
+    }
+
+    /// The first turn after `from` at least `months` months later.
+    pub fn turn_after_months(&self, from: u32, months: u32) -> u32 {
+        crate::calendar::turn_after_months(&self.content.world.game, self.state.seed, from, months)
+    }
+
+    /// Announced events still to come: consequences scheduled for a named
+    /// month (`in_months`), soonest first. Chance-based surprises scheduled
+    /// in turns stay hidden. Some may not happen if their `requires` fail.
+    pub fn upcoming(&self) -> Vec<Upcoming> {
+        let mut v: Vec<Upcoming> = self
+            .state
+            .scheduled
+            .iter()
+            .filter(|s| s.delayed.in_months > 0 && s.due > self.state.turn)
+            .map(|s| Upcoming {
+                turn: s.due,
+                month: self.month_at(s.due),
+                title: s.origin.title.clone(),
+            })
+            .collect();
+        v.sort_by(|a, b| (a.turn, &a.title).cmp(&(b.turn, &b.title)));
+        v
+    }
+
     pub fn term(&self) -> u32 {
         self.state.turn / self.content.world.game.turns_per_term + 1
     }
@@ -1356,9 +1411,12 @@ impl Game {
         }
 
         if let Some(next) = &choice.followup {
-            self.state
-                .queued
-                .push((turn + choice.followup_in.max(1), next.clone()));
+            let due = if choice.followup_in_months > 0 {
+                self.turn_after_months(turn, choice.followup_in_months)
+            } else {
+                turn + choice.followup_in.max(1)
+            };
+            self.state.queued.push((due, next.clone()));
         }
         self.state.log.push(LogEntry {
             turn,
@@ -2062,8 +2120,13 @@ impl Game {
 
     fn schedule(&mut self, delayed: &[Delayed], origin: &Origin) {
         for d in delayed {
+            let due = if d.in_months > 0 {
+                self.turn_after_months(origin.turn, d.in_months)
+            } else {
+                origin.turn + d.in_turns.max(1)
+            };
             self.state.scheduled.push(Scheduled {
-                due: origin.turn + d.in_turns.max(1),
+                due,
                 delayed: d.clone(),
                 origin: origin.clone(),
             });

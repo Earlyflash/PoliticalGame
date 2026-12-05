@@ -5,8 +5,13 @@
 title = "The Weight of Office"
 country = "the Republic of Calder"
 leader_title = "President"
-turn_label = "Quarter"
-turns_per_term = 12   # quarters: a 3-year term
+turn_label = "Turn"
+turns_per_term = 12   # decisions per term: a 3-year term
+# The clock counts months (crates/sim/src/calendar.rs): each turn moves it
+# on a random 1 to 5 months, and a term's gaps always add up to 36, so the
+# election month never moves.
+months_per_turn = 3
+month_gap = [1, 5]
 terms = 2
 election_noise = 3.0
 

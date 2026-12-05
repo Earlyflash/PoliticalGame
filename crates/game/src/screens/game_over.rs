@@ -56,8 +56,8 @@ pub(crate) fn game_over_card(ui: &mut egui::Ui, game: &Game) -> bool {
         ui.add_space(16.0);
         ui.label(
             RichText::new(format!(
-                "Quarters served: {} · Remembered as: {}",
-                game.state.turn,
+                "Months served: {} · Remembered as: {}",
+                game.month(),
                 game.lean_label()
             ))
             .color(palette().muted),
