@@ -108,10 +108,15 @@ impl LeaderApp {
                     why.extend(promises.iter().map(|p| format!("• {}", p.name)));
                 }
                 let why = why.join("\n");
-                ui.label(RichText::new(reading).ty(Type::Body).strong().color(color))
-                    .on_hover_text(&why);
+                ui.label(
+                    RichText::new(reading)
+                        .chrome(Type::Body)
+                        .strong()
+                        .color(color),
+                )
+                .on_hover_text(&why);
                 swingometer(ui, needle).on_hover_text(&why);
-                ui.label(RichText::new("Re-election chance").ty(Type::Body))
+                ui.label(RichText::new("Re-election chance").chrome(Type::Body))
                     .on_hover_text(&why);
                 ui.separator();
                 // Spell it out on the first turn; after that the mark is enough.
@@ -121,7 +126,7 @@ impl LeaderApp {
                 } else {
                     format!("{YOUR_MARK} {party}")
                 };
-                ui.label(RichText::new(text).ty(Type::Body).color(ACCENT))
+                ui.label(RichText::new(text).chrome(Type::Body).color(ACCENT))
                     .on_hover_text(format!("You lead the {party}."));
             };
             let rtl = egui::Layout::right_to_left(egui::Align::Center);
@@ -137,7 +142,7 @@ impl LeaderApp {
                         game.turn_in_term(),
                         cfg.turns_per_term
                     ))
-                    .ty(Type::Body),
+                    .chrome(Type::Body),
                 );
                 if !narrow {
                     ui.with_layout(rtl, &mut right);
