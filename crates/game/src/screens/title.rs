@@ -5,6 +5,7 @@
 
 use super::title_scene::{self, EMBER, GOLD, NIGHT, PARCHMENT, PLUM};
 use crate::LeaderApp;
+use crate::keys::{self, Action};
 use crate::save::SaveSlot;
 use crate::style::palette;
 use crate::style::{Type, pixel_font};
@@ -90,14 +91,15 @@ impl LeaderApp {
         let mut store = false;
         let menu_live = menu_live && !self.title.options && !self.title.how_to_play;
         if menu_live {
+            let keys = keys::bindings(ui.ctx());
             ui.input(|i| {
-                if i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::S) {
+                if keys.pressed(i, Action::Down) {
                     self.title.focus = (self.title.focus + 1) % items.len();
                 }
-                if i.key_pressed(Key::ArrowUp) || i.key_pressed(Key::W) {
+                if keys.pressed(i, Action::Up) {
                     self.title.focus = (self.title.focus + items.len() - 1) % items.len();
                 }
-                if i.key_pressed(Key::Enter) || i.key_pressed(Key::Space) {
+                if keys.pressed(i, Action::Confirm) {
                     chosen = Some(items[self.title.focus]);
                 }
             });
@@ -201,7 +203,8 @@ impl LeaderApp {
         }
         if self.title.options {
             let ctx = ui.ctx().clone();
-            let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
+            let escape = self.options.listening.is_none()
+                && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
             if self.options_window(&ctx) || escape {
                 self.title.options = false;
                 self.title.focus = items.len() - 2;
@@ -243,14 +246,15 @@ impl LeaderApp {
             .unwrap_or(0);
 
         let (mut begin, mut back) = (false, false);
+        let keys = keys::bindings(ui.ctx());
         ui.input(|i| {
-            if i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::S) {
+            if keys.pressed(i, Action::Down) {
                 at = (at + 1) % shown.len();
             }
-            if i.key_pressed(Key::ArrowUp) || i.key_pressed(Key::W) {
+            if keys.pressed(i, Action::Up) {
                 at = (at + shown.len() - 1) % shown.len();
             }
-            begin |= i.key_pressed(Key::Enter) || i.key_pressed(Key::Space);
+            begin |= keys.pressed(i, Action::Confirm);
             back |= i.key_pressed(Key::Escape) || i.key_pressed(Key::Backspace);
         });
 

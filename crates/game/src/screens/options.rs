@@ -1,5 +1,5 @@
-//! The options screen: video, audio, gameplay and accessibility settings on
-//! four tabs.
+//! The options screen: video, audio, gameplay, accessibility and key
+//! settings on five tabs.
 //!
 //! Opened from the title menu and from the pause menu. Every change applies
 //! at once and is saved to `settings.toml` (see `crate::settings`), so it
@@ -8,8 +8,13 @@
 //! Keys: up/down move between the tab strip, the rows and Back; left/right
 //! switch tab on the strip or change the value on a row; Enter changes a
 //! value or leaves from Back; Escape leaves (handled by the caller).
+//!
+//! On the Keys tab, Enter or a click on an action waits for the next key
+//! and binds it (Escape cancels the wait; the callers leave Escape alone
+//! while [`OptionsState::listening`] is set).
 
 use crate::LeaderApp;
+use crate::keys::{self, Action, Bindings};
 use crate::settings::{RESOLUTIONS, UI_SCALES, WindowMode, step};
 use crate::style::{BodyFont, Colours, LineSpacing, Palette, palette, set_colours};
 use crate::style::{Type, TypeExt};
@@ -20,7 +25,7 @@ const GOLD: Color32 = Palette::STANDARD.gold;
 const PARCHMENT: Color32 = Palette::STANDARD.parchment;
 const NIGHT: Color32 = Palette::STANDARD.night;
 const PLUM: Color32 = Palette::STANDARD.plum;
-const WIDTH: f32 = 460.0;
+const WIDTH: f32 = 540.0;
 const ROW: f32 = 36.0;
 /// Width of the value area on the right of a row.
 const VALUE_W: f32 = 170.0;
@@ -33,10 +38,17 @@ pub(crate) enum Tab {
     Audio,
     Gameplay,
     Access,
+    Keys,
 }
 
 impl Tab {
-    const ALL: [Tab; 4] = [Tab::Video, Tab::Audio, Tab::Gameplay, Tab::Access];
+    const ALL: [Tab; 5] = [
+        Tab::Video,
+        Tab::Audio,
+        Tab::Gameplay,
+        Tab::Access,
+        Tab::Keys,
+    ];
 
     fn label(self) -> &'static str {
         match self {
@@ -44,6 +56,7 @@ impl Tab {
             Tab::Audio => "Audio",
             Tab::Gameplay => "Gameplay",
             Tab::Access => "Access",
+            Tab::Keys => "Keys",
         }
     }
 
@@ -72,6 +85,13 @@ impl Tab {
                 Row::UiScale,
                 Row::Timers,
             ],
+            Tab::Keys => &[
+                Row::Bind(Action::Up),
+                Row::Bind(Action::Down),
+                Row::Bind(Action::Confirm),
+                Row::Bind(Action::Defer),
+                Row::ResetKeys,
+            ],
         }
     }
 
@@ -81,6 +101,7 @@ impl Tab {
             Tab::Audio => "There is no sound yet: these levels wait for it.",
             Tab::Gameplay => "Saved as you change them.",
             Tab::Access => "Colour is never the only sign: arrows and words show it too.",
+            Tab::Keys => "Arrows, Enter, 1-9 and Esc always work as well.",
         }
     }
 }
@@ -91,6 +112,8 @@ impl Tab {
 pub(crate) struct OptionsState {
     pub(crate) tab: Tab,
     focus: usize,
+    /// Waiting for a key to bind to this action.
+    pub(crate) listening: Option<Action>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -113,6 +136,8 @@ enum Row {
     ReducedMotion,
     Font,
     LineSpacing,
+    Bind(Action),
+    ResetKeys,
 }
 
 impl Row {
@@ -136,6 +161,8 @@ impl Row {
             Row::ReducedMotion => "Reduced motion",
             Row::Font => "Reading font",
             Row::LineSpacing => "Line spacing",
+            Row::Bind(a) => a.label(),
+            Row::ResetKeys => "Reset keys",
         }
     }
 }
@@ -145,6 +172,10 @@ enum Value {
     Toggle(bool),
     Choice(String),
     Level(u8),
+    /// A bound key's name, or a prompt while waiting for one.
+    Key(String, bool),
+    /// Something that happens on Enter or a click.
+    Button(&'static str),
 }
 
 impl LeaderApp {
@@ -157,16 +188,24 @@ impl LeaderApp {
         let mut change: Option<Change> = None;
         let mut tab_to: Option<Tab> = None;
 
+        let keys = keys::bindings(ctx);
+        if let Some(action) = self.options.listening {
+            self.listen(ctx, action);
+        }
+        let listening = self.options.listening.is_some();
         ctx.input(|i| {
-            if i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::S) {
+            if listening {
+                return;
+            }
+            if keys.pressed(i, Action::Down) {
                 self.options.focus = (self.options.focus + 1) % (last + 1);
             }
-            if i.key_pressed(Key::ArrowUp) || i.key_pressed(Key::W) {
+            if keys.pressed(i, Action::Up) {
                 self.options.focus = (self.options.focus + last) % (last + 1);
             }
             let left = i.key_pressed(Key::ArrowLeft) || i.key_pressed(Key::A);
             let right = i.key_pressed(Key::ArrowRight) || i.key_pressed(Key::D);
-            let enter = i.key_pressed(Key::Enter) || i.key_pressed(Key::Space);
+            let enter = keys.pressed(i, Action::Confirm);
             let f = self.options.focus;
             if f == 0 && (left || right) {
                 let n = Tab::ALL
@@ -261,9 +300,13 @@ impl LeaderApp {
                 ui.add_space(6.0);
                 ui.vertical_centered(|ui| {
                     ui.label(
-                        egui::RichText::new("Arrows to change · Esc to go back")
-                            .ty(Type::Caption)
-                            .color(palette().muted),
+                        egui::RichText::new(if self.options.listening.is_some() {
+                            "Press the new key · Esc to cancel"
+                        } else {
+                            "Arrows to change · Esc to go back"
+                        })
+                        .ty(Type::Caption)
+                        .color(palette().muted),
                     );
                 });
             });
@@ -303,6 +346,16 @@ impl LeaderApp {
             Row::ReducedMotion => Value::Toggle(v.reduced_motion),
             Row::Font => Value::Choice(s.font.label().into()),
             Row::LineSpacing => Value::Choice(s.line_spacing.label().into()),
+            Row::Bind(a) => {
+                let waiting = self.options.listening == Some(a);
+                let text = if waiting {
+                    "Press a key".to_string()
+                } else {
+                    s.keys.get(a).name().to_string()
+                };
+                Value::Key(text, waiting)
+            }
+            Row::ResetKeys => Value::Button("Defaults"),
         }
     }
 
@@ -363,8 +416,52 @@ impl LeaderApp {
                 s.line_spacing = cycle(&LineSpacing::ALL, s.line_spacing, up, wrap);
                 crate::style::set_line_spacing(s.line_spacing);
             }
+            Row::Bind(a) => {
+                // Only Enter or a click starts the wait, not left/right.
+                if wrap {
+                    self.options.listening = Some(a);
+                }
+                return;
+            }
+            Row::ResetKeys => {
+                if !wrap {
+                    return;
+                }
+                s.keys = Bindings::default();
+                keys::set_bindings(ctx, s.keys);
+            }
         }
         self.store_settings();
+    }
+
+    /// While waiting to bind `action`: take the first key pressed this
+    /// frame. Escape cancels; a key that is always in use (the arrows,
+    /// Enter, the numbers) is ignored and the wait goes on.
+    fn listen(&mut self, ctx: &egui::Context, action: Action) {
+        let pressed = ctx.input_mut(|i| {
+            let key = i.events.iter().find_map(|e| match e {
+                egui::Event::Key {
+                    key,
+                    pressed: true,
+                    repeat: false,
+                    ..
+                } => Some(*key),
+                _ => None,
+            });
+            if key.is_some() {
+                i.events.retain(|e| !matches!(e, egui::Event::Key { .. }));
+            }
+            key
+        });
+        match pressed {
+            Some(Key::Escape) => self.options.listening = None,
+            Some(key) if self.settings.keys.bind(action, key) => {
+                self.options.listening = None;
+                keys::set_bindings(ctx, self.settings.keys);
+                self.store_settings();
+            }
+            _ => {}
+        }
     }
 
     /// Set a volume from a click on its bar.
@@ -579,6 +676,51 @@ fn option_row(
                 s,
                 Type::Label.font(),
                 if enabled { PARCHMENT } else { palette().muted },
+            );
+        }
+        Value::Key(name, waiting) => {
+            // The key as a keycap, or the prompt while waiting.
+            let cap =
+                Rect::from_center_size(area.center(), vec2(area.width() * 0.7, area.height()));
+            let (fill, ink) = if *waiting {
+                (Color32::from_rgb(58, 34, 80), GOLD)
+            } else {
+                (Color32::from_rgb(40, 24, 56), PARCHMENT)
+            };
+            p.rect_filled(
+                cap.translate(vec2(0.0, 3.0)),
+                0.0,
+                Color32::from_black_alpha(140),
+            );
+            p.rect_filled(cap, 0.0, fill);
+            p.rect_stroke(
+                cap,
+                0.0,
+                egui::Stroke::new(
+                    2.0,
+                    if *waiting || on {
+                        GOLD
+                    } else {
+                        palette().muted
+                    },
+                ),
+                egui::StrokeKind::Inside,
+            );
+            p.text(
+                cap.center(),
+                Align2::CENTER_CENTER,
+                name,
+                Type::Label.font(),
+                ink,
+            );
+        }
+        Value::Button(text) => {
+            p.text(
+                pos2(area.right(), area.center().y),
+                Align2::RIGHT_CENTER,
+                *text,
+                Type::Label.font(),
+                if on { GOLD } else { PARCHMENT },
             );
         }
         Value::Level(level) => {
