@@ -132,6 +132,10 @@ fn campaign_cards_come_in_the_last_quarter_of_each_term() {
     let mut g = Game::new(content_from(DILEMMAS), 7);
     let mut seen = Vec::new();
     while !g.is_over() {
+        if g.forming_government().is_some() {
+            g.form_government(g.default_government()).unwrap();
+            continue;
+        }
         seen.push((g.state.turn, current(&g).to_string()));
         g.choose(1).unwrap();
     }

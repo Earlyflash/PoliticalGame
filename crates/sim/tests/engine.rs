@@ -200,6 +200,10 @@ fn same_seed_same_game() {
         let mut g = Game::new(content(), seed);
         let mut trace = Vec::new();
         while !g.is_over() {
+            if g.forming_government().is_some() {
+                g.form_government(g.default_government()).unwrap();
+                continue;
+            }
             trace.push(g.current_dilemma().unwrap().id.clone());
             g.choose(1).unwrap();
         }

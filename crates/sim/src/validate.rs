@@ -88,7 +88,30 @@ pub fn validate(c: &Content) -> Vec<Issue> {
             }
         }
         if p.partner_min.is_some_and(|m| !(0.0..=100.0).contains(&m)) {
-            err(loc, "partner_min must be 0-100".into());
+            err(loc.clone(), "partner_min must be 0-100".into());
+        }
+        if let Some(d) = &p.deal {
+            check_deal(c, &loc, d, &mut err);
+        } else if el.forming.is_some() && p.partner_min.is_some() {
+            err(
+                loc,
+                "a party that can partner you needs a `deal` when [election.forming] is set".into(),
+            );
+        }
+    }
+    if let Some(f) = &el.forming {
+        let loc = "world.election.forming".to_string();
+        if f.court_margin < 0.0 {
+            err(loc.clone(), "court_margin can't be negative".into());
+        }
+        if f.court_factor < 1.0 {
+            err(loc.clone(), "court_factor must be >= 1".into());
+        }
+        if !f.minority.ask.trim().is_empty() || !f.minority.effects.is_empty() {
+            check_deal(c, &format!("{loc}.minority"), &f.minority, &mut err);
+        }
+        if f.refuse_text.trim().is_empty() {
+            err(loc, "refuse_text is required".into());
         }
     }
 
@@ -446,6 +469,16 @@ pub fn validate(c: &Content) -> Vec<Issue> {
     for p in &c.world.election.parties {
         if p.partner_min.is_some() {
             settable.insert(format!("partner_{}", p.id));
+        }
+    }
+    // Set when you form a government after a hung parliament.
+    if let Some(f) = &c.world.election.forming {
+        settable.extend(f.court_flags.iter().cloned());
+        settable.extend(f.minority.set_flags.iter().cloned());
+    }
+    for p in &c.world.election.parties {
+        if let Some(d) = &p.deal {
+            settable.extend(d.set_flags.iter().cloned());
         }
     }
     let mut note_reads = |r: &Requirements| {
@@ -980,6 +1013,40 @@ fn check_history(
             "history".into(),
             "needs an unconditional verdict as a fallback".into(),
         );
+    }
+}
+
+/// A way into government (a party's deal, or minority rule): it says what
+/// it costs, every effect is on a real meter and has a why.
+fn check_deal(
+    c: &Content,
+    loc: &str,
+    d: &crate::content::Deal,
+    err: &mut impl FnMut(String, String),
+) {
+    if d.ask.trim().is_empty() || d.text.trim().is_empty() {
+        err(loc.to_string(), "a deal needs an `ask` and a `text`".into());
+    }
+    if d.effects.is_empty() {
+        err(loc.to_string(), "a deal needs a price (`effects`)".into());
+    }
+    for k in d.effects.keys() {
+        if c.meter(k).is_none() {
+            err(
+                loc.to_string(),
+                format!("deal effect on unknown meter '{k}'"),
+            );
+        } else if d.why.get(k).is_none_or(|w| w.trim().is_empty()) {
+            err(loc.to_string(), format!("deal effect on '{k}' has no why"));
+        }
+    }
+    for k in d.why.keys() {
+        if !d.effects.contains_key(k) {
+            err(
+                loc.to_string(),
+                format!("`why` for '{k}' but no effect on it"),
+            );
+        }
     }
 }
 
