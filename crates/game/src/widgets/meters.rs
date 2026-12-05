@@ -1,6 +1,7 @@
 //! Left panel: nation stats, faction approval, cabinet confidence.
 
 use super::gauges::{GAUGE, gauge};
+use super::trend::trend_row;
 use super::{Band, in_danger, meter_bar, meter_tip, section, short_role};
 use crate::style::palette;
 use eframe::egui::{self, RichText};
@@ -12,7 +13,8 @@ use sim::content::{CABINET_BANDS, FACTION_BANDS, STAT_BANDS, band_index};
 /// Kept short on purpose (playtesters found the sides overwhelming): the
 /// nation's stats are always shown; factions and the cabinet sit in
 /// sections that start closed, and while closed list only the meters close
-/// to trouble. Every bar's tooltip says what it does to the game. Outside
+/// to trouble. Every bar's tooltip says what it does to the game, and under
+/// each nation and faction meter a trend row shows where it is heading. Outside
 /// the classic layout the nation's stats are dial gauges, two to a row.
 pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, classic: bool) -> bool {
     let content = &game.content;
@@ -31,6 +33,8 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, classic
                     &meter_tip(m, ""),
                     hidden.then(|| Band::of(m, game.value(&m.id), &STAT_BANDS)),
                 );
+                trend_row(ui, game, m, hidden, ui.available_width());
+                ui.add_space(2.0);
             }
         } else {
             let gap = (ui.available_width() - 2.0 * GAUGE.x).max(0.0);
@@ -54,6 +58,17 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, classic
                         .on_hover_text(meter_tip(m, ""));
                     }
                 });
+                // Where each dial is heading, under it.
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    if row.len() == 1 {
+                        ui.add_space((ui.available_width() - GAUGE.x) / 2.0);
+                    }
+                    for m in row {
+                        trend_row(ui, game, m, hidden, GAUGE.x);
+                    }
+                });
+                ui.add_space(2.0);
             }
         }
         ui.add_space(8.0);
@@ -74,6 +89,8 @@ pub(crate) fn meters_panel(ui: &mut egui::Ui, game: &Game, hidden: bool, classic
                 ),
                 hidden.then(|| Band::of(f, game.value(&f.id), &FACTION_BANDS)),
             );
+            trend_row(ui, game, f, hidden, ui.available_width());
+            ui.add_space(2.0);
         };
         let open = collapsible(ui, "FACTION APPROVAL", |ui| {
             for f in &content.world.factions {
