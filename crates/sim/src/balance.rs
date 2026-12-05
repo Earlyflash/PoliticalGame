@@ -85,6 +85,13 @@ pub fn run(content: Arc<Content>, policy: Policy, runs: u64, seed: u64) -> Balan
             if game.is_over() {
                 break;
             }
+            // A hung parliament: govern the way the sim used to choose.
+            if game.forming_government().is_some() {
+                if game.form_government(game.default_government()).is_err() {
+                    break;
+                }
+                continue;
+            }
             let Some(d) = game.current_dilemma() else {
                 break;
             };

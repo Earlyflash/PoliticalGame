@@ -12,6 +12,10 @@ fn content() -> Arc<Content> {
 fn play_out(game: &mut Game) {
     let mut step = 0;
     while !game.is_over() && step < 500 {
+        if game.forming_government().is_some() {
+            game.form_government(game.default_government()).unwrap();
+            continue;
+        }
         // Sleep on every fifth dilemma when allowed, so deferrals are covered.
         if !(step % 5 == 4 && game.defer().is_ok()) {
             let opts = game.available_options();

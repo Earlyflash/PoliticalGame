@@ -365,6 +365,10 @@ impl LeaderApp {
                 self.screen = Screen::Over;
                 return;
             }
+            // A hung parliament is the player's call: stop there.
+            if game.forming_government().is_some() {
+                break;
+            }
             if sleeps > 0 && game.can_defer() {
                 sleeps -= 1;
                 if let Ok(r) = game.defer() {

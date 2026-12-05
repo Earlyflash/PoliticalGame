@@ -6,9 +6,9 @@ use crate::keys::Keys;
 use crate::style::{ACCENT, palette};
 use crate::style::{Type, TypeExt};
 use crate::widgets::{
-    CARD_WIDTH, DILEMMA_WIDTH, Decision, Outlook, View, YOUR_MARK, dilemma_card, election_night,
-    log_panel, meters_panel, notebook_frame, polls_section, press_section, report_card,
-    swingometer, vote_word,
+    CARD_WIDTH, DILEMMA_WIDTH, Decision, Outlook, View, YOUR_MARK, coalition_card, dilemma_card,
+    election_night, log_panel, meters_panel, notebook_frame, polls_section, press_section,
+    report_card, swingometer, vote_word,
 };
 use crate::{LeaderApp, Screen};
 use eframe::egui::{self, RichText};
@@ -196,6 +196,13 @@ impl LeaderApp {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.add_space(10.0);
                 match &self.screen {
+                    Screen::Playing if game.forming_government().is_some() => {
+                        let formed =
+                            coalition_card(ui, game, view, keys).map(|g| game.form_government(g));
+                        if let Some(Ok(report)) = formed {
+                            next = Some(Screen::Report(Box::new(report)));
+                        }
+                    }
                     Screen::Playing => {
                         let decided =
                             dilemma_card(ui, game, portraits, view, keys).map(|d| match d {

@@ -56,6 +56,10 @@ pub struct ElectionResult {
     /// regions, or in saves from before regions existed).
     #[serde(default)]
     pub regions: Vec<RegionResult>,
+    /// No party won a majority alone, so you chose how to govern (see
+    /// [`Game::form_government`]).
+    #[serde(default)]
+    pub hung: bool,
 }
 
 /// Every meter and the projected vote at one point in the game, for the
@@ -228,6 +232,10 @@ pub enum GameError {
     CannotDefer,
     /// The pending dilemma has no breaking-news timer.
     NotUrgent,
+    /// No hung parliament is waiting for a government.
+    NotForming,
+    /// That government can't be formed (see [`Game::can_form`]).
+    InvalidGovernment,
 }
 
 impl std::fmt::Display for GameError {
@@ -238,6 +246,8 @@ impl std::fmt::Display for GameError {
             GameError::InvalidOption(i) => write!(f, "option {i} is not available"),
             GameError::CannotDefer => write!(f, "this decision can't be put off"),
             GameError::NotUrgent => write!(f, "this decision has no time limit"),
+            GameError::NotForming => write!(f, "no government is being formed"),
+            GameError::InvalidGovernment => write!(f, "that government can't be formed"),
         }
     }
 }
@@ -312,6 +322,10 @@ pub struct GameState {
     /// Press moves you have made, oldest first.
     #[serde(default)]
     pub press_moves: Vec<crate::newsroom::MoveTaken>,
+    /// A hung parliament is waiting for you to form a government (see
+    /// [`Game::form_government`]); no dilemma is pending meanwhile.
+    #[serde(default)]
+    pub forming: bool,
     scheduled: Vec<Scheduled>,
     /// (due turn, dilemma id)
     queued: Vec<(u32, String)>,
@@ -372,6 +386,7 @@ impl Game {
                 press_goodwill: BTreeMap::new(),
                 stories: Vec::new(),
                 press_moves: Vec::new(),
+                forming: false,
                 scheduled: Vec::new(),
                 queued: Vec::new(),
                 rng: Rng::new(seed),
@@ -395,7 +410,7 @@ impl Game {
 
     /// Bring `trend` up to the current turn, and once the game is over make
     /// its last entry the final state. Reads state only; no randomness.
-    fn snapshot_turns(&mut self) {
+    pub(crate) fn snapshot_turns(&mut self) {
         let now = self.snapshot();
         while (self.state.trend.len() as u32) <= self.state.turn {
             let mut s = now.clone();
@@ -1313,7 +1328,7 @@ impl Game {
         });
     }
 
-    fn advance(&mut self, report: &mut TurnReport) {
+    pub(crate) fn advance(&mut self, report: &mut TurnReport) {
         // Collapse can happen immediately from the choice itself.
         if self.check_collapse(report) {
             return;
@@ -1373,14 +1388,24 @@ impl Game {
             if turn.is_multiple_of(cfg.turns_per_term) {
                 let term = turn / cfg.turns_per_term;
                 let noise = self.state.rng.symmetric(cfg.election_noise);
-                let count = self.projected_election(noise);
+                let mut count = self.projected_election(noise);
                 let share = count.yours().votes;
+                // A hung parliament: you choose how to govern, unless the
+                // game ends with this term anyway.
+                let hung = term < cfg.terms
+                    && count.yours().seats < count.majority
+                    && self.can_form_any(&count);
+                if hung {
+                    count.won = false;
+                    count.coalition.clear();
+                }
                 let won = count.won;
                 let partners = count.coalition.clone();
                 let result = ElectionResult {
                     term,
                     share,
                     won,
+                    hung,
                     breakdown: self
                         .content
                         .world
@@ -1393,6 +1418,10 @@ impl Game {
                 };
                 self.state.elections.push(result.clone());
                 report.election = Some(result);
+                if hung {
+                    self.state.forming = true;
+                    return;
+                }
                 if !won {
                     self.end(Ending::LostElection { term, share }, report);
                     return;
@@ -1414,9 +1443,15 @@ impl Game {
     /// flags content reads (`coalition` and `partner_<party id>` when you
     /// govern with partners, cleared when you govern alone) and give the
     /// cabinet its honeymoon confidence boost.
-    fn take_office(&mut self, partners: &[String], report: &mut TurnReport) {
+    pub(crate) fn take_office(&mut self, partners: &[String], report: &mut TurnReport) {
         let ec = &self.content.world.election;
         self.state.flags.remove("coalition");
+        // How you got into office last time no longer holds.
+        if let Some(f) = &ec.forming {
+            for flag in f.minority.set_flags.iter().chain(&f.court_flags) {
+                self.state.flags.remove(flag);
+            }
+        }
         for p in &ec.parties {
             self.state.flags.remove(&format!("partner_{}", p.id));
         }
@@ -1745,7 +1780,7 @@ impl Game {
         }
     }
 
-    fn end(&mut self, ending: Ending, report: &mut TurnReport) {
+    pub(crate) fn end(&mut self, ending: Ending, report: &mut TurnReport) {
         self.state.ending = Some(ending.clone());
         self.state.current = None;
         report.ending = Some(ending);
@@ -1777,7 +1812,7 @@ impl Game {
     }
 
     /// Apply effects with clamping; returns the actual change per meter.
-    fn apply(&mut self, effects: &Effects) -> Effects {
+    pub(crate) fn apply(&mut self, effects: &Effects) -> Effects {
         let mut out = Effects::new();
         for (id, delta) in effects {
             let Some(def) = self.content.meter(id) else {
@@ -1840,7 +1875,7 @@ impl Game {
     }
 
     /// Pick the next dilemma. Returns true if one is now pending.
-    fn draw_next(&mut self, events: &mut Vec<LogEntry>) -> bool {
+    pub(crate) fn draw_next(&mut self, events: &mut Vec<LogEntry>) -> bool {
         let turn = self.state.turn;
 
         // A campaign card comes first in the last quarter of a term; any

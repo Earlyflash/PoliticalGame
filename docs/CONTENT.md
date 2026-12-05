@@ -67,6 +67,35 @@ with `honeymoon_text`. After such a win the sim sets flag `coalition` and
 clears them when you govern alone; `content/dilemmas/coalition.toml` reads
 them.
 
+**Forming a government.** With `[election.forming]` set, a hung parliament
+(you short of a majority alone, in any term but the last) stops after
+election night and the player chooses (`Game::form_government`): partners
+whose seats with yours make a majority, each paying its `deal`; a minority
+government if you are the largest party; or opposition, which ends the game
+as a lost election. Without the table the sim picks the biggest willing
+partners, as before. The balance bots always take that old choice.
+
+```toml
+[election.forming]
+court_margin = 6.0        # a party this many points short of partner_min can still be courted...
+court_factor = 2.0        # ...but its deal's losses cost this many times as much
+court_flags = ["coalition_courted"]   # set when you court one
+refuse_text = "Log line when you go into opposition."
+[election.forming.minority]           # a Deal: governing alone without a majority
+ask = "Shown before you choose."
+text = "Shown after."
+effects = { stability = -4 }
+why = { stability = "Every effect needs a why." }
+set_flags = ["minority_government"]
+
+[election.parties.deal]   # on each [[election.parties]] with partner_min
+ask = "A public-sector pay rise in the first budget."
+text = "Outcome when you sign."
+effects = { treasury = -2, workers = 3 }
+why = { treasury = "...", workers = "..." }
+```
+`minority.set_flags` and `court_flags` are cleared at the next election.
+
 Election night's results map comes from `[[election.regions]]` and
 `[election] map`:
 
